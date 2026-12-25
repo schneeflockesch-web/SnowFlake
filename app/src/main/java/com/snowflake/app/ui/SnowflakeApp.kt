@@ -34,6 +34,7 @@ import com.snowflake.app.R
 import com.snowflake.app.ui.components.AnimatedSnowflake
 import com.snowflake.app.ui.components.Snowflake
 import com.snowflake.app.ui.components.SnowCard
+import com.snowflake.app.ui.savings.SavingsScreen
 
 private enum class Tab(val route: String, @StringRes val title: Int, val icon: Int, @StringRes val empty: Int) {
     Savings("savings", R.string.tab_savings, R.drawable.ic_savings, R.string.empty_savings),
@@ -84,7 +85,12 @@ fun SnowflakeApp() {
             modifier = Modifier.padding(padding),
         ) {
             Tab.entries.forEach { tab ->
-                composable(tab.route) { EmptyState(stringResource(tab.empty)) }
+                composable(tab.route) {
+                    when (tab) {
+                        Tab.Savings -> SavingsScreen()
+                        Tab.Work -> EmptyState(stringResource(tab.empty))
+                    }
+                }
             }
         }
     }

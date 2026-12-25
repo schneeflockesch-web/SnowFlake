@@ -1,0 +1,29 @@
+package com.snowflake.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TransactionDao {
+    @Query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<TransactionEntity>>
+
+    @Upsert
+    suspend fun upsert(entity: TransactionEntity)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Database(
+    entities = [TransactionEntity::class, DayGoalEntity::class, MonthGoalEntity::class, AchievementEntity::class],
+    version = 1,
+    exportSchema = false,
+)
+abstract class SnowDatabase : RoomDatabase() {
+    abstract fun transactionDao(): TransactionDao
+}
