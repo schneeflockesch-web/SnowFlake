@@ -1,0 +1,12 @@
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="fraud.db" />
+        <exclude domain="database" path="fraud.db-wal" />
+        <exclude domain="database" path="fraud.db-shm" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="fraud.db" />
+        <exclude domain="database" path="fraud.db-wal" />
+        <exclude domain="database" path="fraud.db-shm" />
+    </device-transfer>
+</data-extraction-rules>

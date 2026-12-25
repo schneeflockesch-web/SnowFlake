@@ -2,4 +2,5 @@
     <string name="app_name">Snowflake</string>
     <string name="tab_savings">Накопления</string>
     <string name="tab_work">Работа</string>
+    <string name="tab_fraud">Фрод</string>
 </resources>
