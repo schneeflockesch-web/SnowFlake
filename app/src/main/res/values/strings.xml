@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Snowflake</string>
+    <string name="tab_savings">Накопления</string>
+    <string name="tab_work">Работа</string>
+    <string name="empty_savings">Здесь появятся твои накопления</string>
+    <string name="empty_work">Здесь появится календарь заказов</string>
+</resources>

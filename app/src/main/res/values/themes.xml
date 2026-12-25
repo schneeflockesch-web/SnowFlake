@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Snowflake" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/snow_black</item>
+    </style>
+
+    <style name="Theme.Snowflake.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/snow_black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash</item>
+        <item name="windowSplashScreenAnimationDuration">700</item>
+        <item name="postSplashScreenTheme">@style/Theme.Snowflake</item>
+    </style>
+</resources>
