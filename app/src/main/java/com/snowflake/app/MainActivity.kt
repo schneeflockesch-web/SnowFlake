@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (CrashReport.show(this)) return
         enableEdgeToEdge()
         setContent {
             val app by appViewModel.state.collectAsStateWithLifecycle()
