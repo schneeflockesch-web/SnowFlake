@@ -19,6 +19,24 @@ interface TransactionDao {
     suspend fun delete(id: Long)
 }
 
+@Dao
+interface WorkDao {
+    @Query("SELECT * FROM day_goals")
+    fun observeDays(): Flow<List<DayGoalEntity>>
+
+    @Query("SELECT * FROM month_goals")
+    fun observeMonths(): Flow<List<MonthGoalEntity>>
+
+    @Query("SELECT * FROM day_goals WHERE date = :date")
+    suspend fun day(date: Long): DayGoalEntity?
+
+    @Upsert
+    suspend fun upsertDay(entity: DayGoalEntity)
+
+    @Upsert
+    suspend fun upsertMonth(entity: MonthGoalEntity)
+}
+
 @Database(
     entities = [TransactionEntity::class, DayGoalEntity::class, MonthGoalEntity::class, AchievementEntity::class],
     version = 1,
@@ -26,4 +44,5 @@ interface TransactionDao {
 )
 abstract class SnowDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
+    abstract fun workDao(): WorkDao
 }

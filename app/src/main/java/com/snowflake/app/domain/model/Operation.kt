@@ -15,12 +15,13 @@ data class Operation(
 )
 
 object Categories {
+    const val DELIVERY = "Доставка"
     val expense = listOf(
         "Еда", "Транспорт", "Связь",
         "Жильё", "Коммуналка", "Покупки для дома",
         "Здоровье", "Развлечения", "Прочее",
     )
-    val income = listOf("Доставка", "Подработка", "Прочее")
+    val income = listOf(DELIVERY, "Подработка", "Прочее")
     const val SAVING = "Накопления"
 
     fun forType(type: OperationType): List<String> = when (type) {
