@@ -142,6 +142,7 @@ private fun GoalRow(label: String, done: Long, goal: Long, format: (Long) -> Str
                     progress = { (percent / 100f).coerceAtMost(1f) },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     trackColor = MaterialTheme.colorScheme.outline,
+                    drawStopIndicator = {},
                 )
             } else {
                 Text("${format(done)} · цель не задана", style = MaterialTheme.typography.bodySmall)

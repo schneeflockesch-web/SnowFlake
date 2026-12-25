@@ -99,6 +99,10 @@ fun CategoryDonut(data: List<Pair<String, Long>>) {
 fun MonthBars(months: List<MonthTotal>) {
     val saved = MaterialTheme.colorScheme.onSurface
     val spent = MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+    if (months.all { it.saved == 0L && it.spent == 0L }) {
+        Text("Пока нет данных.", color = MaterialTheme.colorScheme.secondary)
+        return
+    }
     val max = months.maxOf { maxOf(it.saved, it.spent) }.coerceAtLeast(1)
 
     Column {
