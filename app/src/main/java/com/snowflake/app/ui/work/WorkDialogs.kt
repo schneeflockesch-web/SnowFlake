@@ -2,6 +2,8 @@ package com.snowflake.app.ui.work
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.snowflake.app.domain.Goals
 import com.snowflake.app.domain.WorkCalculator
+import com.snowflake.app.domain.model.Categories
 import com.snowflake.app.ui.components.dateText
 import com.snowflake.app.ui.components.monthTitle
 import com.snowflake.app.ui.components.rubles
@@ -42,12 +45,56 @@ fun WorkDialogHost(dialog: WorkDialog, savePercent: Int, viewModel: WorkViewMode
             "Заказы за день", listOf("Количество"), listOf(dialog.current.toLong()), viewModel::dismiss,
         ) { viewModel.setOrders(dialog.date, it[0].toInt()) }
 
-        is WorkDialog.Earnings -> NumbersDialog(
-            "Добавить заработок", listOf("Сумма, ₽"), listOf(0), viewModel::dismiss, requirePositive = true,
-        ) { viewModel.addEarnings(dialog.date, it[0]) }
+        is WorkDialog.Earnings -> EarningsDialog(viewModel::dismiss) { amount, category, description ->
+            viewModel.addEarnings(dialog.date, amount, category, description)
+        }
 
         is WorkDialog.SaveOffer -> SaveOfferDialog(dialog, savePercent, viewModel)
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EarningsDialog(onDismiss: () -> Unit, onSave: (Long, String, String) -> Unit) {
+    var amount by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(Categories.DELIVERY) }
+    var description by rememberSaveable { mutableStateOf("") }
+    val value = amount.toLongOrNull() ?: 0
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Добавить заработок") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Categories.work.forEach {
+                        FilterChip(selected = it == category, onClick = { category = it }, label = { Text(it) })
+                    }
+                }
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { text -> amount = text.filter { it in '0'..'9' }.take(9) },
+                    label = { Text("Сумма, ₽") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (category == Categories.OTHER_WORK) {
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it.take(200) },
+                        label = { Text("Описание работы") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = value > 0, onClick = { onSave(value, category, description) }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
 }
 
 @Composable
@@ -66,7 +113,6 @@ private fun NumbersDialog(
     labels: List<String>,
     initial: List<Long>,
     onDismiss: () -> Unit,
-    requirePositive: Boolean = false,
     onSave: (List<Long>) -> Unit,
 ) {
     var values by rememberSaveable(title) {
@@ -96,7 +142,7 @@ private fun NumbersDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = !requirePositive || numbers.all { it > 0 }, onClick = { onSave(numbers) }) {
+            TextButton(onClick = { onSave(numbers) }) {
                 Text("Сохранить")
             }
         },

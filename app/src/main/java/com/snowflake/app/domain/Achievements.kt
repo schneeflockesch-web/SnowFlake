@@ -46,7 +46,7 @@ object Achievements {
         val past = days.filter { !it.date.isAfter(today) }
         val ops = operations.filter { !it.date.isAfter(today) }
         val saved = ops.filter { it.type == OperationType.SAVING }
-        val delivery = ops.filter { it.type == OperationType.INCOME && it.category == Categories.DELIVERY }
+        val delivery = ops.filter { it.type == OperationType.INCOME && it.category in Categories.work }
         val savedByDay = saved.groupBy { it.date }.mapValues { e -> e.value.sumOf { it.amount } }
         val earnedByDay = delivery.groupBy { it.date }.mapValues { e -> e.value.sumOf { it.amount } }
         val ordersByDay = past.associate { it.date to it.orders }

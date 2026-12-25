@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snowflake.app.domain.WorkCalculator
+import com.snowflake.app.domain.model.Categories
 import com.snowflake.app.ui.components.AnimatedSnowflake
 import com.snowflake.app.ui.components.SnowCard
 import com.snowflake.app.ui.components.SnowProgress
@@ -90,6 +91,17 @@ private fun DayCard(data: WorkUiState, viewModel: WorkViewModel) {
     SnowCard {
         Text(dateText(date), style = MaterialTheme.typography.titleLarge)
         Goals(data.day)
+        data.dayEarnings.forEach {
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(it.category)
+                    if (it.category == Categories.OTHER_WORK && it.note.isNotEmpty()) {
+                        Text(it.note, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(rubles(it.amount))
+            }
+        }
         if (canRecord) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { viewModel.addOrders(date, -1) }, enabled = data.day.orders > 0) { Text("−1") }

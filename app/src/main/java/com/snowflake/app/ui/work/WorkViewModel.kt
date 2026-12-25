@@ -38,6 +38,8 @@ data class WorkUiState(
     val day: Progress,
     val monthProgress: Progress,
     val counts: OrderCounts,
+    /** Заработок выбранного дня по записям. */
+    val dayEarnings: List<Operation>,
 )
 
 sealed interface WorkDialog {
@@ -62,7 +64,7 @@ class WorkViewModel(
         val month = YearMonth.from(selected)
         fun sum(type: OperationType, matches: (Operation) -> Boolean) =
             ops.filter { it.type == type && matches(it) }.sumOf { it.amount }
-        val delivery = { op: Operation -> op.category == Categories.DELIVERY }
+        val delivery = { op: Operation -> op.category in Categories.work }
         WorkUiState(
             today = today,
             month = month,
@@ -81,6 +83,7 @@ class WorkViewModel(
                 goals = WorkCalculator.monthGoals(monthGoals, month),
             ),
             counts = WorkCalculator.orderCounts(days, today),
+            dayEarnings = ops.filter { it.type == OperationType.INCOME && delivery(it) && it.date == selected },
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -123,11 +126,12 @@ class WorkViewModel(
     }
 
     /** Заработок записывается доходом в «Накоплениях», затем предлагается отложить часть. */
-    fun addEarnings(date: LocalDate, amount: Long) {
+    fun addEarnings(date: LocalDate, amount: Long, category: String, description: String) {
+        val note = if (category == Categories.OTHER_WORK) description.trim() else ""
         _dialog.value = WorkDialog.SaveOffer(date, amount)
         viewModelScope.launch {
             operations.save(
-                Operation(type = OperationType.INCOME, amount = amount, category = Categories.DELIVERY, date = date),
+                Operation(type = OperationType.INCOME, amount = amount, category = category, date = date, note = note),
             )
         }
     }

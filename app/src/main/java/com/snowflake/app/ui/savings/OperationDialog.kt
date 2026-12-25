@@ -97,7 +97,7 @@ fun OperationDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(100) },
-                    label = { Text("Комментарий") },
+                    label = { Text(if (category == Categories.OTHER_WORK) "Описание работы" else "Комментарий") },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!isNew) {

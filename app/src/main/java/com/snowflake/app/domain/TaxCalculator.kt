@@ -21,7 +21,7 @@ object TaxCalculator {
     /** Календарные день, неделя (с понедельника), месяц и год, в которые входит дата. */
     fun report(taxes: List<DayTax>, operations: List<Operation>, date: LocalDate): TaxReport {
         val earnings = operations.filter {
-            it.type == OperationType.INCOME && it.category == Categories.DELIVERY
+            it.type == OperationType.INCOME && it.category in Categories.work
         }
         fun period(from: LocalDate, to: LocalDate) = TaxPeriod(
             taxes.filter { it.date in from..to }.sumOf { it.kopecks },
