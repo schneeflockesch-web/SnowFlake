@@ -43,7 +43,7 @@ import com.snowflake.app.ui.fraud.FraudScreen
 import com.snowflake.app.ui.components.Snowflake
 import com.snowflake.app.ui.savings.SavingsScreen
 import com.snowflake.app.ui.settings.SettingsScreen
-import com.snowflake.app.ui.work.WorkScreen
+import com.snowflake.app.ui.work.WorkSection
 
 private enum class Tab(val route: String, @StringRes val title: Int, val icon: Int) {
     Savings("savings", R.string.tab_savings, R.drawable.ic_savings),
@@ -131,7 +131,7 @@ fun SnowflakeApp(appViewModel: AppViewModel) {
                     modifier = Modifier.weight(1f),
                 ) {
                     composable(Tab.Savings.route) { SavingsScreen() }
-                    composable(Tab.Work.route) { WorkScreen() }
+                    composable(Tab.Work.route) { WorkSection() }
                     composable(Tab.Fraud.route) { FraudScreen() }
                     composable(ACHIEVEMENTS) { AchievementsScreen(app.unlocked, app.streak) }
                     composable(SETTINGS) {

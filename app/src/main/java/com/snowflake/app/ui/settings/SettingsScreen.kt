@@ -98,7 +98,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onReset: ()
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Удалить все данные?") },
-            text = { Text("Операции, заказы, цели, достижения и список «Фрод» будут удалены без возможности восстановления.") },
+            text = { Text("Операции, заказы, налоги, цели, достижения и список «Фрод» будут удалены без возможности восстановления.") },
             confirmButton = {
                 TextButton(onClick = {
                     onReset()

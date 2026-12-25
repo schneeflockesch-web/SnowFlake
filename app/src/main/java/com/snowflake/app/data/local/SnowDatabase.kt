@@ -2,6 +2,10 @@ package com.snowflake.app.data.local
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -48,13 +52,42 @@ interface AchievementDao {
     suspend fun insert(items: List<AchievementEntity>)
 }
 
+@Entity(tableName = "day_taxes")
+data class DayTaxEntity(
+    @PrimaryKey val date: Long,
+    val kopecks: Long,
+)
+
+@Dao
+interface TaxDao {
+    @Query("SELECT * FROM day_taxes ORDER BY date DESC")
+    fun observeAll(): Flow<List<DayTaxEntity>>
+
+    @Upsert
+    suspend fun upsert(entity: DayTaxEntity)
+
+    @Query("DELETE FROM day_taxes WHERE date = :date")
+    suspend fun delete(date: Long)
+}
+
+/** Новая таблица налогов, остальные данные не меняются. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `day_taxes` " +
+                "(`date` INTEGER NOT NULL, `kopecks` INTEGER NOT NULL, PRIMARY KEY(`date`))",
+        )
+    }
+}
+
 @Database(
-    entities = [TransactionEntity::class, DayGoalEntity::class, MonthGoalEntity::class, AchievementEntity::class],
-    version = 1,
+    entities = [TransactionEntity::class, DayGoalEntity::class, MonthGoalEntity::class, AchievementEntity::class, DayTaxEntity::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class SnowDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun workDao(): WorkDao
+    abstract fun taxDao(): TaxDao
     abstract fun achievementDao(): AchievementDao
 }
