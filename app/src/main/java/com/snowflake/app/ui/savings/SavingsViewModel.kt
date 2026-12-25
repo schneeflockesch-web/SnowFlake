@@ -13,6 +13,8 @@ import com.snowflake.app.domain.model.Categories
 import com.snowflake.app.domain.model.Operation
 import com.snowflake.app.domain.model.OperationType
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +29,7 @@ class SavingsViewModel(private val repository: OperationRepository) : ViewModel(
     /** null — данные ещё загружаются. */
     val state: StateFlow<SavingsUiState?> = repository.operations
         .map { SavingsUiState(SavingsCalculator.stats(it, LocalDate.now()), it) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _editing = MutableStateFlow<Operation?>(null)

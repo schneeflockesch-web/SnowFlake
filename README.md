@@ -26,8 +26,8 @@ _Появятся позже._
 Нужны Android Studio (Ladybug или новее), JDK 17 и Android SDK 35.
 
 1. Открой папку проекта в Android Studio и дождись синхронизации.
-2. Нажми Run или выполни `./gradlew assembleDebug`.
+2. Нажми Run или выполни `./gradlew assembleRelease`.
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
+APK: `app/build/outputs/apk/release/app-release.apk`.
 
-Без компьютера: после push открой на GitHub вкладку Actions, выбери запуск и скачай артефакт `snowflake-debug-apk`.
+Без компьютера: после push открой на GitHub вкладку Actions, выбери запуск и скачай артефакт `snowflake-apk`.

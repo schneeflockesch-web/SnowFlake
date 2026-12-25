@@ -17,6 +17,8 @@ import com.snowflake.app.domain.model.Operation
 import com.snowflake.app.domain.model.OperationType
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -80,7 +82,7 @@ class WorkViewModel(
             ),
             counts = WorkCalculator.orderCounts(days, today),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val savePercent = settings.savePercent.stateIn(viewModelScope, SharingStarted.Eagerly, 10)
 

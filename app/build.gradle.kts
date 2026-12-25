@@ -13,8 +13,8 @@ android {
         applicationId = "com.snowflake.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // Постоянный отладочный ключ: новые сборки ставятся поверх старых без потери данных.
@@ -29,7 +29,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Оптимизированная сборка для телефона. Подписана тем же ключом, поэтому ставится поверх отладочной.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

@@ -13,6 +13,8 @@ import com.snowflake.app.domain.Motivation
 import com.snowflake.app.domain.model.OperationType
 import com.snowflake.app.notifications.Reminders
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -56,7 +58,7 @@ class AppViewModel(private val app: SnowflakeApplication) : ViewModel() {
                 val mood = Motivation.mood(orders, saved, summary.todayMet)
                 val state = AppState(settings, summary.streak, Motivation.phrase(mood, today), stored.toSet())
                 Triple(state, summary, summary.earned - stored.toSet())
-            }.collect { (state, summary, fresh) ->
+            }.flowOn(Dispatchers.Default).collect { (state, summary, fresh) ->
                 _state.value = state
                 val goals = summary.todayMet to summary.monthMet
                 val before = previousGoals
