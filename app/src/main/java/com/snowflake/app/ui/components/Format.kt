@@ -2,6 +2,7 @@ package com.snowflake.app.ui.components
 
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -16,3 +17,6 @@ fun monthShort(date: LocalDate): String = date.format(DateTimeFormatter.ofPatter
 
 fun monthTitle(month: YearMonth): String =
     month.format(DateTimeFormatter.ofPattern("LLLL yyyy", ru)).replaceFirstChar { it.titlecase(ru) }
+
+fun dateTimeText(value: LocalDateTime): String =
+    value.format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", ru))

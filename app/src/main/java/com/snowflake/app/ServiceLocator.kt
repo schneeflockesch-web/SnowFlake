@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.snowflake.app.data.FraudRepository
 import com.snowflake.app.data.OperationRepository
+import com.snowflake.app.data.local.FRAUD_MIGRATION_1_2
 import com.snowflake.app.data.local.FraudDatabase
 import com.snowflake.app.data.SettingsRepository
 import com.snowflake.app.data.WorkRepository
@@ -23,7 +24,9 @@ class ServiceLocator(context: Context) {
     val achievements by lazy { database.achievementDao() }
 
     private val fraudDatabase by lazy {
-        Room.databaseBuilder(appContext, FraudDatabase::class.java, "fraud.db").build()
+        Room.databaseBuilder(appContext, FraudDatabase::class.java, "fraud.db")
+            .addMigrations(FRAUD_MIGRATION_1_2)
+            .build()
     }
     val fraud by lazy { FraudRepository(fraudDatabase.dao()) }
 

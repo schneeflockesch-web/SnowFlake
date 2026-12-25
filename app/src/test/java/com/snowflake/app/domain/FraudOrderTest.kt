@@ -7,10 +7,13 @@ import org.junit.Test
 
 class FraudOrderTest {
     @Test
-    fun numberMustHaveElevenDigits() {
-        assertTrue(FraudOrder(number = "12345678901").isValid)
-        assertFalse(FraudOrder(number = "1234567890").isValid)
-        assertFalse(FraudOrder(number = "1234567890a").isValid)
+    fun numberUpToTwentyDigits() {
+        assertTrue(FraudOrder(number = "1").isValid)
+        assertTrue(FraudOrder(number = "1".repeat(20)).isValid)
+        assertTrue(FraudOrder(address = "ул. Снежная").isValid)
+        assertFalse(FraudOrder(number = "1".repeat(21)).isValid)
+        assertFalse(FraudOrder(number = "12a").isValid)
+        assertFalse(FraudOrder().isValid)
     }
 
     @Test

@@ -7,6 +7,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "fraud_orders")
@@ -17,6 +19,7 @@ data class FraudOrderEntity(
     val entrance: String,
     val apartment: String,
     val description: String,
+    val createdAt: String?,
 )
 
 @Dao
@@ -31,7 +34,14 @@ interface FraudOrderDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [FraudOrderEntity::class], version = 1, exportSchema = false)
+@Database(entities = [FraudOrderEntity::class], version = 2, exportSchema = false)
 abstract class FraudDatabase : RoomDatabase() {
     abstract fun dao(): FraudOrderDao
+}
+
+/** Добавляет дату и время заявки, старые записи сохраняются. */
+val FRAUD_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE fraud_orders ADD COLUMN createdAt TEXT")
+    }
 }
