@@ -2,6 +2,8 @@ package com.snowflake.app.data.local
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
@@ -37,6 +39,15 @@ interface WorkDao {
     suspend fun upsertMonth(entity: MonthGoalEntity)
 }
 
+@Dao
+interface AchievementDao {
+    @Query("SELECT id FROM achievements")
+    fun observeIds(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(items: List<AchievementEntity>)
+}
+
 @Database(
     entities = [TransactionEntity::class, DayGoalEntity::class, MonthGoalEntity::class, AchievementEntity::class],
     version = 1,
@@ -45,4 +56,5 @@ interface WorkDao {
 abstract class SnowDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun workDao(): WorkDao
+    abstract fun achievementDao(): AchievementDao
 }
