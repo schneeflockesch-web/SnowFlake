@@ -53,7 +53,7 @@ private fun DrawScope.town(built: Set<Building>, ink: Color, paper: Color) {
         box(x, 88 - h, w, h, ink.copy(alpha = 0.55f))
         triangle(x + w / 2, 88 - h, w + 8, h * 0.6f, ink)
         box(x + 5, 88 - h + 6, 7f, 7f, paper)
-        box(x + w - 13, 88 - 13, 8f, 13f, paper)
+        box(x + w - 13, 75f, 8f, 13f, paper)
     }
 
     box(0f, 88f, 200f, 4f, ink.copy(alpha = 0.8f)) // сугроб под городом
