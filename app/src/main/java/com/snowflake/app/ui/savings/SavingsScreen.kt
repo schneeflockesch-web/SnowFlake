@@ -54,9 +54,8 @@ fun SavingsScreen(viewModel: SavingsViewModel = viewModel(factory = SavingsViewM
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { BalanceCard(data.stats, viewModel::add) }
             item { GoalCard(goal, data.stats.balance, goalViewModel::set) }
-            item { SnowTownCard(data.stats.balance) }
+            item { BalanceCard(data.stats, viewModel::add) }
             item { ForecastCard(data.stats) }
             item { StatsCard(data.stats) }
             item { Text("Операции", style = MaterialTheme.typography.titleLarge) }
@@ -83,8 +82,6 @@ fun SavingsScreen(viewModel: SavingsViewModel = viewModel(factory = SavingsViewM
 @Composable
 private fun BalanceCard(stats: SavingsStats, onAdd: (OperationType) -> Unit) {
     SnowCard {
-        Text("Накоплено", color = MaterialTheme.colorScheme.secondary)
-        Text(rubles(stats.balance), style = MaterialTheme.typography.displayLarge)
         Button(onClick = { onAdd(OperationType.SAVING) }, modifier = Modifier.fillMaxWidth()) { Text("❄ Отложить") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onAdd(OperationType.INCOME) }, modifier = Modifier.weight(1f)) { Text("+ Доход") }
@@ -169,7 +166,15 @@ private fun OperationRow(operation: Operation, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
-            Text(sign + rubles(operation.amount), style = MaterialTheme.typography.titleMedium)
+            Text(
+                sign + rubles(operation.amount),
+                style = MaterialTheme.typography.titleMedium,
+                color = when (operation.type) {
+                    OperationType.INCOME -> MaterialTheme.colorScheme.tertiary
+                    OperationType.EXPENSE -> MaterialTheme.colorScheme.error
+                    OperationType.SAVING -> MaterialTheme.colorScheme.primary
+                },
+            )
         }
     }
 }

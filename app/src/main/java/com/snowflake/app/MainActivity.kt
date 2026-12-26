@@ -38,27 +38,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         crashShown = CrashReport.show(this)
         if (crashShown) return
-        enableEdgeToEdge()
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             val app by appViewModel.state.collectAsStateWithLifecycle()
-            val dark = app.settings.darkTheme
-            LaunchedEffect(dark) {
-                val transparent = android.graphics.Color.TRANSPARENT
-                val bars = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-            }
             val locked by appViewModel.locked.collectAsStateWithLifecycle()
             val lock by appViewModel.pin.collectAsStateWithLifecycle()
             // Прячет содержимое в списке недавних приложений, не запрещая скриншоты.
             LaunchedEffect(lock) {
                 if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(lock == null)
             }
-            SnowflakeTheme(darkTheme = dark) {
+            SnowflakeTheme(night = app.settings.darkTheme) {
                 val current = lock
                 when {
                     locked == null -> Surface(Modifier.fillMaxSize()) {}
                     locked == true && current != null -> LockScreen(
                         current,
+                        night = app.settings.darkTheme,
                         onUnlock = appViewModel::unlock,
                         onForgot = {
                             appViewModel.removePin()

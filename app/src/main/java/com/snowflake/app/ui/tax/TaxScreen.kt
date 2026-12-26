@@ -3,6 +3,7 @@ package com.snowflake.app.ui.tax
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,6 +65,15 @@ fun TaxScreen(viewModel: TaxViewModel = viewModel(factory = TaxViewModel.Factory
                 }
                 Button(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (current > 0) "Изменить налог за день" else "Записать налог за день")
+                }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Налог за день", color = MaterialTheme.colorScheme.secondary)
+                Text(money(current), style = MaterialTheme.typography.displayLarge)
+                data.report.day.percent?.let {
+                    Text(String.format(ru, "%.1f%% от заработка", it), color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

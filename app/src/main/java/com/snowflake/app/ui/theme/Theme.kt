@@ -5,46 +5,39 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val DarkColors = darkColorScheme(
-    primary = Snow,
-    onPrimary = Black,
-    secondary = Gray,
-    onSecondary = Black,
-    secondaryContainer = DarkGray,
-    onSecondaryContainer = Snow,
-    background = Black,
-    onBackground = Snow,
-    surface = Black,
-    onSurface = Snow,
-    surfaceVariant = Graphite,
-    onSurfaceVariant = Gray,
-    surfaceContainer = Graphite,
-    surfaceContainerHigh = DarkGray,
-    outline = DarkGray,
-)
-
-private val LightColors = lightColorScheme(
-    primary = Black,
-    onPrimary = Color.White,
-    secondary = Gray,
-    secondaryContainer = Color(0xFFD6D6D6),
-    onSecondaryContainer = Black,
-    background = Snow,
-    onBackground = Black,
-    surface = Snow,
-    onSurface = Black,
-    surfaceVariant = Color.White,
-    onSurfaceVariant = DarkGray,
-    surfaceContainer = Color.White,
-    outline = Gray,
+private fun scheme(p: Palette) = darkColorScheme(
+    primary = p.accent,
+    onPrimary = p.onAccent,
+    primaryContainer = p.line,
+    onPrimaryContainer = p.text,
+    secondary = p.muted,
+    onSecondary = p.onAccent,
+    secondaryContainer = p.line,
+    onSecondaryContainer = p.text,
+    tertiary = p.plus,
+    onTertiary = p.onAccent,
+    error = p.minus,
+    onError = p.onAccent,
+    background = p.middle,
+    onBackground = p.text,
+    surface = p.middle,
+    onSurface = p.text,
+    surfaceVariant = p.card,
+    onSurfaceVariant = p.muted,
+    surfaceContainerLowest = p.bottom,
+    surfaceContainerLow = p.card,
+    surfaceContainer = p.card,
+    surfaceContainerHigh = p.card,
+    surfaceContainerHighest = p.line,
+    outline = lerp(p.line, p.muted, 0.35f),
+    outlineVariant = p.line,
 )
 
 private val SnowTypography = Typography(
@@ -55,14 +48,14 @@ private val SnowTypography = Typography(
 
 private val SnowShapes = Shapes(
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(28.dp),
 )
 
 @Composable
-fun SnowflakeTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+fun SnowflakeTheme(night: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme(if (night) WinterNight else Twilight),
         typography = SnowTypography,
         shapes = SnowShapes,
         content = content,

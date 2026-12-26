@@ -3,13 +3,17 @@ package com.snowflake.app.ui.savings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,17 +35,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.snowflake.app.domain.SavingsGoal
-import com.snowflake.app.ui.components.SnowCard
 import com.snowflake.app.ui.components.dateText
 import com.snowflake.app.ui.components.rubles
 import java.time.LocalDate
@@ -52,25 +51,32 @@ private const val NO_DATE = -1L
 @Composable
 fun GoalCard(goal: SavingsGoal?, saved: Long, onSave: (SavingsGoal?) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.secondary
 
-    SnowCard {
-        Text("Копилка цели", style = MaterialTheme.typography.titleLarge)
-        if (goal == null) {
-            Text("Задай, на что копишь, и банка начнёт наполняться снегом.")
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Jar(goal.fraction(saved))
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(goal.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${rubles(saved)} из ${rubles(goal.target)}")
-                    Text("${(goal.fraction(saved) * 100).toInt()}%", style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+            Ring(goal?.fraction(saved) ?: 0f)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                Text(goal?.name ?: "Накоплено", color = muted, textAlign = TextAlign.Center, maxLines = 2)
+                Text(
+                    rubles(saved),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp),
+                    maxLines = 1,
+                )
+                if (goal != null) {
                     Text(
-                        if (goal.remaining(saved) == 0L) "Цель достигнута ❄️" else "Осталось ${rubles(goal.remaining(saved))}",
+                        "из ${rubles(goal.target)} · ${(goal.fraction(saved) * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
                     )
-                    goal.deadline?.let { Text("Срок: ${dateText(it)}", style = MaterialTheme.typography.bodySmall) }
-                    goal.perDay(saved, LocalDate.now())?.let { Text("По ${rubles(it)} в день") }
                 }
+            }
+        }
+        if (goal != null) {
+            Text(if (goal.remaining(saved) == 0L) "Цель достигнута ❄️" else "Осталось ${rubles(goal.remaining(saved))}")
+            goal.deadline?.let { Text("Срок: ${dateText(it)}", style = MaterialTheme.typography.bodySmall, color = muted) }
+            goal.perDay(saved, LocalDate.now())?.let {
+                Text("По ${rubles(it)} в день", style = MaterialTheme.typography.bodySmall, color = muted)
             }
         }
         TextButton(onClick = { editing = true }) { Text(if (goal == null) "Задать цель" else "Изменить цель") }
@@ -79,36 +85,24 @@ fun GoalCard(goal: SavingsGoal?, saved: Long, onSave: (SavingsGoal?) -> Unit) {
     if (editing) GoalDialog(goal, onSave = { onSave(it); editing = false }, onDismiss = { editing = false })
 }
 
+/** Тонкое кольцо прогресса с мягким свечением. */
 @Composable
-private fun Jar(fraction: Float) {
-    val level by animateFloatAsState(fraction, tween(900), label = "jar")
-    val color = MaterialTheme.colorScheme.onSurface
-    Canvas(Modifier.size(90.dp, 130.dp)) {
-        val top = size.height * 0.14f
-        val body = RoundRect(0f, top, size.width, size.height, CornerRadius(20.dp.toPx()))
-        val glass = Path().apply { addRoundRect(body) }
-        clipPath(glass) {
-            if (level > 0f) {
-                val y = size.height - (size.height - top) * level
-                val wave = 5.dp.toPx()
-                val snow = Path().apply {
-                    moveTo(0f, y)
-                    quadraticTo(size.width * 0.25f, y - wave, size.width * 0.5f, y)
-                    quadraticTo(size.width * 0.75f, y + wave, size.width, y)
-                    lineTo(size.width, size.height)
-                    lineTo(0f, size.height)
-                    close()
-                }
-                drawPath(snow, color.copy(alpha = 0.85f))
-            }
-        }
-        drawPath(glass, color, style = Stroke(2.dp.toPx()))
-        drawRoundRect(
-            color,
-            topLeft = Offset(size.width * 0.18f, 0f),
-            size = Size(size.width * 0.64f, top * 0.7f),
-            cornerRadius = CornerRadius(4.dp.toPx()),
+private fun Ring(fraction: Float) {
+    val level by animateFloatAsState(fraction, tween(900), label = "ring")
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.fillMaxSize()) {
+        val inset = 10.dp.toPx()
+        val origin = Offset(inset, inset)
+        val arc = Size(size.width - inset * 2, size.height - inset * 2)
+        fun sweep(color: Color, width: Float) = drawArc(
+            color, -90f, 360f * level, false, origin, arc, style = Stroke(width, cap = StrokeCap.Round),
         )
+        drawArc(track, 0f, 360f, false, origin, arc, style = Stroke(3.dp.toPx()))
+        if (level > 0f) {
+            sweep(accent.copy(alpha = 0.18f), 14.dp.toPx())
+            sweep(accent, 5.dp.toPx())
+        }
     }
 }
 

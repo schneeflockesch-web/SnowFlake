@@ -1,7 +1,6 @@
 package com.snowflake.app.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -39,6 +39,7 @@ import com.snowflake.app.R
 import com.snowflake.app.ui.achievements.AchievementsScreen
 import com.snowflake.app.ui.components.FallingSnow
 import com.snowflake.app.ui.components.SnowBurst
+import com.snowflake.app.ui.components.WinterBackground
 import com.snowflake.app.ui.fraud.FraudScreen
 import com.snowflake.app.ui.components.Snowflake
 import com.snowflake.app.ui.savings.SavingsScreen
@@ -65,7 +66,8 @@ fun SnowflakeApp(appViewModel: AppViewModel) {
     val currentRoute = backStackEntry?.destination?.route
     val extraScreen = currentRoute == ACHIEVEMENTS || currentRoute == SETTINGS
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize()) {
+        WinterBackground(app.settings.darkTheme)
         if (app.settings.snow) FallingSnow()
         Scaffold(
             containerColor = Color.Transparent,
@@ -84,11 +86,11 @@ fun SnowflakeApp(appViewModel: AppViewModel) {
                         when (currentRoute) {
                             ACHIEVEMENTS -> Text("Достижения")
                             SETTINGS -> Text("Настройки")
-                            else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                                Snowflake(Modifier.size(28.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Text(stringResource(R.string.app_name))
-                            }
+                            else -> Text(
+                                stringResource(R.string.app_name).uppercase(),
+                                style = MaterialTheme.typography.titleSmall,
+                                letterSpacing = 4.sp,
+                            )
                         }
                     },
                     actions = {
@@ -105,7 +107,7 @@ fun SnowflakeApp(appViewModel: AppViewModel) {
             },
             bottomBar = {
                 if (!extraScreen) {
-                    NavigationBar {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)) {
                         Tab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = currentRoute == tab.route,

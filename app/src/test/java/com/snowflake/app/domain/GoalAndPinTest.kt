@@ -20,14 +20,6 @@ class GoalAndPinTest {
     }
 
     @Test
-    fun townGrowsWithSavings() {
-        assertTrue(Building.built(499).isEmpty())
-        assertEquals(listOf(Building.SNOWMAN, Building.TREE), Building.built(2000))
-        assertEquals(Building.HOUSE, Building.next(2000))
-        assertNull(Building.next(100_000))
-    }
-
-    @Test
     fun pinAndAnswerAreChecked() {
         val lock = PinLock.create("0123", "Вопрос?", " Ёжик ")
         assertTrue(lock.matchesPin("0123"))

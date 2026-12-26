@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -79,7 +80,19 @@ fun SettingsScreen(
         SnowCard {
             Toggle("Падающий снег", settings.snow) { onChange(settings.copy(snow = it)) }
             Toggle("Мотивирующие фразы", settings.motivation) { onChange(settings.copy(motivation = it)) }
-            Toggle("Тёмная тема", settings.darkTheme) { onChange(settings.copy(darkTheme = it)) }
+            Text("Стиль", Modifier.padding(top = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = settings.darkTheme,
+                    onClick = { onChange(settings.copy(darkTheme = true)) },
+                    label = { Text("Зимняя ночь") },
+                )
+                FilterChip(
+                    selected = !settings.darkTheme,
+                    onClick = { onChange(settings.copy(darkTheme = false)) },
+                    label = { Text("Сумерки") },
+                )
+            }
         }
         lockCard()
         OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить данные") }

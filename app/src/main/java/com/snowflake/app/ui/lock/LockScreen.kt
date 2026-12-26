@@ -33,13 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.snowflake.app.domain.PinLock
 import com.snowflake.app.ui.components.Snowflake
+import com.snowflake.app.ui.components.WinterBackground
 import kotlinx.coroutines.delay
 
 private const val MAX_TRIES = 5
 private const val PAUSE_SECONDS = 30
 
 @Composable
-fun LockScreen(lock: PinLock, onUnlock: () -> Unit, onForgot: () -> Unit) {
+fun LockScreen(lock: PinLock, night: Boolean, onUnlock: () -> Unit, onForgot: () -> Unit) {
     var entered by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("Введи пароль") }
     var tries by rememberSaveable { mutableIntStateOf(0) }
@@ -70,6 +71,7 @@ fun LockScreen(lock: PinLock, onUnlock: () -> Unit, onForgot: () -> Unit) {
     }
 
     Surface(Modifier.fillMaxSize()) {
+        WinterBackground(night)
         Column(
             Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

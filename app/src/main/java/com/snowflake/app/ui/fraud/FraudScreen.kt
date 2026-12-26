@@ -93,7 +93,7 @@ fun FraudScreen(viewModel: FraudViewModel = viewModel(factory = FraudViewModel.F
                     Text(
                         order.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }

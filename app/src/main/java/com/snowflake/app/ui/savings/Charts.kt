@@ -34,7 +34,7 @@ import com.snowflake.app.ui.components.rubles
 /** Линия прогноза: по горизонтали месяцы от 0 до 12. */
 @Composable
 fun ForecastChart(balance: Long, monthlyRate: Long, modifier: Modifier = Modifier) {
-    val line = MaterialTheme.colorScheme.onSurface
+    val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outline
     Canvas(modifier.fillMaxWidth().height(140.dp)) {
         val max = (balance + monthlyRate * 12).coerceAtLeast(1).toFloat()
@@ -60,7 +60,7 @@ private val shades = listOf(1f, 0.75f, 0.55f, 0.4f, 0.28f, 0.18f)
 
 @Composable
 fun CategoryDonut(data: List<Pair<String, Long>>) {
-    val base = MaterialTheme.colorScheme.onSurface
+    val base = MaterialTheme.colorScheme.primary
     // Больше шести долей в оттенках серого не различить, поэтому хвост объединяется.
     val slices = if (data.size <= shades.size) data
     else data.take(shades.size - 1) + ("Остальное" to data.drop(shades.size - 1).sumOf { it.second })
@@ -97,7 +97,7 @@ fun CategoryDonut(data: List<Pair<String, Long>>) {
 
 @Composable
 fun MonthBars(months: List<MonthTotal>) {
-    val saved = MaterialTheme.colorScheme.onSurface
+    val saved = MaterialTheme.colorScheme.primary
     val spent = MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
     if (months.all { it.saved == 0L && it.spent == 0L }) {
         Text("Пока нет данных.", color = MaterialTheme.colorScheme.secondary)
