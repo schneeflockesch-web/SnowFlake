@@ -13,8 +13,8 @@ android {
         applicationId = "com.snowflake.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.6.2"
+        versionCode = 9
+        versionName = "0.7.0"
     }
 
     // Постоянный отладочный ключ: новые сборки ставятся поверх старых без потери данных.

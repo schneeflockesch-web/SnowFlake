@@ -13,6 +13,10 @@ import com.snowflake.app.domain.Motivation
 import com.snowflake.app.domain.model.OperationType
 import com.snowflake.app.notifications.Reminders
 import java.time.LocalDate
+import com.snowflake.app.domain.PinLock
+import android.os.SystemClock
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +43,47 @@ class AppViewModel(private val app: SnowflakeApplication) : ViewModel() {
 
     private var previousGoals: Pair<Boolean, Boolean>? = null
 
+    val pin = locator.settings.pin.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** null, пока не прочитано, есть ли пароль: до этого данные не показываются. */
+    private val _locked = MutableStateFlow<Boolean?>(null)
+    val locked = _locked.asStateFlow()
+    private var leftAt: Long? = null
+
+    fun onLeave() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    fun onReturn() {
+        val left = leftAt ?: return
+        leftAt = null
+        if (pin.value != null && SystemClock.elapsedRealtime() - left > RELOCK_AFTER_MS) _locked.value = true
+    }
+
+    fun unlock() {
+        _locked.value = false
+    }
+
+    fun setPin(code: String, question: String, answer: String) {
+        viewModelScope.launch { locator.settings.setPin(PinLock.create(code, question, answer)) }
+    }
+
+    fun removePin() {
+        viewModelScope.launch { locator.settings.setPin(null) }
+    }
+
     init {
+        viewModelScope.launch { _locked.value = locator.settings.pin.first() != null }
+        viewModelScope.launch {
+            var wasReached: Boolean? = null
+            combine(locator.operations.operations, locator.settings.goal) { operations, goal ->
+                val saved = operations.filter { it.type == OperationType.SAVING }.sumOf { it.amount }
+                goal != null && saved >= goal.target
+            }.collect { reached ->
+                if (wasReached == false && reached) _celebration.value++
+                wasReached = reached
+            }
+        }
         viewModelScope.launch { Reminders.schedule(app, locator.settings.values.first(), replace = false) }
         viewModelScope.launch {
             combine(
@@ -87,10 +131,13 @@ class AppViewModel(private val app: SnowflakeApplication) : ViewModel() {
         viewModelScope.launch {
             previousGoals = null
             locator.resetData()
+            locator.settings.setGoal(null)
         }
     }
 
     companion object {
+        private const val RELOCK_AFTER_MS = 30_000L
+
         val Factory = viewModelFactory {
             initializer { AppViewModel(this[APPLICATION_KEY] as SnowflakeApplication) }
         }

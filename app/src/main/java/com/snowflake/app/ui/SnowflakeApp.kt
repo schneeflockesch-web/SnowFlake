@@ -42,6 +42,7 @@ import com.snowflake.app.ui.components.SnowBurst
 import com.snowflake.app.ui.fraud.FraudScreen
 import com.snowflake.app.ui.components.Snowflake
 import com.snowflake.app.ui.savings.SavingsScreen
+import com.snowflake.app.ui.settings.PinCard
 import com.snowflake.app.ui.settings.SettingsScreen
 import com.snowflake.app.ui.work.WorkSection
 
@@ -135,7 +136,10 @@ fun SnowflakeApp(appViewModel: AppViewModel) {
                     composable(Tab.Fraud.route) { FraudScreen() }
                     composable(ACHIEVEMENTS) { AchievementsScreen(app.unlocked, app.streak) }
                     composable(SETTINGS) {
-                        SettingsScreen(app.settings, appViewModel::update, appViewModel::resetData)
+                        SettingsScreen(app.settings, appViewModel::update, appViewModel::resetData) {
+                            val lock by appViewModel.pin.collectAsStateWithLifecycle()
+                            PinCard(lock, appViewModel::setPin, appViewModel::removePin)
+                        }
                     }
                 }
             }

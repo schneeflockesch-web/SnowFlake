@@ -38,7 +38,12 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onReset: () -> Unit) {
+fun SettingsScreen(
+    settings: Settings,
+    onChange: (Settings) -> Unit,
+    onReset: () -> Unit,
+    lockCard: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -76,6 +81,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onReset: ()
             Toggle("Мотивирующие фразы", settings.motivation) { onChange(settings.copy(motivation = it)) }
             Toggle("Тёмная тема", settings.darkTheme) { onChange(settings.copy(darkTheme = it)) }
         }
+        lockCard()
         OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить данные") }
     }
 
@@ -98,7 +104,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onReset: ()
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Удалить все данные?") },
-            text = { Text("Операции, заказы, налоги, цели, достижения и список «Фрод» будут удалены без возможности восстановления.") },
+            text = { Text("Операции, заказы, налоги, цели, копилка, достижения и список «Фрод» будут удалены без возможности восстановления.") },
             confirmButton = {
                 TextButton(onClick = {
                     onReset()

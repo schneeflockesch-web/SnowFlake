@@ -42,6 +42,8 @@ fun SavingsScreen(viewModel: SavingsViewModel = viewModel(factory = SavingsViewM
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
     var showAll by rememberSaveable { mutableStateOf(false) }
+    val goalViewModel: GoalViewModel = viewModel(factory = GoalViewModel.Factory)
+    val goal by goalViewModel.goal.collectAsStateWithLifecycle()
 
     val data = state
     if (data == null) {
@@ -53,6 +55,8 @@ fun SavingsScreen(viewModel: SavingsViewModel = viewModel(factory = SavingsViewM
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { BalanceCard(data.stats, viewModel::add) }
+            item { GoalCard(goal, data.stats.balance, goalViewModel::set) }
+            item { SnowTownCard(data.stats.balance) }
             item { ForecastCard(data.stats) }
             item { StatsCard(data.stats) }
             item { Text("Операции", style = MaterialTheme.typography.titleLarge) }
