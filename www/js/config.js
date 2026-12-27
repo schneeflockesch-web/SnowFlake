@@ -1,20 +1,20 @@
 'use strict';
 /* Все числа игры собраны здесь. Единицы расстояния — тайлы, времени — секунды. */
 const BALANCE_CONFIG = {
-  map:{w:216,h:144,tile:32},
-  limits:{unitsPerSide:90,projectiles:140,effects:260,footprints:200,snowflakes:110,chunks:64,fieldsPerStep:2},
+  map:{w:240,h:216,tile:32,hex:4},
+  limits:{unitsPerSide:60,projectiles:140,effects:260,footprints:200,snowflakes:110,chunks:64,fieldsPerStep:1},
   sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:180},
-  start:{money:800},
+  start:{money:900},
   sellRefund:0.6,
   upgrade:{costGrowth:1.15,growthPerLevel:0.10,growthPower:0.85,softK:0.06,rateMax:1.0,rangeMax:0.35},
   /* Рост противника по дням и кампаниям: экспонента с потолком */
   enemy:{hpPerDay:1.077,hpCap:2.2,dmgPerDay:1.046,dmgCap:1.6,perCampaign:1.2},
   economy:{baseIncome:6,outpostIncome:3,portIncome:4,nodeIncome:2,incomeGrowth:1.07,incomeCap:2.0,killShare:0.15},
   supply:{base:30,outpost:10,warehouse:22,port:18,factory:6,minFactor:0.5},
-  pop:{base:16,house:5,max:90},
+  pop:{base:16,house:5,max:60},
   capture:{radius:3.8,time:8,garrisonSlow:0.4},
   outpost:{hp:700,gunDmg:9,gunRate:2,gunRange:5,upgradeCost:150},
-  baseHp:3000,
+  baseHp:4000,
   baseGun:{dmg:34,rate:3,range:8},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
@@ -22,17 +22,27 @@ const BALANCE_CONFIG = {
     marchSpeed:1.6,
     forestCover:0.3
   },
-  /* объекты захвата: count — сколько ПАР на карте (карта симметрична) */
+  /* объекты захвата: n — сколько в каждой из трёх частей карты; value — важность для ИИ */
   sites:{
-    post:   {name:'Аванпост', count:5, income:3, supply:10, gun:true,  hp:1,   desc:'Припасы и снабжение. Нужны все для победы.'},
-    town:   {name:'Город',    count:4, income:5, supply:4,  gun:true,  hp:1.4, pop:4, desc:'Припасы и +4 к лимиту войск. Здесь можно нанимать пехоту.'},
-    factory:{name:'Старый завод',count:3,income:2,supply:22,gun:true,  hp:1.6, prod:0.12, desc:'Много снабжения и +12% к производству. Здесь выходит техника.'},
-    spring: {name:'Родник',   count:4, income:2, supply:2,  gun:false, hp:1,   regen:0.0025, heal:9, desc:'Лечит войска рядом и понемногу всю вашу пехоту, где бы она ни была.'}
+    post:   {name:'Аванпост', n:3, value:3, income:2, supply:8,  gun:true,  hp:1,   desc:'Припасы и снабжение.', why:'контроль местности и снабжение'},
+    village:{name:'Деревня',  n:4, value:2, income:2, supply:2,  gun:false, hp:.6,  pop:2, desc:'Немного припасов и +2 к лимиту войск. Можно нанимать пехоту.', why:'больше людей в армию'},
+    town:   {name:'Город',    n:2, value:5, income:5, supply:4,  gun:true,  hp:1.4, pop:4, desc:'Припасы и +4 к лимиту войск. Можно нанимать пехоту.', why:'деньги и пополнение'},
+    factory:{name:'Завод',    n:2, value:5, income:2, supply:18, gun:true,  hp:1.6, prod:0.08, desc:'Много снабжения и +8% к производству. Здесь выходит техника.', why:'снабжение и техника'},
+    mine:   {name:'Рудник',   n:3, value:4, income:6, supply:3,  gun:true,  hp:1,   desc:'Самый большой доход припасов.', why:'припасы на армию'},
+    spring: {name:'Родник',   n:2, value:2, income:1, supply:2,  gun:false, hp:1,   regen:0.0025, heal:9, desc:'Лечит войска рядом и понемногу всю вашу пехоту.', why:'лечение пехоты'},
+    bridge: {name:'Мост',     n:0, value:5, income:1, supply:2,  gun:true,  hp:1.8, range:7, desc:'Переправа через реку. Охрана моста обстреливает чужих.', why:'контроль переправы'}
   },
+  /* три стороны: цвета и характеры ИИ */
+  sideColors:['#3f86d8','#c9473d','#d79b22'],
+  styles:{
+    assault:{name:'Штурмовой',    ratio:1.0, guard:2, squad:3, plan:'быстро занять поселения, захватить мосты и давить самого сильного соседа'},
+    holder: {name:'Оборонительный',ratio:1.5, guard:4, squad:3, plan:'занять рудники и заводы, удерживать мосты и бить наверняка'}
+  },
+  domination:{share:0.48,time:200},
   difficulty:{
-    easy:  {name:'Лёгкий', income:0.45, prod:0.5, power:0.75, grab:1, attackAt:18, firstAttack:700, ownOutposts:0},
-    medium:{name:'Средний',income:0.7, prod:0.7, power:0.88, grab:2, attackAt:14, firstAttack:480, ownOutposts:1},
-    hard:  {name:'Сложный',income:1.3, prod:1.2, power:1.05, grab:3, attackAt:11, firstAttack:320, ownOutposts:1}
+    easy:  {name:'Лёгкий', income:0.5, prod:0.5, power:0.75, grab:1, attackAt:18, firstAttack:600},
+    medium:{name:'Средний',income:0.75,prod:0.75,power:0.9,  grab:2, attackAt:15, firstAttack:420},
+    hard:  {name:'Сложный',income:1.15,prod:1.1, power:1.05, grab:3, attackAt:12, firstAttack:300}
   },
   /* Матрица «тип оружия × тип цели». 0 — не может стрелять по цели. */
   matrix:{

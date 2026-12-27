@@ -1,6 +1,6 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=3;                        // 3 — движение по дорогам, новые карты
+const SAVE_VERSION=4;                        // 4 — три стороны, реки и мосты
 const MIGRATIONS={ /* 1: data => { ...привести к версии 2...; data.saveVersion=2; return data; } */ };
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={
@@ -27,13 +27,13 @@ const Save={
     let d=JSON.parse(text);
     if(!d||typeof d.saveVersion!=='number')throw new Error('это не сохранение SnowWar');
     while(d.saveVersion<SAVE_VERSION&&MIGRATIONS[d.saveVersion])d=MIGRATIONS[d.saveVersion](d);
-    if(d.saveVersion<3&&d.game?.sides){               // старая карта без связной сети дорог: переносим только прокачку
+    if(d.saveVersion<4&&d.game?.sides){               // старая карта без связной сети дорог: переносим только прокачку
       const g=d.game,me=g.sides[0];
       throw Object.assign(new Error('это бой на карте старой версии, его нельзя продолжить'),{carry:{faction:me.faction,difficulty:g.difficulty,campaign:g.campaign,levels:me.levels,research:me.research}});
     }
     if(d.saveVersion!==SAVE_VERSION)throw new Error('сохранение другой версии игры');
     const g=d.game;
-    if(!g||!Array.isArray(g.units)||!Array.isArray(g.outposts)||g.sides?.length!==2||!g.sides.every(s=>BALANCE_CONFIG.factions[s.faction])||!BALANCE_CONFIG.difficulty[g.difficulty]
+    if(!g||!Array.isArray(g.units)||!Array.isArray(g.outposts)||g.sides?.length!==3||!g.sides.every(s=>BALANCE_CONFIG.factions[s.faction])||!BALANCE_CONFIG.difficulty[g.difficulty]
       ||!g.units.every(u=>BALANCE_CONFIG.units[u.role])||!g.blds.every(b=>BALANCE_CONFIG.buildings[b.type]))throw new Error('сохранение повреждено');
     d.tiles=unpackTiles(d.map);
     return d;
