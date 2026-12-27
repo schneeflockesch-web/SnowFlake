@@ -1,0 +1,7 @@
+{
+  "appId": "com.snowwar.game",
+  "appName": "SnowWar",
+  "webDir": "www",
+  "backgroundColor": "#0f1b29",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+}

@@ -1,0 +1,95 @@
+'use strict';
+/* Все числа игры собраны здесь. Единицы расстояния — тайлы, времени — секунды. */
+const BALANCE_CONFIG = {
+  map:{w:96,h:64,tile:32},
+  limits:{unitsPerSide:60,projectiles:120,effects:220,footprints:160,snowflakes:140},
+  sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:60},
+  start:{money:600},
+  sellRefund:0.6,
+  upgrade:{costGrowth:1.15,growthPerLevel:0.10,growthPower:0.85,softK:0.06,rateMax:1.0,rangeMax:0.35},
+  /* Рост противника по дням и кампаниям: экспонента с потолком */
+  enemy:{hpPerDay:1.025,hpCap:2.2,dmgPerDay:1.015,dmgCap:1.6,perCampaign:1.2},
+  economy:{baseIncome:6,outpostIncome:3,portIncome:4,nodeIncome:2,incomeGrowth:1.07,incomeCap:2.0,killShare:0.15},
+  supply:{base:30,outpost:10,warehouse:22,port:18,factory:6,minFactor:0.5},
+  pop:{base:14,house:5,max:60},
+  capture:{radius:3.5,time:10,garrisonSlow:0.4},
+  outpost:{hp:700,gunDmg:9,gunRate:2,gunRange:5,upgradeCost:150},
+  baseHp:3000,
+  baseGun:{dmg:34,rate:3,range:8},
+  weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
+  terrain:{ /* цена прохода: чем больше, тем медленнее */
+    speed:{road:1.45,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.3},
+    forestCover:0.3
+  },
+  difficulty:{
+    easy:  {name:'Лёгкий', income:0.45, prod:0.5, power:0.75, grab:1, attackAt:18, firstAttack:540, ownOutposts:0},
+    medium:{name:'Средний',income:0.9, prod:0.9, power:0.95, grab:2, attackAt:12, firstAttack:260, ownOutposts:1},
+    hard:  {name:'Сложный',income:1.3, prod:1.2, power:1.05, grab:3, attackAt:11, firstAttack:220, ownOutposts:1}
+  },
+  /* Матрица «тип оружия × тип цели». 0 — не может стрелять по цели. */
+  matrix:{
+    mg:   {name:'Пехотное оружие', icon:'•', inf:1.5,tank:0.4,air:0.5,struct:1.0},
+    at:   {name:'Противотанковое', icon:'▲', inf:0.5,tank:2.0,air:0,  struct:1.2},
+    gun:  {name:'Орудие',          icon:'●', inf:1.0,tank:1.2,air:0,  struct:1.5},
+    art:  {name:'Артиллерия',      icon:'✸', inf:1.2,tank:0.8,air:0,  struct:2.0},
+    aa:   {name:'Зенитка',         icon:'✛', inf:0.5,tank:0.5,air:2.0,struct:1.0},
+    flame:{name:'Огнемёт',         icon:'♨', inf:2.0,tank:0.5,air:0,  struct:2.0}
+  },
+  /* Роли юнитов. from: где производится; need: уровень этого здания. */
+  units:{
+    rifle:{role:'Стрелок',          cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:50, time:5, hp:100, dmg:8,  rate:1.2,range:4,  speed:1.6,sight:7,supply:1},
+    ski:  {role:'Лыжник-разведчик', cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:65, time:5, hp:75,  dmg:6,  rate:1.3,range:3.5,speed:2.7,sight:9,supply:1,capture:2},
+    mg:   {role:'Пулемётчик',       cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:90, time:8, hp:110, dmg:6,  rate:4,  range:4.5,speed:1.3,sight:7,supply:2},
+    at:   {role:'ПТ-расчёт',        cat:'inf', from:'barracks',need:2,type:'inf', w:'at',  cost:110,time:9, hp:90,  dmg:40, rate:0.5,range:5,  speed:1.3,sight:7,supply:2},
+    spec: {role:'Миномёт',          cat:'inf', from:'barracks',need:2,type:'inf', w:'art', cost:140,time:11,hp:80,  dmg:30, rate:0.4,range:8,  speed:1.2,sight:8,supply:2,splash:1.3},
+    apc:  {role:'Лёгкая техника',   cat:'veh', from:'factory', need:1,type:'tank',w:'mg',  cost:170,time:11,hp:260, dmg:8,  rate:3.5,range:4.5,speed:3.0,sight:8,supply:3,transport:true},
+    tank: {role:'Танк',             cat:'veh', from:'factory', need:2,type:'tank',w:'gun', cost:320,time:18,hp:650, dmg:55, rate:0.6,range:5.5,speed:1.8,sight:7,supply:5,splash:0.6},
+    heavy:{role:'Тяжёлый танк',     cat:'veh', from:'factory', need:3,type:'tank',w:'gun', cost:560,time:28,hp:1300,dmg:110,rate:0.45,range:6, speed:1.2,sight:7,supply:8,splash:0.7},
+    air:  {role:'Штурмовик',        cat:'veh', from:'factory', need:3,type:'air', w:'gun', cost:420,time:22,hp:280, dmg:34, rate:0.8,range:4,  speed:4.2,sight:10,supply:6,splash:0.8}
+  },
+  /* Постройки: size — в тайлах, build — секунд на строительство */
+  buildings:{
+    barracks: {name:'Ледяные казармы', desc:'Производит пехоту. Ур. 2: ПТ и спецрасчёты.', cost:150,build:8, hp:600, size:2,supply:2},
+    factory:  {name:'Морозный завод',  desc:'Техника. Ур. 2: танки, ур. 3: тяжёлые и авиация. +снабжение.', cost:300,build:14,hp:800,size:2,supply:0},
+    house:    {name:'Тёплый дом',      desc:'+5 к лимиту войск, производство быстрее.', cost:120,build:7, hp:400, size:2,supply:1},
+    hospital: {name:'Полевой госпиталь',desc:'Лечит раненых рядом.', cost:180,build:9, hp:450, size:2,supply:2,heal:8,radius:6},
+    warehouse:{name:'Снежный склад',   desc:'+снабжение, расширяет зону строительства.', cost:160,build:8, hp:500, size:2,supply:0,radius:9},
+    port:     {name:'Ледовый порт',    desc:'Только у открытой воды. Припасы, снабжение, открывает тяжёлые танки со 2-го ур. завода.', cost:250,build:12,hp:600,size:2,supply:0},
+    tmg:      {name:'ДОТ', tower:true, desc:'Пулемётная башня.',     cost:130,build:6, hp:650, size:1,supply:1,w:'mg', dmg:9, rate:4,  range:5.5},
+    tat:      {name:'ПТ-орудие',tower:true,desc:'Противотанковая башня.',cost:180,build:8,hp:550,size:1,supply:2,w:'at', dmg:60,rate:0.6,range:6.5},
+    tart:     {name:'Батарея', tower:true, desc:'Дальняя артиллерия.',  cost:260,build:11,hp:450,size:1,supply:3,w:'art',dmg:48,rate:0.3,range:11,splash:1.6},
+    taa:      {name:'Зенитка', tower:true, desc:'Против авиации.',      cost:170,build:8, hp:450, size:1,supply:2,w:'aa', dmg:16,rate:3,  range:8}
+  },
+  /* Фракции: имена и множители. special — чем миномёт заменён у фракции. */
+  factions:{
+    ru:{name:'Русские',color:'#c65a54',flag:['#e8eef2','#c65a54'],
+      plus:'Дешёвая пехота (−20%), крепкие танки (+15% HP), сильная артиллерия (+20%)', minus:'Темп огня −5%, дальность −4%',
+      mods:{infCost:.8,tankHp:1.15,artDmg:1.2,rate:.95,range:.96},
+      units:{rifle:'Стрелок РККА',ski:'Лыжник-разведчик',mg:'Расчёт «Максима»',at:'Расчёт ПТРД',spec:'Миномёт 82-мм',apc:'Аэросани НКЛ-26',tank:'Т-34-76',heavy:'ИС-2',air:'Ил-2'},
+      towers:{tmg:'Снежный ДЗОТ',tat:'ЗиС-3 в засаде',tart:'Батарея «Катюш»',taa:'37-мм 61-К'}},
+    de:{name:'Немцы',color:'#8d96a0',flag:['#e8eef2','#4b5560'],
+      plus:'Точность (дальность +6%), ПТ-урон +20%, тяжёлые танки +20% HP', minus:'Всё на 12% дороже',
+      mods:{cost:1.12,range:1.06,atDmg:1.2,heavyHp:1.2},
+      units:{rifle:'Гренадер',ski:'Горный егерь на лыжах',mg:'Расчёт MG 42',at:'Расчёт Panzerschreck',spec:'Миномёт 8 cm',apc:'Sd.Kfz. 251',tank:'Panzer IV',heavy:'Tiger I',air:'Ju 87'},
+      towers:{tmg:'Ледяной бункер',tat:'Pak 40',tart:'Небельверфер',taa:'Flak 36'}},
+    fr:{name:'Французы',color:'#5d8fc9',flag:['#5d8fc9','#e8eef2'],
+      plus:'Башни и постройки: HP +35%, урон башен +20%; тяжёлые танки +15% HP', minus:'Войска медленнее на 10%',
+      mods:{bldHp:1.35,towerDmg:1.2,heavyHp:1.15,speed:.9},
+      units:{rifle:'Пуалю',ski:'Альпийский стрелок',mg:'Расчёт Hotchkiss',at:'Расчёт 25-мм SA 34',spec:'Миномёт Брандта',apc:'Laffly S20',tank:'SOMUA S35',heavy:'Char B1 bis',air:'Br.693'},
+      towers:{tmg:'ДОТ линии Мажино',tat:'47-мм SA 37',tart:'155-мм GPF',taa:'25-мм Hotchkiss'}},
+    us:{name:'Американцы',color:'#b09a55',flag:['#e8eef2','#46618f'],
+      plus:'Производство +20%, снабжение +20%, скорость войск +8%', minus:'HP войск −8%',
+      mods:{prod:1.2,supply:1.2,speed:1.08,hp:.92},
+      units:{rifle:'Боец GI',ski:'Лыжник 10-й горной',mg:'Расчёт M1919',at:'Расчёт «Базуки»',spec:'Огнемётчик',apc:'M3 Half-track',tank:'M4 Sherman',heavy:'M26 Pershing',air:'P-47'},
+      towers:{tmg:'Пулемётное гнездо',tat:'57-мм M1',tart:'105-мм M2',taa:'40-мм Bofors'},
+      special:{role:'Огнемётчик',w:'flame',dmg:9,rate:4,range:2.5,splash:.8,speed:1.5,hp:130}}
+  },
+  /* пассивные исследования штаба, без потолка уровня */
+  research:{
+    dmg:   {name:'Урон армии',          base:250,per:.05},
+    rate:  {name:'Темп огня',           base:250,max:.5},
+    range: {name:'Дальность',           base:220,max:.25},
+    hp:    {name:'Прочность',           base:220,per:.07},
+    income:{name:'Припасы в секунду',   base:200,per:.8}
+  }
+};

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SnowWar</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="splash"><svg viewBox="-50 -50 100 100" aria-hidden="true"><g stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"><path id="arm" d="M0 0V-42M0-28l-11-10M0-28l11-10M0-15l-8-7M0-15l8-7"/><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg><h1>SnowWar</h1></div>
+<div id="app">
+ <header id="top">
+  <div id="brand">❄ SnowWar</div>
+  <div id="stats"></div>
+  <div id="controls">
+   <button data-act="pause" id="bPause">⏸</button>
+   <button data-act="speed" id="bSpeed">1×</button>
+   <button data-act="menu">☰</button>
+  </div>
+ </header>
+ <main id="view">
+  <canvas id="cv"></canvas><div id="frost"></div>
+  <canvas id="mini" width="192" height="128"></canvas>
+  <div id="quick"><button data-act="army" title="Вся армия">⚔</button><button data-act="home" title="К штабу">⌂</button><button data-zoom="1.3">＋</button><button data-zoom="0.77">－</button></div>
+  <div id="actions"></div>
+  <div id="rotate">Лучше играть в ландшафте ↻ <button data-act="norotate">✕</button></div>
+  <div id="hint"><span></span><button data-act="nohint">✕</button></div>
+  <div id="toast"></div>
+  <div id="saved"></div>
+ </main>
+ <aside id="panel">
+  <nav id="tabs"></nav>
+  <div id="list"></div>
+ </aside>
+</div>
+<div id="tip"></div>
+<div id="over"><div id="dlg"></div></div>
+<script src="js/config.js"></script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/save.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

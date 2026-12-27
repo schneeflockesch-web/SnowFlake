@@ -1,0 +1,45 @@
+'use strict';
+/* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
+const SAVE_VERSION=1;
+const MIGRATIONS={ /* 1: data => { ...привести к версии 2...; data.saveVersion=2; return data; } */ };
+const SLOTS=['auto','slot1','slot2','slot3'];
+const Save={
+  last:0, error:'', mem:{},
+  key:s=>'snowwar.'+s,
+  write(key,text){
+    this.mem[key]=text;                       // запасная копия в памяти (приватный режим)
+    try{localStorage.setItem(key,text);this.error='';return true;}
+    catch(e){this.error=/quota/i.test(e.name)?'Память переполнена':'Хранилище недоступно';return false;}
+  },
+  read(key){try{return localStorage.getItem(key)??this.mem[key]??null;}catch(e){return this.mem[key]??null;}},
+  remove(key){delete this.mem[key];try{localStorage.removeItem(key);}catch(e){}},
+  pack(){
+    const game=JSON.stringify(G,(k,v)=>k==='tgRef'||k==='chase'?undefined:v);
+    return `{"saveVersion":${SAVE_VERSION},"savedAt":${Date.now()},"map":"${packTiles(MAP.tiles)}","game":${game}}`;
+  },
+  save(slot='auto'){
+    if(!G||G.over)return false;
+    const ok=this.write(this.key(slot),this.pack());
+    if(ok)this.last=Date.now();
+    return ok;
+  },
+  parse(text){
+    let d=JSON.parse(text);
+    if(!d||typeof d.saveVersion!=='number')throw new Error('это не сохранение SnowWar');
+    while(d.saveVersion<SAVE_VERSION&&MIGRATIONS[d.saveVersion])d=MIGRATIONS[d.saveVersion](d);
+    if(d.saveVersion!==SAVE_VERSION)throw new Error('сохранение другой версии игры');
+    const g=d.game;
+    if(!g||!Array.isArray(g.units)||!Array.isArray(g.outposts)||g.sides?.length!==2||!g.sides.every(s=>BALANCE_CONFIG.factions[s.faction])||!BALANCE_CONFIG.difficulty[g.difficulty]
+      ||!g.units.every(u=>BALANCE_CONFIG.units[u.role])||!g.blds.every(b=>BALANCE_CONFIG.buildings[b.type]))throw new Error('сохранение повреждено');
+    d.tiles=unpackTiles(d.map);
+    return d;
+  },
+  info(slot){
+    const t=this.read(this.key(slot)); if(!t)return null;
+    try{const d=this.parse(t),g=d.game;return {at:d.savedAt,text:`${BALANCE_CONFIG.factions[g.sides[0].faction].name} · день ${g.day} · кампания ${g.campaign} · ${BALANCE_CONFIG.difficulty[g.difficulty].name.toLowerCase()}`};}
+    catch(e){return {bad:e.message};}
+  },
+  load(text){const d=this.parse(text);G=d.game;setMap({tiles:d.tiles});return true;},
+  export(){const bytes=new TextEncoder().encode(this.pack());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);},
+  import(str){const bin=atob(str.trim());const text=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));this.parse(text);this.load(text);return true;}
+};
