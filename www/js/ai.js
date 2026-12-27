@@ -35,7 +35,7 @@ function aiThink(s){
   const tanks=enemy.filter(u=>C.units[u.role].type==='tank').length, air=enemy.some(u=>C.units[u.role].type==='air');
   if(air&&count('taa')<2)aiPlace(s,'taa');
   if(side.queue.length<3){
-    const mix=['rifle','mg','tank','ski','at','apc','rifle','spec','heavy','tank','air'];
+    const mix=['rifle','mg','tank','partisan','ski','at','apc','rifle','spec','heavy','tank','air'];
     if(tanks>2)mix.unshift('at','heavy','at');
     for(let i=0;i<mix.length;i++){
       const role=mix[(mem.wave+i)%mix.length];
@@ -49,7 +49,7 @@ function aiThink(s){
   if(side.money>1200){
     const keys=Object.keys(C.research), k=keys[mem.wave%keys.length];
     if(side.money>researchCost(s,k)*2)upgradeResearch(s,k);
-    const o=G.outposts.find(o=>o.owner===s&&o.lv<1+G.day/4); if(o)upgradeFort(o,s);
+    const o=G.outposts.find(o=>o.owner===s&&o.lv<1+G.day*.75); if(o)upgradeFort(o,s);
   }
   /* 4. приказы */
   const home=G.bases[s];

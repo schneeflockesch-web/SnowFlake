@@ -1,6 +1,6 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=2;                        // 2 — большая карта и новые объекты захвата
+const SAVE_VERSION=3;                        // 3 — движение по дорогам, новые карты
 const MIGRATIONS={ /* 1: data => { ...привести к версии 2...; data.saveVersion=2; return data; } */ };
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={
@@ -27,9 +27,9 @@ const Save={
     let d=JSON.parse(text);
     if(!d||typeof d.saveVersion!=='number')throw new Error('это не сохранение SnowWar');
     while(d.saveVersion<SAVE_VERSION&&MIGRATIONS[d.saveVersion])d=MIGRATIONS[d.saveVersion](d);
-    if(d.saveVersion===1&&d.game?.sides){             // старая маленькая карта: переносим только прокачку
+    if(d.saveVersion<3&&d.game?.sides){               // старая карта без связной сети дорог: переносим только прокачку
       const g=d.game,me=g.sides[0];
-      throw Object.assign(new Error('это бой на старой маленькой карте, его нельзя продолжить'),{carry:{faction:me.faction,difficulty:g.difficulty,campaign:g.campaign,levels:me.levels,research:me.research}});
+      throw Object.assign(new Error('это бой на карте старой версии, его нельзя продолжить'),{carry:{faction:me.faction,difficulty:g.difficulty,campaign:g.campaign,levels:me.levels,research:me.research}});
     }
     if(d.saveVersion!==SAVE_VERSION)throw new Error('сохранение другой версии игры');
     const g=d.game;

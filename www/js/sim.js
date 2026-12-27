@@ -57,7 +57,7 @@ function economy(s){
   for(const b of G.blds)if(b.side===s&&!b.ruined)use+=C.buildings[b.type].supply;
   for(const u of G.units)if(u.side===s)use+=unitBase(s,u.role).supply;
   prod*=mod(s,'supply');
-  inc*=Math.min(E.incomeCap,Math.pow(E.incomeGrowth,(G.day-1)/3));
+  inc*=Math.min(E.incomeCap,Math.pow(E.incomeGrowth,G.day-1));
   inc+=C.research.income.per*Math.pow(rlv(s,'income'),C.upgrade.growthPower);
   if(s===1)inc*=diff().income;
   return {inc,prod,use,pop:Math.min(C.pop.max,pop),factor:use>prod?Math.max(sup.minFactor,prod/use):1};
@@ -68,7 +68,26 @@ function setMap(m){
   MAP={tiles:m.tiles,fields:new Map(),occ:new Uint8Array(N),sector:new Uint8Array(N)};
   const sites=[...G.bases,...G.outposts];
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){let best=0,bd=1e9;sites.forEach((s,i)=>{const d=(s.x-x)**2+(s.y-y)**2;if(d<bd){bd=d;best=i;}});MAP.sector[idx(x,y)]=best;}
-  rebuildOcc();
+  rebuildOcc();buildRoads();
+}
+/* для каждой клетки: ближайшая клетка дороги и расстояние до неё в шагах */
+function buildRoads(){
+  const near=new Int32Array(N).fill(-1),dist=new Uint16Array(N),q=[];
+  for(let i=0;i<N;i++)if(isRoad(i)){near[i]=i;q.push(i);}
+  for(let h=0;h<q.length;h++){const i=q[h],x=i%MW,y=(i/MW)|0;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){if(!inMap(x+dx,y+dy))continue;const j=idx(x+dx,y+dy);if(near[j]<0){near[j]=near[i];dist[j]=dist[i]+1;q.push(j);}}}
+  MAP.road=near;MAP.roadDist=dist;
+}
+const isRoad=i=>MAP.tiles[i]===T.ROAD||MAP.tiles[i]===T.BRIDGE;
+const roadbound=role=>C.units[role].type!=='air'&&!C.units[role].offroad;
+function snapRoad(x,y){const i=MAP.road[idx(Math.max(0,Math.min(MW-1,x|0)),Math.max(0,Math.min(MH-1,y|0)))];return i<0?{x,y}:{x:i%MW+.5,y:((i/MW)|0)+.5};}
+/* n мест на дороге вокруг точки приказа, чтобы колонна не стояла в одной клетке */
+function roadSlots(x,y,n){
+  const s=snapRoad(x,y),start=idx(s.x|0,s.y|0),q=[start],seen=new Set(q),out=[];
+  for(let h=0;h<q.length&&out.length<n;h++){const i=q[h],cx=i%MW,cy=(i/MW)|0;
+    if((cx+cy)%2===(start%MW+((start/MW)|0))%2)out.push({x:cx+.5,y:cy+.5});
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const j=idx(cx+dx,cy+dy);if(inMap(cx+dx,cy+dy)&&!seen.has(j)&&isRoad(j)){seen.add(j);q.push(j);}}}
+  return {goal:s,slots:out};
 }
 function sectorOwner(x,y){const i=MAP.sector[idx(x|0,y|0)];return i<2?i:G.outposts[i-2].owner;}
 function rebuildOcc(){MAP.occ.fill(0);for(const b of G.blds){const n=C.buildings[b.type].size;for(let y=0;y<n;y++)for(let x=0;x<n;x++)MAP.occ[idx(b.tx+x,b.ty+y)]=1;}}
@@ -81,6 +100,7 @@ function canPlace(s,type,tx,ty){
     if(MAP.occ[idx(x,y)])return 'место занято';
   }
   if([...G.outposts,...G.bases].some(o=>Math.hypot(o.x-tx-n/2,o.y-ty-n/2)<(o.kind==='town'?6:o.kind==='factory'?5:3)))return 'слишком близко к опорному пункту';
+  if(type!=='port'&&MAP.roadDist[idx(tx,ty)]>3)return 'слишком далеко от дороги';
   const own=sectorOwner(tx,ty)===s||G.blds.some(b=>b.side===s&&b.type==='warehouse'&&b.build<=0&&Math.hypot(b.tx-tx,b.ty-ty)<C.buildings.warehouse.radius&&sectorOwner(tx,ty)===-1);
   if(!own)return 'это не ваша территория';
   if(type==='port'){
@@ -142,8 +162,9 @@ function spawnUnit(s,role,x,y){
 }
 function order(units,x,y){
   x=Math.max(0,Math.min(MW-1,x));y=Math.max(0,Math.min(MH-1,y));
-  const n=units.length;
-  units.forEach((u,i)=>{ /* построение по спирали, чтобы не толпиться в одной точке */
+  const n=units.length,road=roadSlots(x,y,units.filter(u=>roadbound(u.role)).length||1);let k=0;
+  units.forEach((u,i)=>{
+    if(roadbound(u.role)){const p=road.slots[k++]||road.goal;u.tx=p.x;u.ty=p.y;u.gx=road.goal.x;u.gy=road.goal.y;u.chase=null;return;} /* построение по спирали, чтобы не толпиться в одной точке */
     const r=n>1?.55*Math.sqrt(i):0,a=i*2.4;
     u.tx=x+Math.cos(a)*r;u.ty=y+Math.sin(a)*r;u.gx=x;u.gy=y;u.chase=null;
   });
@@ -151,18 +172,19 @@ function order(units,x,y){
 
 /* ---------- движение ---------- */
 let fieldBudget=0;
-function field(tx,ty){
+function field(tx,ty,road){
   tx=Math.max(0,Math.min(MW-1,tx|0));ty=Math.max(0,Math.min(MH-1,ty|0));
-  const key=idx(tx,ty); let f=MAP.fields.get(key);
+  const key=idx(tx,ty)+(road?N:0); let f=MAP.fields.get(key);
   if(f){MAP.fields.delete(key);MAP.fields.set(key,f);return f;}
   if(fieldBudget<=0)return null;            // посчитаем на следующих шагах
-  fieldBudget--; f=flowField(MAP.tiles,tx,ty);MAP.fields.set(key,f);
-  if(MAP.fields.size>64)MAP.fields.delete(MAP.fields.keys().next().value);
+  fieldBudget--; f=flowField(MAP.tiles,tx,ty,false,road);MAP.fields.set(key,f);
+  if(MAP.fields.size>96)MAP.fields.delete(MAP.fields.keys().next().value);
   return f;
 }
 const passable=(x,y)=>inMap(x|0,y|0)&&TSPEED[MAP.tiles[idx(x|0,y|0)]]>0;
 /* u идёт к (x,y). Дальняя цель: по общему для группы полю пути к (gx,gy), вблизи — напрямую. */
 function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
+  if(roadbound(u.role))return moveRoad(u,st,x,y,dt,speedMul,gx0,gy0);
   const flying=st.type==='air';
   let gx=x,gy=y;
   if(!flying&&gx0!==undefined&&Math.hypot(x-u.x,y-u.y)>5){
@@ -184,6 +206,29 @@ function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
   else if(passable(nx,u.y))u.x=nx; else if(passable(u.x,ny))u.y=ny;
   else return true;
   return false;
+}
+/* один шаг к точке; onRoad — нельзя сходить с дороги. false, если упёрлись */
+function stepTo(u,st,gx,gy,dt,speedMul,onRoad){
+  const d=Math.hypot(gx-u.x,gy-u.y);if(d<.02)return true;
+  const ground=TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1, v=Math.min(d,st.speed*C.terrain.marchSpeed*ground*speedMul*dt);
+  const nx=u.x+(gx-u.x)/d*v, ny=u.y+(gy-u.y)/d*v, ok=(a,b)=>passable(a,b)&&(!onRoad||isRoad(idx(a|0,b|0)));
+  u.a=Math.atan2(gy-u.y,gx-u.x);
+  if(ok(nx,ny)){u.x=nx;u.y=ny;}else if(Math.abs(nx-u.x)>.005&&ok(nx,u.y))u.x=nx;else if(Math.abs(ny-u.y)>.005&&ok(u.x,ny))u.y=ny;else return false;
+  return true;
+}
+function moveRoad(u,st,x,y,dt,speedMul,gx0,gy0){
+  if(!isRoad(idx(u.x|0,u.y|0))){const p=snapRoad(u.x,u.y);return !stepTo(u,st,p.x,p.y,dt,speedMul,false);} // сначала выйти на дорогу
+  const d=Math.hypot(x-u.x,y-u.y);if(d<.1)return true;
+  if(gx0===undefined||d<2.2){if(stepTo(u,st,x,y,dt,speedMul,true))return false;if(gx0===undefined)return true;}
+  const goal=snapRoad(gx0,gy0), f=field(goal.x,goal.y,true);if(!f)return false;
+  const cx=u.x|0,cy=u.y|0;let best=f[idx(cx,cy)],bx=-1,by=-1;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    const nx=cx+dx,ny=cy+dy;if(!inMap(nx,ny)||f[idx(nx,ny)]>=best)continue;
+    if(dx&&dy&&(!isRoad(idx(nx,cy))||!isRoad(idx(cx,ny))))continue;
+    best=f[idx(nx,ny)];bx=nx+.5;by=ny+.5;
+  }
+  if(bx<0)return !stepTo(u,st,x,y,dt,speedMul,true)||best>=1e9;
+  return !stepTo(u,st,bx,by,dt,speedMul,true);
 }
 const inBlizzard=(x,y)=>{const w=G.weather;return w.left>0&&Math.hypot(x-w.x,y-w.y)<C.weather.radius;};
 
@@ -263,7 +308,7 @@ function step(dt){
       if(q.left<=0){
         const p=plants[busy[from]-1], o=q.at>=0&&G.outposts[q.at]?.owner===s?G.outposts[q.at]:null;
         const u=spawnUnit(s,q.role,o?o.x:p.x,o?o.y+1:p.y+1.5);
-        if(!o&&p.rally){u.tx=u.gx=p.rally.x;u.ty=u.gy=p.rally.y;}
+        if(!o&&p.rally)order([u],p.rally.x,p.rally.y);
         side.queue.splice(i--,1);busy[from]--;EV.changed();
       }
     }
@@ -292,14 +337,14 @@ function step(dt){
   }
   /* лёгкое расталкивание */
   for(const u of G.units)if(C.units[u.role].type!=='air')near(u.x,u.y,.6,(o,d)=>{
-    if(o!==u&&o.role&&d>.01){const k=(.6-d)*.15/d,nx=u.x+(u.x-o.x)*k,ny=u.y+(u.y-o.y)*k;if(passable(nx,ny)){u.x=nx;u.y=ny;}}});
+    if(o!==u&&o.role&&d>.01){const k=(.6-d)*.15/d,nx=u.x+(u.x-o.x)*k,ny=u.y+(u.y-o.y)*k;if(passable(nx,ny)&&(!roadbound(u.role)||isRoad(idx(nx|0,ny|0)))){u.x=nx;u.y=ny;}}});
   /* башни, госпитали, строительство */
   for(const b of G.blds){
     if(b.ruined)continue;
     const d=C.buildings[b.type], st=bldStats(b);
     if(b.build>0){b.build-=dt*eco[b.side].factor;if(b.build<=0){b.build=0;EV.changed(true);}continue;}
     if(G.time-(b.hit||0)>6)b.hp=Math.min(st.hp,b.hp+st.hp*.01*dt);
-    if(d.heal)near(b.x,b.y,d.radius,o=>{if(o.role&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*dt);});
+    if(d.heal)near(b.x,b.y,d.radius,o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*dt);});
     if(d.tower&&(b.cd-=dt)<=0){
       const tg=findTarget(b,b.side,st.w,st.range*(inBlizzard(b.x,b.y)?C.weather.range:1));
       if(tg){b.cd=1/st.rate;b.a=Math.atan2(tg.y-b.y,tg.x-b.x);shoot(b,b.side,st,tg,.5+.5*eco[b.side].factor);}else b.cd=.3;
@@ -307,8 +352,8 @@ function step(dt){
   }
   /* родники лечат: сильно рядом и слабо всю пехоту владельца */
   const regen=[0,1].map(sd=>Math.min(.012,C.sites.spring.regen*owned(sd,'spring')));
-  for(const u of G.units)if(u.hp<u.max&&regen[u.side]&&C.units[u.role].type==='inf')u.hp=Math.min(u.max,u.hp+u.max*regen[u.side]*dt);
-  for(const o of G.outposts)if(o.kind==='spring'&&o.owner>=0)near(o.x,o.y,6,u=>{if(u.role&&u.side===o.owner&&C.units[u.role].type!=='air')u.hp=Math.min(u.max,u.hp+C.sites.spring.heal*growth(o.lv-1)*dt);});
+  for(const u of G.units)if(u.hp>0&&u.hp<u.max&&regen[u.side]&&C.units[u.role].type==='inf')u.hp=Math.min(u.max,u.hp+u.max*regen[u.side]*dt);
+  for(const o of G.outposts)if(o.kind==='spring'&&o.owner>=0)near(o.x,o.y,6,u=>{if(u.role&&u.hp>0&&u.side===o.owner&&C.units[u.role].type!=='air')u.hp=Math.min(u.max,u.hp+C.sites.spring.heal*growth(o.lv-1)*dt);});
   /* аванпосты: гарнизон и захват */
   G.outposts.forEach(o=>{
     if(o.owner>=0){

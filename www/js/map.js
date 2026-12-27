@@ -74,7 +74,7 @@ function generateMap(seed,template){
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<bd){bd=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}}
       if(bx===x&&by===y)break; x=bx;y=by;
       for(const [ox,oy] of [[0,0],[1,0],[0,1]]){const t=get(x+ox,y+oy);if(!inMap(x+ox,y+oy))continue;
-        if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE&&t!==T.ICE)set(x+ox,y+oy,T.ROAD);}
+        if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE)set(x+ox,y+oy,T.ROAD);}
     }
   };
   const linked=[P], half=sites.filter((s,i)=>i%2===0).map(s=>s.x+(MH-s.y)<=MW-s.x+s.y?s:{x:MW-1-s.x,y:MH-1-s.y});
@@ -87,11 +87,15 @@ function generateMap(seed,template){
   }
   /* улицы городов */
   for(const s of sites)if(s.kind==='town')for(let d=-5;d<=5;d++){set(s.x+d,s.y,T.ROAD);set(s.x,s.y+d,T.ROAD);}
-  blob(P.x,P.y,6,T.SNOW);
+  /* улицы вокруг штаба и дорога к воде: техника ходит только по дорогам */
+  road(P,{x:P.x+13,y:MH-6});
+  for(let d=-9;d<=9;d++){set(P.x+d,P.y,T.ROAD);set(P.x,P.y+d,T.ROAD);}
+  for(let d=-6;d<=6;d++){set(P.x+d,P.y-6,T.ROAD);set(P.x+d,P.y+6,T.ROAD);set(P.x-6,P.y+d,T.ROAD);set(P.x+6,P.y+d,T.ROAD);}
+  road(centre,{x:MW-1-centre.x,y:MH-1-centre.y});
   const nodes=[];
   for(const kind of ['ore','wood','fuel','ore','wood','fuel']){
     for(let i=0;i<300;i++){const x=6+(R()*(MW-12)|0),y=6+(R()*(MH-12)|0);
-      if(get(x,y)!==T.WATER&&get(x,y)!==T.ROCK&&sites.every(s=>Math.hypot(s.x-x,s.y-y)>9)&&Math.hypot(x-P.x,y-P.y)>14&&Math.hypot(x-E.x,y-E.y)>14){
+      if(get(x,y)!==T.WATER&&get(x,y)!==T.ROCK&&get(x,y)!==T.ROAD&&get(x,y)!==T.BRIDGE&&sites.every(s=>Math.hypot(s.x-x,s.y-y)>9)&&Math.hypot(x-P.x,y-P.y)>14&&Math.hypot(x-E.x,y-E.y)>14){
         nodes.push({kind,x,y},{kind,x:MW-1-x,y:MH-1-y});break;}}
   }
   for(const n of nodes)set(n.x,n.y,T.SNOW);
@@ -99,11 +103,11 @@ function generateMap(seed,template){
 }
 
 /* Поле расстояний до цели. soft=true разрешает идти сквозь воду и скалы (для прокладки дорог). */
-function flowField(tiles,tx,ty,soft){
+function flowField(tiles,tx,ty,soft,road){
   const dist=new Float64Array(N).fill(1e9), heap=[], hd=[];
   const push=(i,d)=>{let c=heap.length;heap.push(i);hd.push(d);while(c){const p=(c-1)>>1;if(hd[p]<=d)break;heap[c]=heap[p];hd[c]=hd[p];c=p;}heap[c]=i;hd[c]=d;};
   const pop=()=>{const top=heap[0],li=heap.pop(),ld=hd.pop();if(heap.length){let c=0;const n=heap.length;for(;;){let k=2*c+1;if(k>=n)break;if(k+1<n&&hd[k+1]<hd[k])k++;if(hd[k]>=ld)break;heap[c]=heap[k];hd[c]=hd[k];c=k;}heap[c]=li;hd[c]=ld;}return top;};
-  const cost=i=>{const t=tiles[i];if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?5:9):0;};
+  const cost=i=>{const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?5:9):0;};
   const start=idx(tx,ty);dist[start]=0;push(start,0);
   while(heap.length){
     const d0=hd[0], i=pop(); if(d0>dist[i])continue;

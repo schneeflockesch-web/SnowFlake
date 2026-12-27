@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SNOWWAR_DEBUG_KEY: ${{ github.workspace }}/.keys/debug.keystore
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,11 +22,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # один отладочный ключ между сборками, чтобы APK обновлялся поверх старого
+      # один ключ подписи между сборками (кэш GitHub живёт 7 дней без обращений)
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: .keys
+          key: debug-keystore-v2
+      - run: |
+          mkdir -p .keys
+          [ -f .keys/debug.keystore ] || keytool -genkeypair -keystore .keys/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=SnowWar" -keyalg RSA -keysize 2048 -validity 10000
       - run: npm ci
       - run: npm run icons
       - run: npx cap add android

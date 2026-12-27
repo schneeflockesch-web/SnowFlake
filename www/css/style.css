@@ -63,3 +63,11 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
 }
 @media (min-width:900px){#brand{display:block}#hint{max-width:520px}}
 @media (max-height:430px){#quick button{min-height:40px}#quick{gap:3px}}
+
+/* меню спрятано: вся площадь отдана карте */
+#bPause2,#fullinfo{display:none}
+#app.full,#app.full.closed{grid-template:"view" minmax(0,1fr) / minmax(0,1fr)}
+#app.full #top,#app.full #panel,#app.full #hint,#app.full #rotate{display:none!important}
+#app.full #bPause2{display:block}
+#app.full #fullinfo{display:block;position:absolute;left:8px;top:8px;background:#0f1b29b8;border-radius:10px;padding:4px 10px;font-size:12.5px;pointer-events:none;font-variant-numeric:tabular-nums}
+#quick{max-height:calc(100% - 16px);flex-wrap:wrap-reverse;align-content:flex-start}

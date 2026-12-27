@@ -3,12 +3,12 @@
 const BALANCE_CONFIG = {
   map:{w:216,h:144,tile:32},
   limits:{unitsPerSide:90,projectiles:140,effects:260,footprints:200,snowflakes:110,chunks:64,fieldsPerStep:2},
-  sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:60},
+  sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:180},
   start:{money:800},
   sellRefund:0.6,
   upgrade:{costGrowth:1.15,growthPerLevel:0.10,growthPower:0.85,softK:0.06,rateMax:1.0,rangeMax:0.35},
   /* Рост противника по дням и кампаниям: экспонента с потолком */
-  enemy:{hpPerDay:1.025,hpCap:2.2,dmgPerDay:1.015,dmgCap:1.6,perCampaign:1.2},
+  enemy:{hpPerDay:1.077,hpCap:2.2,dmgPerDay:1.046,dmgCap:1.6,perCampaign:1.2},
   economy:{baseIncome:6,outpostIncome:3,portIncome:4,nodeIncome:2,incomeGrowth:1.07,incomeCap:2.0,killShare:0.15},
   supply:{base:30,outpost:10,warehouse:22,port:18,factory:6,minFactor:0.5},
   pop:{base:16,house:5,max:90},
@@ -18,7 +18,7 @@ const BALANCE_CONFIG = {
   baseGun:{dmg:34,rate:3,range:8},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
-    speed:{road:1.7,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.5},
+    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2},
     marchSpeed:1.6,
     forestCover:0.3
   },
@@ -31,7 +31,7 @@ const BALANCE_CONFIG = {
   },
   difficulty:{
     easy:  {name:'Лёгкий', income:0.45, prod:0.5, power:0.75, grab:1, attackAt:18, firstAttack:700, ownOutposts:0},
-    medium:{name:'Средний',income:0.9, prod:0.9, power:0.95, grab:2, attackAt:12, firstAttack:380, ownOutposts:1},
+    medium:{name:'Средний',income:0.7, prod:0.7, power:0.88, grab:2, attackAt:14, firstAttack:480, ownOutposts:1},
     hard:  {name:'Сложный',income:1.3, prod:1.2, power:1.05, grab:3, attackAt:11, firstAttack:320, ownOutposts:1}
   },
   /* Матрица «тип оружия × тип цели». 0 — не может стрелять по цели. */
@@ -47,6 +47,7 @@ const BALANCE_CONFIG = {
   units:{
     rifle:{role:'Стрелок',          cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:50, time:5, hp:100, dmg:8,  rate:1.2,range:4,  speed:1.6,sight:7,supply:1},
     ski:  {role:'Лыжник-разведчик', cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:65, time:5, hp:75,  dmg:6,  rate:1.3,range:3.5,speed:2.7,sight:9,supply:1,capture:2},
+    partisan:{role:'Партизан',       cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:80, time:7, hp:85,  dmg:11, rate:1.1,range:3.5,speed:2.0,sight:9,supply:1,offroad:true},
     mg:   {role:'Пулемётчик',       cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:90, time:8, hp:110, dmg:6,  rate:4,  range:4.5,speed:1.3,sight:7,supply:2},
     at:   {role:'ПТ-расчёт',        cat:'inf', from:'barracks',need:2,type:'inf', w:'at',  cost:110,time:9, hp:90,  dmg:40, rate:0.5,range:5,  speed:1.3,sight:7,supply:2},
     spec: {role:'Миномёт',          cat:'inf', from:'barracks',need:2,type:'inf', w:'art', cost:140,time:11,hp:80,  dmg:30, rate:0.4,range:8,  speed:1.2,sight:8,supply:2,splash:1.3},
@@ -73,22 +74,22 @@ const BALANCE_CONFIG = {
     ru:{name:'Русские',color:'#c65a54',flag:['#e8eef2','#c65a54'],
       plus:'Дешёвая пехота (−20%), крепкие танки (+15% HP), сильная артиллерия (+20%)', minus:'Темп огня −5%, дальность −4%',
       mods:{infCost:.8,tankHp:1.15,artDmg:1.2,rate:.95,range:.96},
-      units:{rifle:'Стрелок РККА',ski:'Лыжник-разведчик',mg:'Расчёт «Максима»',at:'Расчёт ПТРД',spec:'Миномёт 82-мм',apc:'Аэросани НКЛ-26',tank:'Т-34-76',heavy:'ИС-2',air:'Ил-2'},
+      units:{rifle:'Стрелок РККА',ski:'Лыжник-разведчик',mg:'Расчёт «Максима»',partisan:'Партизан',at:'Расчёт ПТРД',spec:'Миномёт 82-мм',apc:'Аэросани НКЛ-26',tank:'Т-34-76',heavy:'ИС-2',air:'Ил-2'},
       towers:{tmg:'Снежный ДЗОТ',tat:'ЗиС-3 в засаде',tart:'Батарея «Катюш»',taa:'37-мм 61-К'}},
     de:{name:'Немцы',color:'#8d96a0',flag:['#e8eef2','#4b5560'],
       plus:'Точность (дальность +6%), ПТ-урон +20%, тяжёлые танки +20% HP', minus:'Всё на 12% дороже',
       mods:{cost:1.12,range:1.06,atDmg:1.2,heavyHp:1.2},
-      units:{rifle:'Гренадер',ski:'Горный егерь на лыжах',mg:'Расчёт MG 42',at:'Расчёт Panzerschreck',spec:'Миномёт 8 cm',apc:'Sd.Kfz. 251',tank:'Panzer IV',heavy:'Tiger I',air:'Ju 87'},
+      units:{rifle:'Гренадер',ski:'Горный егерь на лыжах',mg:'Расчёт MG 42',partisan:'Егерь-диверсант',at:'Расчёт Panzerschreck',spec:'Миномёт 8 cm',apc:'Sd.Kfz. 251',tank:'Panzer IV',heavy:'Tiger I',air:'Ju 87'},
       towers:{tmg:'Ледяной бункер',tat:'Pak 40',tart:'Небельверфер',taa:'Flak 36'}},
     fr:{name:'Французы',color:'#5d8fc9',flag:['#5d8fc9','#e8eef2'],
       plus:'Башни и постройки: HP +35%, урон башен +20%; тяжёлые танки +15% HP', minus:'Войска медленнее на 10%',
       mods:{bldHp:1.35,towerDmg:1.2,heavyHp:1.15,speed:.9},
-      units:{rifle:'Пуалю',ski:'Альпийский стрелок',mg:'Расчёт Hotchkiss',at:'Расчёт 25-мм SA 34',spec:'Миномёт Брандта',apc:'Laffly S20',tank:'SOMUA S35',heavy:'Char B1 bis',air:'Br.693'},
+      units:{rifle:'Пуалю',ski:'Альпийский стрелок',mg:'Расчёт Hotchkiss',partisan:'Боец маки',at:'Расчёт 25-мм SA 34',spec:'Миномёт Брандта',apc:'Laffly S20',tank:'SOMUA S35',heavy:'Char B1 bis',air:'Br.693'},
       towers:{tmg:'ДОТ линии Мажино',tat:'47-мм SA 37',tart:'155-мм GPF',taa:'25-мм Hotchkiss'}},
     us:{name:'Американцы',color:'#b09a55',flag:['#e8eef2','#46618f'],
       plus:'Производство +20%, снабжение +20%, скорость войск +8%', minus:'HP войск −8%',
       mods:{prod:1.2,supply:1.2,speed:1.08,hp:.92},
-      units:{rifle:'Боец GI',ski:'Лыжник 10-й горной',mg:'Расчёт M1919',at:'Расчёт «Базуки»',spec:'Огнемётчик',apc:'M3 Half-track',tank:'M4 Sherman',heavy:'M26 Pershing',air:'P-47'},
+      units:{rifle:'Боец GI',ski:'Лыжник 10-й горной',mg:'Расчёт M1919',partisan:'Рейнджер-диверсант',at:'Расчёт «Базуки»',spec:'Огнемётчик',apc:'M3 Half-track',tank:'M4 Sherman',heavy:'M26 Pershing',air:'P-47'},
       towers:{tmg:'Пулемётное гнездо',tat:'57-мм M1',tart:'105-мм M2',taa:'40-мм Bofors'},
       special:{role:'Огнемётчик',w:'flame',dmg:9,rate:4,range:2.5,splash:.8,speed:1.5,hp:130}}
   },

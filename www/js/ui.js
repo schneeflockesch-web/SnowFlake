@@ -15,7 +15,7 @@ const OWNER=['ваш объект','объект противника'];
 function siteBonus(o){const k=C.sites[o.kind],g=growth(o.lv-1),r=[`+${num(k.income*g)} припасов/с`,`+${num(k.supply*g)} снабжения`];
   if(k.pop)r.push(`+${k.pop} к лимиту войск`);if(k.prod)r.push(`+${Math.round(k.prod*100)}% к производству`);if(k.regen)r.push('лечит пехоту');return r;}
 let tab='inf', paused=true, speed=1, upRole=null, dirty=true, toastT=0, tipT=0;
-let settings={quality:'auto',hints:true,norotate:false,hintStep:0};
+let settings={quality:'auto',hints:true,full:false,norotate:false,hintStep:0};
 try{Object.assign(settings,JSON.parse(Save.read('snowwar.settings')||'{}'));}catch(e){}
 const saveSettings=()=>Save.write('snowwar.settings',JSON.stringify(settings));
 const speedNow=()=>paused?0:speed;
@@ -116,8 +116,10 @@ function renderStats(){
   const e=economy(0),n=[0,0,0];for(const o of G.outposts)if(o.kind==='post')n[o.owner<0?2:o.owner]++;
   const extra=['town','factory','spring'].map(k=>ICONS[k]+'<b>'+owned(0,k)+'</b>').join(' ');
   const pop=G.units.filter(u=>u.side===0).length+G.sides[0].queue.length;
-  setHtml($('stats'),`<span>Штаб <b>${fmt(G.bases[0].hp)}</b></span><span>❄ <b>${fmt(G.sides[0].money)}</b> <small>+${num(e.inc)}/с</small></span><span class="${e.use>e.prod?'warn':''}">Снабж. <b>${Math.round(e.use)}/${Math.round(e.prod)}</b></span><span>Войска <b>${pop}/${e.pop}</b></span><span>Посты <b style="color:#8fc4ff">${n[0]}</b>·<b style="color:#f3a89f">${n[1]}</b>·<b style="color:#aab7c0">${n[2]}</b></span><span>${extra}</span><span>День <b>${G.day}</b></span><span class="mute">${C.difficulty[G.difficulty].name}</span>`);
+  setHtml($('stats'),`<span>Штаб <b>${fmt(G.bases[0].hp)}</b></span><span>❄ <b>${fmt(G.sides[0].money)}</b> <small>+${num(e.inc)}/с</small></span><span class="${e.use>e.prod?'warn':''}">Снабж. <b>${Math.round(e.use)}/${Math.round(e.prod)}</b></span><span>Войска <b>${pop}/${e.pop}</b></span><span>Посты <b style="color:#8fc4ff">${n[0]}</b>·<b style="color:#f3a89f">${n[1]}</b>·<b style="color:#aab7c0">${n[2]}</b></span><span>${extra}</span><span>${nightLevel()>.5?'🌙':'☀'} День <b>${G.day}</b></span><span class="mute">${C.difficulty[G.difficulty].name}</span>`);
   $('bPause').textContent=paused?'▶':'⏸';$('bPause').classList.toggle('primary',paused);$('bSpeed').textContent=speed+'×';
+  $('bPause2').textContent=paused?'▶':'⏸';
+  setHtml($('fullinfo'),`${nightLevel()>.5?'🌙':'☀'} ❄ <b>${fmt(G.sides[0].money)}</b> · войска <b>${pop}/${e.pop}</b> · штаб <b>${fmt(G.bases[0].hp)}</b>`);
   $('bMap').classList.toggle('on',isOverview());
   const a=[];
   if(sel.place){const why=sel.place.tx==null?'Нажмите на свою территорию':canPlace(0,sel.place.type,sel.place.tx,sel.place.ty);
@@ -166,6 +168,7 @@ const ACTIONS={
   menu(){pauseMenu();},
   army(){selectArmy();refresh();},
   home(){goHome();},
+  full(){settings.full=!settings.full;saveSettings();applyFull();refresh();},
   map(){toggleMap();refresh();},
   norotate(){settings.norotate=true;saveSettings();refresh();},
   nohint(){settings.hints=false;saveSettings();refresh();},
@@ -191,7 +194,10 @@ const ACTIONS={
   start(){startFromForm();},
   again(){nextCampaign();},
   doexport(){const a=$('io');a.value=Save.export();a.select();navigator.clipboard?.writeText(a.value).then(()=>toast('Скопировано'),()=>{});},
-  doimport(){try{Save.import($('io').value);enterGame();toast('Сохранение загружено');autosave();}catch(e){alertBox('Не получилось: '+esc(e.message));}},
+  doimport(){try{Save.import($('io').value);enterGame();toast('Сохранение загружено');autosave();}catch(e){
+    if(!e.carry)return alertBox('Не получилось: '+esc(e.message));
+    const c=e.carry;newGame({faction:c.faction,difficulty:c.difficulty,campaign:c.campaign,seed:1+Math.floor(Math.random()*999999),carry:{levels:c.levels,research:c.research}});
+    enterGame();autosave();toast('Старый бой не переносится, улучшения взяты на новую карту');}},
   load(ds){loadSlot(ds.slot);},
   carry(ds){const c=Save.info(ds.slot)?.carry;if(!c)return mainMenu();
     newGame({faction:c.faction,difficulty:c.difficulty,campaign:c.campaign,seed:1+Math.floor(Math.random()*999999),carry:{levels:c.levels,research:c.research}});
@@ -354,6 +360,7 @@ EV.over=()=>{
 
 /* ---------- качество и цикл ---------- */
 let frameAvg=16,qualityT=0;
+function applyFull(){$('app').classList.toggle('full',settings.full);$('bFull').classList.toggle('on',settings.full);requestAnimationFrame(resize);}
 function applyQuality(){R.quality=settings.quality==='auto'?2:+settings.quality;resize();}
 let last=performance.now(),acc=0,uiT=0,saveT=0,raf=0;
 function frame(now){
@@ -389,5 +396,5 @@ window.Capacitor?.Plugins?.App?.addListener('backButton',()=>{
   else pauseMenu();
 });
 new ResizeObserver(()=>resize()).observe($('view'));
-applyQuality();mainMenu();raf=requestAnimationFrame(frame);
+applyQuality();applyFull();mainMenu();raf=requestAnimationFrame(frame);
 let splashT=0;(function fade(t0){requestAnimationFrame(t=>{t0??=t;if(t-t0>1100)$('splash').classList.add('gone');else fade(t0);});})();
