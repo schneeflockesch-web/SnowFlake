@@ -1,30 +1,38 @@
 'use strict';
 /* Все числа игры собраны здесь. Единицы расстояния — тайлы, времени — секунды. */
 const BALANCE_CONFIG = {
-  map:{w:96,h:64,tile:32},
-  limits:{unitsPerSide:60,projectiles:120,effects:220,footprints:160,snowflakes:140},
+  map:{w:216,h:144,tile:32},
+  limits:{unitsPerSide:90,projectiles:140,effects:260,footprints:200,snowflakes:110,chunks:64,fieldsPerStep:2},
   sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:60},
-  start:{money:600},
+  start:{money:800},
   sellRefund:0.6,
   upgrade:{costGrowth:1.15,growthPerLevel:0.10,growthPower:0.85,softK:0.06,rateMax:1.0,rangeMax:0.35},
   /* Рост противника по дням и кампаниям: экспонента с потолком */
   enemy:{hpPerDay:1.025,hpCap:2.2,dmgPerDay:1.015,dmgCap:1.6,perCampaign:1.2},
   economy:{baseIncome:6,outpostIncome:3,portIncome:4,nodeIncome:2,incomeGrowth:1.07,incomeCap:2.0,killShare:0.15},
   supply:{base:30,outpost:10,warehouse:22,port:18,factory:6,minFactor:0.5},
-  pop:{base:14,house:5,max:60},
-  capture:{radius:3.5,time:10,garrisonSlow:0.4},
+  pop:{base:16,house:5,max:90},
+  capture:{radius:3.8,time:8,garrisonSlow:0.4},
   outpost:{hp:700,gunDmg:9,gunRate:2,gunRange:5,upgradeCost:150},
   baseHp:3000,
   baseGun:{dmg:34,rate:3,range:8},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
-    speed:{road:1.45,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.3},
+    speed:{road:1.7,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.5},
+    marchSpeed:1.6,
     forestCover:0.3
   },
+  /* объекты захвата: count — сколько ПАР на карте (карта симметрична) */
+  sites:{
+    post:   {name:'Аванпост', count:5, income:3, supply:10, gun:true,  hp:1,   desc:'Припасы и снабжение. Нужны все для победы.'},
+    town:   {name:'Город',    count:4, income:5, supply:4,  gun:true,  hp:1.4, pop:4, desc:'Припасы и +4 к лимиту войск. Здесь можно нанимать пехоту.'},
+    factory:{name:'Старый завод',count:3,income:2,supply:22,gun:true,  hp:1.6, prod:0.12, desc:'Много снабжения и +12% к производству. Здесь выходит техника.'},
+    spring: {name:'Родник',   count:4, income:2, supply:2,  gun:false, hp:1,   regen:0.0025, heal:9, desc:'Лечит войска рядом и понемногу всю вашу пехоту, где бы она ни была.'}
+  },
   difficulty:{
-    easy:  {name:'Лёгкий', income:0.45, prod:0.5, power:0.75, grab:1, attackAt:18, firstAttack:540, ownOutposts:0},
-    medium:{name:'Средний',income:0.9, prod:0.9, power:0.95, grab:2, attackAt:12, firstAttack:260, ownOutposts:1},
-    hard:  {name:'Сложный',income:1.3, prod:1.2, power:1.05, grab:3, attackAt:11, firstAttack:220, ownOutposts:1}
+    easy:  {name:'Лёгкий', income:0.45, prod:0.5, power:0.75, grab:1, attackAt:18, firstAttack:700, ownOutposts:0},
+    medium:{name:'Средний',income:0.9, prod:0.9, power:0.95, grab:2, attackAt:12, firstAttack:380, ownOutposts:1},
+    hard:  {name:'Сложный',income:1.3, prod:1.2, power:1.05, grab:3, attackAt:11, firstAttack:320, ownOutposts:1}
   },
   /* Матрица «тип оружия × тип цели». 0 — не может стрелять по цели. */
   matrix:{

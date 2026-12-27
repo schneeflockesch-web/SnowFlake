@@ -3,9 +3,10 @@
    side — за кого играет (в тестах управляет и стороной игрока). */
 function aiPlace(s,type){
   const b=G.bases[s];
-  const anchors=type==='port'?[b,...G.outposts.filter(o=>o.owner===s)]:type.startsWith('t')?[...G.outposts.filter(o=>o.owner===s),b]:[b];
+  const held=G.outposts.filter(o=>o.owner===s);
+  const anchors=type==='port'?[b,...held]:type.startsWith('t')?[...held,b]:[b];
   anchors.sort((p,q)=>{const e=G.bases[1-s];return type.startsWith('t')?Math.hypot(p.x-e.x,p.y-e.y)-Math.hypot(q.x-e.x,q.y-e.y):0;});
-  for(const a of anchors)for(let r=3;r<(type==='port'?18:11);r++)for(let k=0;k<r*6;k++){
+  for(const a of anchors)for(let r=3;r<(type==='port'?26:12);r++)for(let k=0;k<r*6;k++){
     const an=k/(r*6)*6.283+r, x=Math.round(a.x+Math.cos(an)*r), y=Math.round(a.y+Math.sin(an)*r);
     if(!canPlace(s,type,x,y))return build(s,type,x,y);
   }
@@ -60,24 +61,28 @@ function aiThink(s){
     order(def,t.x,t.y); free=free.filter(u=>!def.includes(u));
   }
   const d=s===1?diff():C.difficulty.medium;
-  const neutral=G.outposts.filter(o=>o.owner===-1).sort((a,b)=>dist(a,home)-dist(b,home));
-  /* захват нейтральных — малыми группами; занятые (кто-то уже идёт) пропускаются */
-  for(const o of neutral.slice(0,s===1?diff().grab:9)){
-    if(free.length<2)break;
-    if(units.some(u=>u.tx!==null&&Math.hypot(u.tx-o.x,u.ty-o.y)<3||Math.hypot(u.x-o.x,u.y-o.y)<3))continue;
-    const grp=free.sort((a,b)=>dist(a,o)-dist(b,o)).splice(0,3); order(grp,o.x,o.y);
+  /* нейтральные объекты: ближайшие к своим владениям в первую очередь */
+  const mine2=[home,...G.outposts.filter(o=>o.owner===s)];
+  const reach=o=>Math.min(...mine2.map(p=>dist(p,o)));
+  const neutral=G.outposts.filter(o=>o.owner===-1).map(o=>[reach(o),o]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+  let groups=s===1?diff().grab:3;
+  for(const o of neutral){
+    if(free.length<2||groups<=0)break;
+    if(units.some(u=>(u.tx!==null&&Math.hypot(u.gx-o.x,u.gy-o.y)<3)||Math.hypot(u.x-o.x,u.y-o.y)<3)){groups--;continue;}
+    const grp=free.sort((a,b)=>dist(a,o)-dist(b,o)).splice(0,3); order(grp,o.x,o.y); groups--;
   }
-  const army=units.filter(u=>!u.tgRef&&C.units[u.role].type!=='air'||C.units[u.role].type==='air');
-  if(G.time>d.firstAttack&&units.length>=d.attackAt&&G.time-mem.last>20){
+  if(G.time>d.firstAttack&&units.length>=d.attackAt&&G.time-mem.last>30){
     mem.last=G.time;
+    const army=units.filter(u=>!u.tgRef);
+    const posts=G.outposts.filter(o=>o.kind==='post');
     const targets=G.outposts.filter(o=>o.owner===foe||(o.owner===-1&&!neutral.length));
     const eb=G.bases[foe];
-    if(!shielded(eb)&&(!targets.length||units.length>d.attackAt*1.5))targets.push(eb);
-    targets.sort((a,b)=>dist(a,home)-dist(b,home));
-    const t=targets[0]||G.outposts.find(o=>o.owner!==s);
+    if(!shielded(eb)&&(!posts.some(o=>o.owner!==s)||units.length>d.attackAt*2))targets.push(eb);
+    targets.sort((a,b)=>reach(a)-reach(b));
+    const t=targets[0]||posts.find(o=>o.owner!==s);
     if(t)order(army.slice(0,Math.ceil(army.length*.8)),t.x,t.y);
   } else if(free.length&&!neutral.length){
-    const front=[...G.outposts.filter(o=>o.owner===s)].sort((a,b)=>dist(a,G.bases[foe])-dist(b,G.bases[foe]))[0];
+    const front=G.outposts.filter(o=>o.owner===s).sort((a,b)=>dist(a,G.bases[foe])-dist(b,G.bases[foe]))[0];
     if(front)order(free.filter(u=>dist(u,front)>5),front.x,front.y);
   }
 }

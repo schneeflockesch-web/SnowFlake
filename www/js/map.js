@@ -17,68 +17,85 @@ function generateMap(seed,template){
   if(!TEMPLATES[template]) template=keys[Math.floor(R()*keys.length)];
   /* всё рисуется с поворотной симметрией на 180°, чтобы стороны были равны */
   const set=(x,y,v)=>{x|=0;y|=0;if(!inMap(x,y))return;tiles[idx(x,y)]=v;tiles[idx(MW-1-x,MH-1-y)]=v;};
-  const blob=(cx,cy,r,v)=>{for(let y=-r-1;y<=r+1;y++)for(let x=-r-1;x<=r+1;x++)if(Math.hypot(x,y)<=r+(R()-.5)*1.2)set(cx+x,cy+y,v);};
+  const get=(x,y)=>inMap(x|0,y|0)?tiles[idx(x|0,y|0)]:T.ROCK;
+  const blob=(cx,cy,r,v)=>{const k1=R()*6,k2=R()*6;for(let y=-r*1.4-1|0;y<=r*1.4+1;y++)for(let x=-r*1.4-1|0;x<=r*1.4+1;x++){
+    const a=Math.atan2(y,x);if(Math.hypot(x,y)<=r*(1+.22*Math.sin(a*3+k1)+.14*Math.sin(a*5+k2)))set(cx+x,cy+y,v);}};
   const scatter=(n,r0,r1,v)=>{for(let i=0;i<n;i++)blob(R()*MW,R()*MH/2,r0+R()*(r1-r0),v);};
-  const P={x:8,y:MH-9}, E={x:MW-9,y:8};
-  if(template==='plain'){scatter(34,1,3.5,T.DRIFT);scatter(20,1,3,T.FOREST);scatter(5,1,2,T.ROCK);scatter(3,2,4,T.ICE);}
-  if(template==='mixed'){scatter(18,1,3,T.DRIFT);scatter(18,1,3,T.FOREST);scatter(10,1,3,T.ROCK);scatter(5,2,5,T.ICE);scatter(3,1,2.5,T.WATER);}
+  const P={x:13,y:MH-15}, E={x:MW-14,y:14};
+  const wave=(x,a,b,c)=>Math.sin(x/a)*b+Math.sin(x/c)*b*.6;
+  const diag=x=>MH/2-(x-MW/2)*.55;
+  if(template==='plain'){scatter(130,2,5,T.DRIFT);scatter(120,1.5,5,T.FOREST);scatter(25,1,3,T.ROCK);scatter(14,3,6,T.ICE);}
+  if(template==='mixed'){scatter(70,2,5,T.DRIFT);scatter(110,2,5,T.FOREST);scatter(40,1.5,5,T.ROCK);scatter(20,3,8,T.ICE);scatter(12,2,4,T.WATER);}
   if(template==='river'){
-    scatter(20,1,3,T.FOREST);scatter(14,1,3,T.DRIFT);
-    const k=R()*6; const center=x=>MH/2+(x-MW/2)*-0.5+Math.sin((x-MW/2)/9+k*0)*4*Math.sin((x-MW/2)/17);
-    for(let x=0;x<MW;x++){const c=center(x);for(let d=-4;d<=4;d++)set(x,c+d,Math.abs(d)<=1&&(x%23)>15?T.WATER:T.ICE);}
-    for(const bx of [14+(R()*6|0),MW/2-1]) for(let x=bx;x<bx+3;x++){const c=center(x);for(let d=-6;d<=6;d++)set(x,c+d,T.BRIDGE);}
+    scatter(110,2,5,T.FOREST);scatter(60,2,4,T.DRIFT);scatter(12,1,3,T.ROCK);
+    for(let x=0;x<MW;x++){const c=diag(x)+wave(x-MW/2,11,4,23);for(let d=-6;d<=6;d++)set(x,c+d,Math.abs(d)<=2&&(x%37)>24?T.WATER:T.ICE);}
+    for(const bx of [24+(R()*12|0),66+(R()*12|0),MW/2-2]) for(let x=bx;x<bx+4;x++){const c=diag(x)+wave(x-MW/2,11,4,23);for(let d=-10;d<=10;d++)set(x,c+d,T.BRIDGE);}
   }
   if(template==='pass'){
-    scatter(16,1,3,T.FOREST);scatter(14,1,3,T.DRIFT);
-    for(let x=0;x<MW;x++){const c=MH/2+(x-MW/2)*-0.55;for(let d=-3;d<=3;d++)set(x,c+d+Math.sin(x/5)*2,T.ROCK);}
-    for(const px of [10+(R()*6|0),30+(R()*6|0),MW/2-3]) for(let x=px;x<px+6;x++){const c=MH/2+(x-MW/2)*-0.55;for(let d=-7;d<=7;d++)set(x,c+d,T.SNOW);}
+    scatter(100,2,5,T.FOREST);scatter(60,2,4,T.DRIFT);
+    for(let x=0;x<MW;x++){const c=diag(x)+wave(x-MW/2,9,3,21);for(let d=-6;d<=6;d++)set(x,c+d+(R()<.3?1:0),T.ROCK);}
+    for(const px of [20+(R()*14|0),62+(R()*14|0),MW/2-5]) for(let x=px;x<px+10;x++){const c=diag(x)+wave(x-MW/2,9,3,21);for(let d=-12;d<=12;d++)set(x,c+d,T.SNOW);}
   }
   if(template==='isles'){
-    for(let i=0;i<N;i++)tiles[i]=T.WATER;
-    blob(P.x,P.y,13,T.SNOW);
-    const isl=[[MW/2,MH/2,9],[14+R()*8,12+R()*8,8],[36+R()*8,48+R()*6,9],[30+R()*8,26+R()*6,7]];
+    tiles.fill(T.WATER);
+    const isl=[[P.x,P.y,28],[MW/2,MH/2,20],[34+R()*10,30+R()*10,19],[80+R()*10,112+R()*10,21],[66+R()*10,66+R()*10,16],[18+R()*8,70+R()*10,15],[128+R()*8,118+R()*10,17]];
     for(const [x,y,r] of isl)blob(x,y,r,T.SNOW);
-    const link=(a,b,v)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]));for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,y=a[1]+(b[1]-a[1])*i/n;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(inMap(x+dx|0,y+dy|0)&&tiles[idx(x+dx|0,y+dy|0)]===T.WATER)set(x+dx,y+dy,v);}};
-    link([P.x,P.y],isl[2],T.BRIDGE);link(isl[2],isl[0],T.ICE);link([P.x,P.y],isl[1],T.ICE);link(isl[1],isl[3],T.BRIDGE);link(isl[3],isl[0],T.BRIDGE);
-    for(let i=0;i<26;i++){const x=R()*MW|0,y=R()*MH/2|0;if(tiles[idx(x,y)]===T.WATER)blob(x,y,1,T.ICE);}
-    scatter(14,1,2,T.DRIFT);
+    const link=(a,b,v)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]));for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,y=a[1]+(b[1]-a[1])*i/n;for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)if(get(x+dx,y+dy)===T.WATER)set(x+dx,y+dy,v);}};
+    link(isl[0],isl[5],T.ICE);link(isl[5],isl[2],T.BRIDGE);link(isl[0],isl[3],T.BRIDGE);link(isl[3],isl[6],T.ICE);link(isl[0],isl[4],T.ICE);link(isl[4],isl[1],T.BRIDGE);link(isl[2],isl[1],T.ICE);link(isl[6],isl[1],T.BRIDGE);
+    scatter(90,1,2.5,T.ICE);scatter(45,2,4,T.FOREST);scatter(30,2,4,T.DRIFT);
   }
-  /* площадки баз и гарантированный водоём для порта рядом с ними */
-  blob(P.x,P.y,8,T.SNOW);
-  blob(P.x+11,MH-4,3.2,T.WATER);
+  /* площадки баз и водоём для порта рядом с ними */
+  blob(P.x,P.y,10,T.SNOW);
+  blob(P.x+16,MH-6,5,T.WATER);
 
-  const free=(x,y)=>inMap(x,y)&&tiles[idx(x,y)]!==T.WATER&&tiles[idx(x,y)]!==T.ROCK;
-  /* аванпосты: 4 симметричные пары и иногда центральный */
-  const spots=[];
-  const want=[[24,MH-12],[12,MH-34],[38,MH-22],[18,12]];
-  for(const [wx,wy] of want){const x=Math.round(wx+(R()-.5)*8),y=Math.round(wy+(R()-.5)*8);const p={x:Math.max(4,Math.min(MW-5,x)),y:Math.max(4,Math.min(MH-5,y))};
-    spots.push(p,{x:MW-1-p.x,y:MH-1-p.y});}
-  if(R()<.6)spots.push({x:MW/2|0,y:MH/2|0});
-  for(const s of spots)blob(s.x,s.y,3,T.SNOW);
-  for(const s of spots)for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)set(s.x+x,s.y+y,T.ROAD);
-  /* дороги и проверка связности: дорога прорубается вдоль самого дешёвого пути */
+  /* объекты захвата: пары точек, не ближе minGap друг к другу */
+  const sites=[];
+  const fits=(x,y,gap)=>Math.hypot(x-P.x,y-P.y)>24&&Math.hypot(x-E.x,y-E.y)>24&&Math.hypot(x-(MW-1-x),y-(MH-1-y))>gap
+    &&sites.every(s=>Math.hypot(s.x-x,s.y-y)>gap);
+  const place=(kind,x,y)=>{sites.push({kind,x,y},{kind,x:MW-1-x,y:MH-1-y});};
+  /* первый аванпост, родник и город — недалеко от баз */
+  for(const [kind,dx,dy] of [['post',22,-8],['spring',6,-28],['town',34,-28]])place(kind,P.x+dx+(R()*6-3|0),P.y+dy+(R()*6-3|0));
+  for(const kind of ['town','factory','post','spring']){
+    let have=sites.filter(s=>s.kind===kind).length/2;
+    for(let gap=30;have<BALANCE_CONFIG.sites[kind].count&&gap>=14;gap-=4)
+      for(let i=0;i<300&&have<BALANCE_CONFIG.sites[kind].count;i++){
+        const x=8+(R()*(MW-16)|0), y=8+(R()*(MH-16)|0);
+        if(fits(x,y,gap)&&(template!=='isles'||get(x,y)!==T.WATER)){place(kind,x,y);have++;}
+      }
+  }
+  for(const s of sites){blob(s.x,s.y,s.kind==='town'?6:s.kind==='factory'?5:3.5,T.SNOW);if(s.kind==='spring')for(let dx=-1;dx<=1;dx++)set(s.x+dx+4,s.y-1,T.ICE);}
+
+  /* дороги: каждый следующий объект соединяется с ближайшим уже подключённым */
   const road=(a,b)=>{
     let x=a.x,y=a.y;
     const f=flowField(tiles,b.x,b.y,true);
-    for(let i=0;i<600&&(x!==b.x||y!==b.y);i++){
+    for(let i=0;i<900&&(x!==b.x||y!==b.y);i++){
       let bx=x,by=y,bd=f[idx(x,y)];
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<bd){bd=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}}
       if(bx===x&&by===y)break; x=bx;y=by;
-      for(const [ox,oy] of [[0,0],[1,0],[0,1]]){if(!inMap(x+ox,y+oy))continue;const t=tiles[idx(x+ox,y+oy)];
-        if(t===T.WATER||t===T.ICE)set(x+ox,y+oy,t===T.WATER?T.BRIDGE:T.ICE);else if(t!==T.BRIDGE)set(x+ox,y+oy,T.ROAD);}
+      for(const [ox,oy] of [[0,0],[1,0],[0,1]]){const t=get(x+ox,y+oy);if(!inMap(x+ox,y+oy))continue;
+        if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE&&t!==T.ICE)set(x+ox,y+oy,T.ROAD);}
     }
   };
-  road(P,spots[0]);road(spots[0],spots[4]);road(spots[4],E);road(P,spots[2]);road(spots[2],spots[6]);road(spots[2],spots[4]);road(spots[0],spots[2]);
-  for(const s of spots)road(P,s);
-  blob(P.x,P.y,5,T.SNOW);
+  const linked=[P], half=sites.filter((s,i)=>i%2===0).map(s=>s.x+(MH-s.y)<=MW-s.x+s.y?s:{x:MW-1-s.x,y:MH-1-s.y});
+  const centre={x:MW/2|0,y:MH/2|0};
+  const todo=[...half,centre];
+  while(todo.length){
+    let best=null,bd=1e9;
+    for(const t of todo)for(const l of linked){const d=Math.hypot(t.x-l.x,t.y-l.y);if(d<bd){bd=d;best=[l,t];}}
+    road(...best);linked.push(best[1]);todo.splice(todo.indexOf(best[1]),1);
+  }
+  /* улицы городов */
+  for(const s of sites)if(s.kind==='town')for(let d=-5;d<=5;d++){set(s.x+d,s.y,T.ROAD);set(s.x,s.y+d,T.ROAD);}
+  blob(P.x,P.y,6,T.SNOW);
   const nodes=[];
-  for(const [kind,wx,wy] of [['ore',20,MH-24],['wood',40,MH-8],['fuel',30,14]]){
-    let x=wx,y=wy;
-    for(let i=0;i<200;i++){x=Math.round(wx+(R()-.5)*14);y=Math.round(wy+(R()-.5)*10);if(free(x,y)&&spots.every(s=>Math.hypot(s.x-x,s.y-y)>5))break;}
-    nodes.push({kind,x,y},{kind,x:MW-1-x,y:MH-1-y});
+  for(const kind of ['ore','wood','fuel','ore','wood','fuel']){
+    for(let i=0;i<300;i++){const x=6+(R()*(MW-12)|0),y=6+(R()*(MH-12)|0);
+      if(get(x,y)!==T.WATER&&get(x,y)!==T.ROCK&&sites.every(s=>Math.hypot(s.x-x,s.y-y)>9)&&Math.hypot(x-P.x,y-P.y)>14&&Math.hypot(x-E.x,y-E.y)>14){
+        nodes.push({kind,x,y},{kind,x:MW-1-x,y:MH-1-y});break;}}
   }
   for(const n of nodes)set(n.x,n.y,T.SNOW);
-  return {seed,template,tiles,bases:[P,E],spots,nodes};
+  return {seed,template,tiles,bases:[P,E],spots:sites,nodes};
 }
 
 /* Поле расстояний до цели. soft=true разрешает идти сквозь воду и скалы (для прокладки дорог). */
