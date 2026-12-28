@@ -4,7 +4,8 @@ const T={SNOW:0,ROAD:1,ICE:2,WATER:3,ROCK:4,FOREST:5,DRIFT:6,BRIDGE:7};
 const MW=BALANCE_CONFIG.map.w, MH=BALANCE_CONFIG.map.h, N=MW*MH;
 const TEMPLATES={
   river:{name:'Три реки'}, pass:{name:'Горный край'}, isles:{name:'Озёрный край'},
-  plain:{name:'Снежная равнина'}, mixed:{name:'Лесной край'}
+  plain:{name:'Снежная равнина'}, mixed:{name:'Лесной край'},
+  trio:{name:'Три острова (дуэль с одним ИИ)'}
 };
 const SPEEDS=BALANCE_CONFIG.terrain.speed;
 const TSPEED=[SPEEDS.snow,SPEEDS.road,SPEEDS.ice,0,0,SPEEDS.forest,SPEEDS.drift,SPEEDS.bridge];
@@ -18,6 +19,7 @@ function generateMap(seed,template){
   const R=rng(seed), tiles=new Uint8Array(N);
   const keys=Object.keys(TEMPLATES);
   if(!TEMPLATES[template]) template=keys[Math.floor(R()*keys.length)];
+  if(template==='trio')return generateIslands(seed,R);
   const set=(x,y,v)=>{x|=0;y|=0;if(inMap(x,y))tiles[idx(x,y)]=v;};
   const get=(x,y)=>inMap(x|0,y|0)?tiles[idx(x|0,y|0)]:T.ROCK;
   const rot=(p,k)=>{const a=k*2*Math.PI/3,dx=p.x-CENTRE.x,dy=p.y-CENTRE.y;return {x:Math.round(CENTRE.x+dx*Math.cos(a)-dy*Math.sin(a)),y:Math.round(CENTRE.y+dx*Math.sin(a)+dy*Math.cos(a))};};
@@ -107,6 +109,72 @@ function generateMap(seed,template){
   }
   for(const s of sites)if(s.kind==='town')for(let i=-5;i<=5;i++){if(get(s.x+i,s.y)!==T.WATER)set(s.x+i,s.y,T.ROAD);if(get(s.x,s.y+i)!==T.WATER)set(s.x,s.y+i,T.ROAD);}
   return {seed,template,tiles,bases,spots:sites,nodes:[]};
+}
+
+/* Три острова: наш (юг), вражеский (север) и спорный (восток). Проливы узкие, между островами мосты. */
+function generateIslands(seed,R){
+  const tiles=new Uint8Array(N).fill(T.WATER);
+  const set=(x,y,v)=>{x|=0;y|=0;if(inMap(x,y))tiles[idx(x,y)]=v;};
+  const get=(x,y)=>inMap(x|0,y|0)?tiles[idx(x|0,y|0)]:T.WATER;
+  const isles=[{x:74,y:150,r:58},{x:168,y:60,r:54},{x:181,y:170,r:38}];
+  const k=[R()*6,R()*6,R()*6];
+  const inIsle=(x,y,i,grow=0)=>{const s=isles[i],a=Math.atan2(y-s.y,x-s.x);return Math.hypot(x-s.x,y-s.y)<=s.r*(1+.035*Math.sin(a*5+k[i])+.025*Math.sin(a*11+k[i]*2))+grow;};
+  for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++)if(isles.some((s,i)=>inIsle(x,y,i)))set(x,y,T.SNOW);
+  const blob=(cx,cy,r,v,onlyLand)=>{for(let y=-r|0;y<=r;y++)for(let x=-r|0;x<=r;x++)if(Math.hypot(x,y)<=r&&(!onlyLand||get(cx+x,cy+y)!==T.WATER))set(cx+x,cy+y,v);};
+  /* льдины в проливах, леса, сугробы и скалы на суше */
+  for(let i=0;i<60;i++){const x=R()*MW,y=R()*MH;if(get(x,y)===T.WATER&&!isles.some((s,j)=>inIsle(x,y,j,5)))blob(x|0,y|0,1.5+R()*2.5,T.ICE);}
+  for(let i=0;i<200;i++){const x=R()*MW|0,y=R()*MH|0;if(get(x,y)!==T.WATER)blob(x,y,1.5+R()*3,i%3?T.FOREST:i%2?T.DRIFT:T.ROCK,true);}
+  const bases=[{x:62,y:170},{x:178,y:42},{x:6,y:6}];
+  /* мосты: прямой настил от берега до берега */
+  const bridges=[];
+  const bridge=(i,j,off)=>{
+    const A=isles[i],B=isles[j],d=Math.hypot(B.x-A.x,B.y-A.y),ux=(B.x-A.x)/d,uy=(B.y-A.y)/d,nx=-uy,ny=ux;
+    const ax=A.x+nx*off,ay=A.y+ny*off;
+    /* берег первого острова → вода → берег второго */
+    let first=-1,last=-1;
+    for(let s=0;s<d;s+=.5){const v=get(ax+ux*s,ay+uy*s),wet=v===T.WATER||v===T.ICE;if(wet){if(first<0)first=s;last=s;}else if(first>=0&&inIsle(ax+ux*s,ay+uy*s,j))break;}
+    if(first<0)return;
+    const deck=[];
+    for(let t=first-3;t<=last+3;t+=.5)for(let w=-1;w<=1;w+=.5){
+      const x=Math.round(ax+ux*t+nx*w),y=Math.round(ay+uy*t+ny*w);if(!inMap(x,y))continue;
+      const v=get(x,y);if(v===T.WATER||v===T.ICE){set(x,y,T.BRIDGE);deck.push(idx(x,y));}else if(v!==T.BRIDGE)set(x,y,T.ROAD);
+    }
+    const mid=(first+last)/2,end=t=>({x:Math.round(ax+ux*t),y:Math.round(ay+uy*t)});
+    bridges.push({kind:'bridge',x:Math.round(ax+ux*mid),y:Math.round(ay+uy*mid),a:(Math.atan2(uy,ux)*180/Math.PI+270)%360,sector:-1,deck,isle:[i,j],ends:[end(first-2),end(last+2)]});
+  };
+  bridge(0,1,0);bridge(0,2,-12);bridge(0,2,12);bridge(1,2,-12);bridge(1,2,12);
+  /* объекты: по набору на каждый остров, спорный — самый богатый */
+  const sites=[];
+  const home=['village','village','post','mine','factory','town','spring','village','post'];
+  [home,home,['mine','mine','mine','factory','factory','post','village','spring','town']].forEach((list,i)=>list.forEach(kind=>{
+    const s=isles[i];
+    for(let gap=20;gap>=9;gap-=2)for(let n=0;n<200;n++){
+      const a=R()*6.283,r=Math.sqrt(R())*(s.r-9),p={x:Math.round(s.x+Math.cos(a)*r),y:Math.round(s.y+Math.sin(a)*r)};
+      if(p.x<7||p.y<7||p.x>MW-8||p.y>MH-8||bases.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<19)||sites.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap)||bridges.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<14))continue;
+      sites.push({kind,...p,sector:i});return;
+    }
+  }));
+  for(const s of sites)blob(s.x,s.y,s.kind==='town'?6:s.kind==='factory'?5:3.5,T.SNOW);
+  for(const b of bases.slice(0,2))blob(b.x,b.y,10,T.SNOW);
+  const road=(a,b)=>{
+    let x=a.x,y=a.y;const f=flowField(tiles,b.x,b.y,true,false,idx(a.x,a.y));
+    for(const [ox,oy] of [[0,0],[1,0],[0,1]])if(get(x+ox,y+oy)!==T.BRIDGE&&get(x+ox,y+oy)!==T.WATER)set(x+ox,y+oy,T.ROAD);
+    for(let i=0;i<900&&(x!==b.x||y!==b.y);i++){
+      let bx=x,by=y,bd=f[idx(x,y)];
+      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<bd){bd=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}
+      if(bx===x&&by===y)break;x=bx;y=by;
+      for(const [ox,oy] of [[0,0],[1,0],[0,1]]){if(!inMap(x+ox,y+oy))continue;const t=get(x+ox,y+oy);if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE)set(x+ox,y+oy,T.ROAD);}
+    }
+  };
+  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),nodes=[[bases[0]],[bases[1]],[]];
+  for(let i=0;i<3;i++){
+    const todo=sites.filter(s=>s.sector===i),linked=nodes[i];
+    if(!linked.length)linked.push(todo.shift());
+    while(todo.length){let best=null,bd=1e9;for(const t of todo)for(const l of linked)if(d(t,l)<bd){bd=d(t,l);best=[l,t];}road(...best);linked.push(best[1]);todo.splice(todo.indexOf(best[1]),1);}
+  }
+  for(const b of bridges)b.ends.forEach((e,n)=>{const pool=nodes[b.isle[n]];road(e,pool.slice().sort((p,q)=>d(p,e)-d(q,e))[0]);});
+  for(const b of bases.slice(0,2))for(let i=-8;i<=8;i++){if(get(b.x+i,b.y)!==T.WATER)set(b.x+i,b.y,T.ROAD);if(get(b.x,b.y+i)!==T.WATER)set(b.x,b.y+i,T.ROAD);}
+  return {seed,template:'trio',tiles,bases,spots:[...sites,...bridges],nodes:[],duel:true};
 }
 
 /* Поле расстояний до цели. soft=true разрешает идти сквозь воду и скалы (для прокладки дорог). */

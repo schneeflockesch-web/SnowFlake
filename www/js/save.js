@@ -1,7 +1,10 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=4;                        // 4 — три стороны, реки и мосты
-const MIGRATIONS={ /* 1: data => { ...привести к версии 2...; data.saveVersion=2; return data; } */ };
+const SAVE_VERSION=6;                        // 6 — фазы, флот, аэродромы, отношения
+const MIGRATIONS={
+  4:data=>{data.saveVersion=5;return data;},       // новые поля добавит warState() при загрузке
+  5:data=>{data.saveVersion=6;data.game.phases={recon:0,prepare:0};return data;} // идущий бой продолжается без подготовки
+};
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={
   last:0, error:'', mem:{},
@@ -43,7 +46,7 @@ const Save={
     try{const d=this.parse(t),g=d.game;return {at:d.savedAt,text:`${BALANCE_CONFIG.factions[g.sides[0].faction].name} · день ${g.day} · кампания ${g.campaign} · ${BALANCE_CONFIG.difficulty[g.difficulty].name.toLowerCase()}`};}
     catch(e){return {bad:e.message,carry:e.carry};}
   },
-  load(text){const d=this.parse(text);G=d.game;setMap({tiles:d.tiles});return true;},
+  load(text){const d=this.parse(text);G=d.game;setMap({tiles:d.tiles});warState();ensureDecks();updateVision();return true;},
   export(){const bytes=new TextEncoder().encode(this.pack());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);},
   import(str){const bin=atob(str.trim());const text=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));this.parse(text);this.load(text);return true;}
 };

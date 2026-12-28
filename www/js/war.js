@@ -1,0 +1,259 @@
+'use strict';
+/* Механики войны без DOM: разведка и туман, конвои, сапёры и окопы, ветераны, дипломатия, тревоги. */
+const WAR=BALANCE_CONFIG.war;
+const isNight=()=>{const p=(G.time%C.sim.dayLength)/C.sim.dayLength;return p>=.6&&p<.93;};
+const allied=(a,b)=>!!G.pact&&((G.pact.a===a&&G.pact.b===b)||(G.pact.a===b&&G.pact.b===a));
+const hostile=(a,b)=>a!==b&&a>=0&&b>=0&&warOn()&&!allied(a,b);
+
+/* ---------- разведка: сетка видимости для каждой стороны ---------- */
+const VC=4, VW=Math.ceil(MW/VC), VH=Math.ceil(MH/VC);
+function updateVision(){
+  MAP.vis??=SIDES.map(()=>new Uint8Array(VW*VH));
+  const k=isNight()?WAR.nightSight:1;
+  for(const v of MAP.vis)v.fill(0);
+  const see=(s,x,y,r)=>{
+    const v=MAP.vis[s],rr=r*r;
+    for(let cy=Math.max(0,((y-r)/VC)|0);cy<=Math.min(VH-1,((y+r)/VC)|0);cy++)
+      for(let cx=Math.max(0,((x-r)/VC)|0);cx<=Math.min(VW-1,((x+r)/VC)|0);cx++){
+        const dx=cx*VC+VC/2-x,dy=cy*VC+VC/2-y;if(dx*dx+dy*dy<=rr)v[cy*VW+cx]=1;}
+  };
+  for(const u of G.units)see(u.side,u.x,u.y,(C.units[u.role].sight+2)*(C.units[u.role].type==='air'?Math.max(.85,k):k)*(inBlizzard(u.x,u.y)?.7:1));
+  for(const b of G.blds)if(!b.ruined)see(b.side,b.x,b.y,10*k);
+  for(const o of G.outposts)if(o.owner>=0)see(o.owner,o.x,o.y,(o.kind==='bridge'?12:11)*k);
+  for(const b of G.bases)if(!G.out[b.side])see(b.side,b.x,b.y,17*k);
+  if(G.pact){const a=MAP.vis[G.pact.a],b=MAP.vis[G.pact.b];for(let i=0;i<a.length;i++)a[i]=b[i]=a[i]|b[i];}
+  MAP.visT=G.time+.5;
+}
+const canSee=(s,x,y)=>!G.fog||!MAP.vis||!!MAP.vis[s][Math.min(VH-1,(y/VC)|0)*VW+Math.min(VW-1,(x/VC)|0)];
+
+/* ---------- тревоги игроку: не чаще раза на участок ---------- */
+function alertAt(x,y,text){
+  if(G.out[0])return;
+  MAP.alerts=(MAP.alerts||[]).filter(a=>G.time-a.t<30&&a.t<=G.time);
+  if(MAP.alerts.some(a=>Math.hypot(a.x-x,a.y-y)<24))return;
+  MAP.alerts.push({x,y,t:G.time});EV.alert(x,y,text);
+}
+function underAttack(o){
+  if(sideOf(o)!==0)return;
+  const what=o.base?'Атакуют ваш штаб!':o.role?(o.role==='truck'?'Напали на конвой снабжения':'Ваши войска под огнём'):o.type?'Атакуют постройку: '+bldName(o):'Атакуют: '+siteTitle(o);
+  alertAt(o.x,o.y,what);
+}
+
+/* ---------- ветераны ---------- */
+const rankOf=u=>{const x=u.xp||0;return x>=10?3:x>=5?2:x>=2?1:0;};
+const RANKS=['новобранец','опытный','ветеран','элита'];
+const inTrench=o=>G.trenches.some(t=>Math.abs(t.x-o.x)<1.8&&Math.abs(t.y-o.y)<1.8);
+
+/* ---------- конвои: рудники и заводы снабжения отправляют грузовики ---------- */
+const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)})),
+  ...G.blds.filter(b=>b.type==='plant'&&!b.ruined&&b.build<=0).map(b=>({ref:b,s:b.side,cargo:WAR.cargo.plant*growth(b.lv-1)*(1+bv(b,'eff'))}))];
+/* куда везти припасы на фронт: выбранный игроком объект или самый голодный передовой */
+function frontPoint(s){
+  const p=G.sides[s].priority;
+  if(p>=0&&G.outposts[p]?.owner===s)return p;
+  const h=G.bases[s];let best=-1,bs=-1e9;
+  G.outposts.forEach((o,i)=>{if(o.owner!==s)return;const d=Math.hypot(o.x-h.x,o.y-h.y);if(d<C.front.base)return;const sc=d-(o.stock||0);if(sc>bs){bs=sc;best=i;}});
+  return best;
+}
+const destOf=u=>u.dest>=0?G.outposts[u.dest]:G.bases[u.side];
+function convoys(dt){
+  for(const src of sources()){
+    const o=src.ref;
+    if((o.ship=(o.ship??WAR.convoyEvery*.6)-dt)>0)continue;
+    o.ship=WAR.convoyEvery;
+    const s=src.s;
+    if(G.units.filter(u=>u.side===s&&u.role==='truck').length>=WAR.maxTrucks)continue;
+    const p=snapRoad(o.x,o.y),u=spawnUnit(s,'truck',p.x,p.y);
+    u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
+    u.cargo$=Math.round(src.cargo*(s?diff().income:1));u.born=G.time;
+    o.n=(o.n||0)+1;u.dest=o.n%2?-1:frontPoint(s);
+    const to=destOf(u);order([u],to.x,to.y);
+  }
+  for(let i=G.units.length-1;i>=0;i--){
+    const u=G.units[i];if(u.role!=='truck'||u.hp<=0)continue;
+    if(u.dest>=0&&G.outposts[u.dest].owner!==u.side){u.dest=-1;u.tx=null;}
+    const to=destOf(u);
+    if(Math.hypot(u.x-to.x,u.y-to.y)<(u.dest>=0?5:9)){
+      if(u.dest>=0){to.stock=Math.min(C.front.max,(to.stock||0)+C.front.delivery);G.sides[u.side].money+=u.cargo$*.5;}
+      else G.sides[u.side].money+=u.cargo$;
+      G.stats.convoys[u.side]++;G.units.splice(i,1);EV.changed();
+    }
+    else if(G.time-u.born>300){G.units.splice(i,1);EV.changed();}
+    else if(u.tx===null)order([u],to.x,to.y);
+  }
+}
+
+/* ---------- сапёры: окопы и мосты ---------- */
+function ensureDecks(){
+  for(const o of G.outposts)if(o.kind==='bridge'&&!o.deck){
+    o.deck=[];
+    for(let y=(o.y|0)-9;y<=(o.y|0)+9;y++)for(let x=(o.x|0)-9;x<=(o.x|0)+9;x++)
+      if(inMap(x,y)&&Math.hypot(x-o.x,y-o.y)<=9&&MAP.tiles[idx(x,y)]===T.BRIDGE)o.deck.push(idx(x,y));
+  }
+}
+function setBridge(o,down,by){
+  if(!!o.down===down)return;
+  o.down=down;if(!down)o.dhp=C.war.bridgeHp;
+  for(const i of o.deck)MAP.tiles[i]=down?T.WATER:T.BRIDGE;
+  if(down){
+    const deck=new Set(o.deck);
+    for(const u of G.units)if(u.hp>0&&C.units[u.role].type!=='air'&&deck.has(idx(u.x|0,u.y|0))){u.hp=0;G.stats.lost[u.side]++;}
+    EV.fx('boom',o.x,o.y,3);o.hp=0;o.hit=G.time;
+  }
+  MAP.fields.clear();buildRoads();
+  note(by,'plan',down?`Сапёры взорвали: ${siteTitle(o)}. Переправы здесь больше нет.`:`Сапёры восстановили: ${siteTitle(o)}.`);
+  const who=by===0?'Ваши сапёры':'Сапёры ('+fac(by).name+')';
+  EV.toast(`${who} ${down?'взорвали':'восстановили'} мост «${o.name}»`);
+  if(by!==0)alertAt(o.x,o.y,`${down?'Взорван':'Восстановлен'} мост «${o.name}»`);
+  EV.terrain();EV.changed(true);
+}
+const engCost=k=>WAR.cost[k];
+const workTime=(u,k)=>WAR.time[k]/rmul(u.side,'works');
+/* что мешает дать сапёру работу: пустая строка — можно */
+function canWork(u,k,o){
+  if(u.role!=='engineer')return 'нужен сапёр';
+  if(k==='dig'&&phaseNo()<2)return 'окопы — с фазы «Оборона и логистика»';
+  if(k==='blow'&&!warOn())return 'взрывать можно только во время войны';
+  if(G.sides[u.side].money<engCost(k))return 'не хватает припасов';
+  if(k==='dig'){if(G.trenches.length>=WAR.maxTrenches)return 'окопов слишком много';if(G.trenches.some(t=>Math.hypot(t.x-u.x,t.y-u.y)<2.5))return 'здесь уже есть окоп';}
+  else if(!o||o.kind!=='bridge'||(k==='blow'?!!o.down:!o.down&&!(o.dhp<C.war.bridgeHp)))return 'нечего делать';
+  return '';
+}
+function assignWork(u,k,o){
+  if(canWork(u,k,o))return false;
+  if(k==='dig'){order([u],u.x,u.y);u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;u.job={k,t:0};}
+  else{order([u],o.x,o.y);u.job={k,t:0,i:G.outposts.indexOf(o)};}
+  return true;
+}
+function engineerStep(u,dt){
+  const j=u.job;
+  if(j.k==='dig'){
+    if((j.t+=dt)<workTime(u,'dig'))return;
+    if(!canWork(u,'dig')){G.sides[u.side].money-=engCost('dig');G.trenches.push({x:u.x,y:u.y});EV.changed();}
+    u.job=null;return;
+  }
+  const o=G.outposts[j.i];
+  if(Math.hypot(u.x-o.x,u.y-o.y)>WAR.bridgeReach){if(u.tx===null){u.job=null;if(!u.side)EV.toast('Сапёр не смог подойти к мосту');}return;}
+  u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;
+  if((j.t+=dt)<workTime(u,j.k))return;
+  u.job=null;
+  if(canWork(u,j.k,o))return;
+  G.sides[u.side].money-=engCost(j.k);u.xp=(u.xp||0)+1;
+  setBridge(o,j.k==='blow',u.side);
+}
+function aiEngineers(s){
+  const mine=G.units.filter(u=>u.side===s&&u.role==='engineer'),side=G.sides[s];
+  const queued=side.queue.filter(q=>q.role==='engineer').length;
+  if(G.time>60&&mine.length+queued<2&&side.money>120&&!canProduce(s,'engineer'))produce(s,'engineer');
+  const holder=side.style==='holder';
+  const foes=G.units.filter(u=>hostile(s,u.side)&&canSee(s,u.x,u.y));
+  const near=(o,r)=>power(foes.filter(u=>Math.hypot(u.x-o.x,u.y-o.y)<r));
+  for(const u of mine){
+    if(u.job||u.tgRef)continue;
+    const bridges=G.outposts.filter(o=>o.kind==='bridge').sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y));
+    const threatened=holder&&bridges.find(o=>o.owner===s&&!o.down&&near(o,16)>Math.max(500,power(G.units.filter(a=>a.side===s&&Math.hypot(a.x-o.x,a.y-o.y)<10))*1.6));
+    if(threatened&&assignWork(u,'blow',threatened))continue;
+    const broken=bridges.find(o=>o.down&&!near(o,12)&&!mine.some(e=>e.job&&e.job.i===G.outposts.indexOf(o)));
+    if(broken&&side.money>engCost('fix')+200&&G.time-(broken.hit||0)>(holder?150:30)&&assignWork(u,'fix',broken))continue;
+    if(u.tx!==null||side.money<300)continue;
+    const spot=G.outposts.filter(o=>o.owner===s&&o.kind!=='bridge'&&!G.trenches.some(t=>Math.hypot(t.x-o.x,t.y-o.y)<6))
+      .sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];
+    if(!spot)continue;
+    if(Math.hypot(spot.x-u.x,spot.y-u.y)>5)order([u],spot.x,spot.y);else assignWork(u,'dig');
+  }
+}
+
+/* ---------- дипломатия ---------- */
+function strength(s){
+  return G.outposts.filter(o=>o.owner===s).length+G.units.filter(u=>u.side===s&&u.role!=='truck').reduce((a,u)=>a+unitStats(s,u.role).cost,0)/400;
+}
+const whoName=s=>s?fac(s).name:'Вы';
+const relate=(s,d)=>{if(s>0)G.rel[s]=Math.max(-100,Math.min(100,G.rel[s]+d));};
+const relWord=r=>r>40?'дружеские':r>10?'тёплые':r>-20?'нейтральные':r>-55?'плохие':'враждебные';
+const OFFERS={truce:'перемирие',ally:'союз против лидера',trade:'обмен: припасы на технологию'};
+function makePact(a,b,kind){
+  G.pact={a,b,kind,until:G.time+WAR.pactTime};G.offer=null;
+  const text=kind==='truce'?`Перемирие: ${whoName(a)} и ${whoName(b)}`:`Союз: ${whoName(a)} и ${whoName(b)} против лидера`;
+  note(a||b,'plan',text+` на ${WAR.pactTime} с.`);EV.toast(text);EV.changed(true);
+}
+function endPact(why,done){
+  if(!G.pact)return;
+  const {a,b}=G.pact;G.pact=null;G.dipCool=G.time+WAR.dipPause;
+  if(done&&!a)relate(b,12);
+  note(a||b,'plan',`Договор ${whoName(a)} — ${whoName(b)} закончился: ${why}.`);EV.toast(`Договор закончился: ${why}`);EV.changed(true);
+}
+/* игрок рвёт договор раньше срока — это помнят все */
+function breakPact(){
+  if(!G.pact||G.pact.a!==0)return false;
+  const b=G.pact.b;relate(b,-45);relate(b===1?2:1,-15);endPact('вы его нарушили');return true;
+}
+/* обмен: игрок платит припасы, обе стороны получают по уровню исследования */
+function trade(s){
+  if(!pay(0,WAR.trade))return false;
+  G.sides[s].money+=WAR.trade;
+  const keys=['dmg','hp','rate','range','armor','speed'],k=keys[(G.uid+s)%keys.length];
+  for(const i of [0,s]){G.sides[i].research[k]=rlv(i,k)+1;rescale(i);}
+  relate(s,10);note(s,'plan',`Обмен с вами: получена технология «${C.research[k].name}».`);EV.toast(`Обмен состоялся: ${C.research[k].name} +1`);EV.changed(true);return true;
+}
+function diplomacy(){
+  const alive=SIDES.filter(s=>!G.out[s]);
+  if(G.pact){
+    if(G.out[G.pact.a]||G.out[G.pact.b]||(G.pact.kind==='ally'&&alive.length<3))endPact('одна из сторон выбыла');
+    else if(G.time>=G.pact.until)endPact('срок вышел',true);
+    else if(G.dom&&(G.dom.s===G.pact.a||G.dom.s===G.pact.b))endPact('один из союзников близок к победе');
+    return;
+  }
+  if(G.offer){if(G.time>=G.offer.until||G.out[G.offer.from]){G.offer=null;G.dipCool=G.time+WAR.dipPause;EV.offer();}return;}
+  if(!warOn()||G.time<warStart()+WAR.dipStart||G.time<G.dipCool||G.out[0])return;
+  const sc=SIDES.map(strength),ai=alive.filter(s=>s);
+  if(alive.length===3){
+    const lead=alive.slice().sort((a,b)=>sc[b]-sc[a])[0],rest=alive.filter(s=>s!==lead);
+    if(sc[lead]>sc[rest[0]]*1.3+2&&sc[lead]>sc[rest[1]]*1.3+2){
+      if(!rest.includes(0))return makePact(rest[0],rest[1],'ally');
+      const from=rest.find(s=>s);
+      if(G.rel[from]>-50){G.offer={from,kind:'ally',until:G.time+40};EV.offer();return;}
+    }
+  }
+  const weak=ai.find(s=>sc[s]<sc[0]*.55&&G.rel[s]>-60);
+  if(weak){G.offer={from:weak,kind:'truce',until:G.time+40};EV.offer();return;}
+  const rich=ai.find(s=>G.rel[s]>=0&&G.sides[0].money>WAR.trade*2);
+  if(rich&&G.time>(G.tradeCool||0)){G.tradeCool=G.time+420;G.offer={from:rich,kind:'trade',until:G.time+30};EV.offer();}
+}
+function answerOffer(yes){
+  const o=G.offer;if(!o)return;
+  G.offer=null;
+  if(yes){if(o.kind==='trade')trade(o.from);else{makePact(0,o.from,o.kind);relate(o.from,8);}}
+  else{relate(o.from,-5);G.dipCool=G.time+WAR.dipPause;}
+  EV.offer();
+}
+/* пустая строка — можно отправить предложение */
+function cantPropose(s,kind){
+  if(G.out[s])return 'эта сторона выбыла';
+  if(kind!=='trade'&&!warOn())return 'во время подготовки боёв и так нет';
+  if(kind!=='trade'&&G.pact)return 'договор уже действует';
+  if(kind==='ally'&&SIDES.some(i=>G.out[i]))return 'не против кого объединяться';
+  if(kind==='trade'&&G.sides[0].money<WAR.trade)return `нужно ${WAR.trade} припасов`;
+  if(G.time<(G.askCool?.[kind]||0))return 'недавно уже предлагали';
+  return '';
+}
+function propose(s,kind){
+  if(cantPropose(s,kind))return false;
+  (G.askCool??={})[kind]=G.time+90;
+  const third=s===1?2:1,me=strength(0),it=strength(s),other=G.out[third]?0:strength(third),r=G.rel[s];
+  const yes=kind==='trade'?r>-30:kind==='ally'?!G.out[third]&&other>it*1.1&&r>-40:r+(me/Math.max(1,it)-1)*60+(other>Math.max(it,me)?20:0)>=0;
+  if(!yes){note(s,'plan',`Отклонили ваше предложение: ${OFFERS[kind]}.`);EV.toast(`${fac(s).name} отклонили: ${OFFERS[kind]}`);return false;}
+  if(kind==='trade')return trade(s);
+  makePact(0,s,kind);relate(s,5);return true;
+}
+
+/* поля, которых нет в новой партии и в старых сохранениях */
+function warState(){
+  G.trenches??=[];G.pact??=null;G.offer??=null;G.dipCool??=0;G.dipT??=5;G.fog??=true;
+  G.stats.convoys??=[0,0,0];G.stats.convoyLost??=[0,0,0];G.rel??=[0,0,0];G.phases??={recon:0,prepare:0};G.phaseSeen??=0;
+  G.squadNames??={};for(const s of G.sides)s.priority??=-1;
+}
+function warStep(dt){
+  if(G.time>=(MAP.visT||0)||G.time<MAP.visT-1)updateVision();
+  convoys(dt);
+  if((G.dipT-=dt)<=0){G.dipT=5;diplomacy();}
+}

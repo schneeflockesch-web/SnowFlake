@@ -1,15 +1,16 @@
 {
   "name": "snowwar",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "SnowWar — зимняя стратегия за аванпосты",
   "scripts": {
     "icons": "node tools/make-icons.js",
-    "test": "node tools/simtest.js",
+    "test": "node tools/simtest.js && node tools/regress.js",
     "web": "node tools/build-web.js",
     "android:add": "cap add android && node tools/setup-android.js",
     "android:sync": "node tools/setup-android.js && cap sync android",
-    "apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "readme": "node tools/build-readme.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

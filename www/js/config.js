@@ -16,6 +16,25 @@ const BALANCE_CONFIG = {
   outpost:{hp:700,gunDmg:9,gunRate:2,gunRange:5,upgradeCost:150},
   baseHp:4000,
   baseGun:{dmg:34,rate:3,range:8},
+  phases:{recon:300,prepare:900},
+  navy:{capacity:8,reach:4.8},
+  air:{fuel:70,refuel:6},
+  front:{base:48,warehouse:18,point:18,delivery:100,max:240},
+  upK:0.15,
+  /* ветки улучшений: max — предел прибавки, растёт с замедлением */
+  up:{
+    tower:{dmg:{name:'Урон',max:1.2},rate:{name:'Скорострельность',max:.8},range:{name:'Радиус',max:.35},armor:{name:'Броня',max:.55},
+      fx:{name:'Спецэффект: замедление, поджог или осколки',max:1},barrel:{name:'Второй ствол (шанс двойного выстрела)',max:.9},regen:{name:'Саморемонт',max:.04}},
+    bld:{armor:{name:'Прочность',max:.55},regen:{name:'Саморемонт',max:.04},
+      prod:{name:'Скорость производства',max:1,only:['barracks','factory','port','airfield']},
+      eff:{name:'Отдача: снабжение, доход, лечение',max:1.2,only:['plant','warehouse','port','hospital']},
+      radius:{name:'Радиус логистики',max:.9,only:['warehouse','hospital']},
+      cap:{name:'Вместимость (лимит войск)',max:2,only:['house']}},
+    site:{garrison:{name:'Гарнизон: урон и прочность',max:1.5},reach:{name:'Радиус охраны',max:.6},walls:{name:'Укрепления: броня',max:.6}}
+  },
+  war:{nightSight:0.65, convoyEvery:45, maxTrucks:6, cargo:{mine:150,factory:90,plant:70},
+    cost:{dig:60,blow:120,fix:180}, time:{dig:6,blow:7,fix:11}, bridgeReach:7.5, maxTrenches:40, bridgeHp:1500, dry:{dmg:0.75,speed:0.85},
+    dipStart:150, dipPause:180, pactTime:200, trade:300},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2},
@@ -27,8 +46,8 @@ const BALANCE_CONFIG = {
     post:   {name:'Аванпост', n:3, value:3, income:2, supply:8,  gun:true,  hp:1,   desc:'Припасы и снабжение.', why:'контроль местности и снабжение'},
     village:{name:'Деревня',  n:4, value:2, income:2, supply:2,  gun:false, hp:.6,  pop:2, desc:'Немного припасов и +2 к лимиту войск. Можно нанимать пехоту.', why:'больше людей в армию'},
     town:   {name:'Город',    n:2, value:5, income:5, supply:4,  gun:true,  hp:1.4, pop:4, desc:'Припасы и +4 к лимиту войск. Можно нанимать пехоту.', why:'деньги и пополнение'},
-    factory:{name:'Завод',    n:2, value:5, income:2, supply:18, gun:true,  hp:1.6, prod:0.08, desc:'Много снабжения и +8% к производству. Здесь выходит техника.', why:'снабжение и техника'},
-    mine:   {name:'Рудник',   n:3, value:4, income:6, supply:3,  gun:true,  hp:1,   desc:'Самый большой доход припасов.', why:'припасы на армию'},
+    factory:{name:'Завод',    n:2, value:5, income:1, supply:18, gun:true,  hp:1.6, prod:0.08, desc:'Много снабжения и +8% к производству. Здесь выходит техника. Шлёт грузовики с припасами в штаб.', why:'снабжение и техника'},
+    mine:   {name:'Рудник',   n:3, value:4, income:3, supply:3,  gun:true,  hp:1,   desc:'Самый большой доход: часть сразу, часть везут грузовики в штаб.', why:'припасы на армию'},
     spring: {name:'Родник',   n:2, value:2, income:1, supply:2,  gun:false, hp:1,   regen:0.0025, heal:9, desc:'Лечит войска рядом и понемногу всю вашу пехоту.', why:'лечение пехоты'},
     bridge: {name:'Мост',     n:0, value:5, income:1, supply:2,  gun:true,  hp:1.8, range:7, desc:'Переправа через реку. Охрана моста обстреливает чужих.', why:'контроль переправы'}
   },
@@ -46,12 +65,15 @@ const BALANCE_CONFIG = {
   },
   /* Матрица «тип оружия × тип цели». 0 — не может стрелять по цели. */
   matrix:{
-    mg:   {name:'Пехотное оружие', icon:'•', inf:1.5,tank:0.4,air:0.5,struct:1.0},
-    at:   {name:'Противотанковое', icon:'▲', inf:0.5,tank:2.0,air:0,  struct:1.2},
-    gun:  {name:'Орудие',          icon:'●', inf:1.0,tank:1.2,air:0,  struct:1.5},
-    art:  {name:'Артиллерия',      icon:'✸', inf:1.2,tank:0.8,air:0,  struct:2.0},
-    aa:   {name:'Зенитка',         icon:'✛', inf:0.5,tank:0.5,air:2.0,struct:1.0},
-    flame:{name:'Огнемёт',         icon:'♨', inf:2.0,tank:0.5,air:0,  struct:2.0}
+    mg:   {name:'Пехотное оружие', icon:'•', inf:1.5,tank:0.4,air:0.5,struct:1.0, ship:0.3, sub:0},
+    at:   {name:'Противотанковое', icon:'▲', inf:0.5,tank:2.0,air:0,  struct:1.2, ship:0.8, sub:0},
+    gun:  {name:'Орудие',          icon:'●', inf:1.0,tank:1.2,air:0,  struct:1.5, ship:1.2, sub:0},
+    art:  {name:'Артиллерия',      icon:'✸', inf:1.2,tank:0.8,air:0,  struct:2.0, ship:0.8, sub:0},
+    aa:   {name:'Зенитка',         icon:'✛', inf:0.5,tank:0.5,air:2.0,struct:1.0, ship:0.3, sub:0},
+    flame:{name:'Огнемёт',         icon:'♨', inf:2.0,tank:0.5,air:0,  struct:2.0, ship:0.2, sub:0}
+  ,
+    asw:  {name:'Орудие и глубинные бомбы', icon:'◎', inf:0.8,tank:0.8,air:0.5,struct:0.8,ship:1.3,sub:2.0},
+    torp: {name:'Торпеды', icon:'➤', inf:0,tank:0,air:0,struct:0,ship:2.5,sub:0.8}
   },
   /* Роли юнитов. from: где производится; need: уровень этого здания. */
   units:{
@@ -61,19 +83,28 @@ const BALANCE_CONFIG = {
     mg:   {role:'Пулемётчик',       cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:90, time:8, hp:110, dmg:6,  rate:4,  range:4.5,speed:1.3,sight:7,supply:2},
     at:   {role:'ПТ-расчёт',        cat:'inf', from:'barracks',need:2,type:'inf', w:'at',  cost:110,time:9, hp:90,  dmg:40, rate:0.5,range:5,  speed:1.3,sight:7,supply:2},
     spec: {role:'Миномёт',          cat:'inf', from:'barracks',need:2,type:'inf', w:'art', cost:140,time:11,hp:80,  dmg:30, rate:0.4,range:8,  speed:1.2,sight:8,supply:2,splash:1.3},
+    fighter:{role:'Истребитель',     cat:'air', from:'airfield',need:1,type:'air', w:'aa', cost:360,time:18,hp:240, dmg:20, rate:2,  range:4.5,speed:5.0,sight:12,supply:5,capture:0},
+    recon:{role:'Самолёт-разведчик',  cat:'air', from:'airfield',need:1,type:'air', w:'mg', cost:200,time:12,hp:170, dmg:0,  rate:1,  range:1,  speed:4.6,sight:24,supply:3,capture:0},
+    gunboat:{role:'Боевой катер',    cat:'sea', from:'port',    need:1,type:'ship',w:'asw',cost:260,time:16,hp:520, dmg:34, rate:0.8,range:6,  speed:2.3,sight:10,supply:4,capture:0,splash:0.5},
+    sub:  {role:'Подлодка',          cat:'sea', from:'port',    need:2,type:'sub', w:'torp',cost:340,time:20,hp:300,dmg:130,rate:0.3,range:5.5,speed:1.7,sight:7,supply:4,capture:0,stealth:true},
+    lander:{role:'Десантный катер',  cat:'sea', from:'port',    need:1,type:'ship',w:'mg', cost:220,time:12,hp:600, dmg:6,  rate:2,  range:4,  speed:2.1,sight:8,supply:3,capture:0},
+    engineer:{role:'Сапёр',         cat:'inf', from:'barracks',need:1,type:'inf', w:'mg',  cost:90, time:8, hp:90,  dmg:4,  rate:1,  range:3,  speed:1.6,sight:8,supply:1},
+    truck:{role:'Грузовик снабжения',cat:'sup',from:'',need:9,type:'tank',w:'mg', cost:60, time:1, hp:170, dmg:0,  rate:1,  range:0,  speed:2.1,sight:6,supply:0,capture:0},
     apc:  {role:'Лёгкая техника',   cat:'veh', from:'factory', need:1,type:'tank',w:'mg',  cost:170,time:11,hp:260, dmg:8,  rate:3.5,range:4.5,speed:3.0,sight:8,supply:3,transport:true},
     tank: {role:'Танк',             cat:'veh', from:'factory', need:2,type:'tank',w:'gun', cost:320,time:18,hp:650, dmg:55, rate:0.6,range:5.5,speed:1.8,sight:7,supply:5,splash:0.6},
     heavy:{role:'Тяжёлый танк',     cat:'veh', from:'factory', need:3,type:'tank',w:'gun', cost:560,time:28,hp:1300,dmg:110,rate:0.45,range:6, speed:1.2,sight:7,supply:8,splash:0.7},
-    air:  {role:'Штурмовик',        cat:'veh', from:'factory', need:3,type:'air', w:'gun', cost:420,time:22,hp:280, dmg:34, rate:0.8,range:4,  speed:4.2,sight:10,supply:6,splash:0.8}
+    air:  {role:'Штурмовик',        cat:'air', from:'airfield',need:1,type:'air', w:'gun', cost:420,time:22,hp:280, dmg:34, rate:0.8,range:4,  speed:4.2,sight:10,supply:6,splash:0.8}
   },
   /* Постройки: size — в тайлах, build — секунд на строительство */
   buildings:{
     barracks: {name:'Ледяные казармы', desc:'Производит пехоту. Ур. 2: ПТ и спецрасчёты.', cost:150,build:8, hp:600, size:2,supply:2},
-    factory:  {name:'Морозный завод',  desc:'Техника. Ур. 2: танки, ур. 3: тяжёлые и авиация. +снабжение.', cost:300,build:14,hp:800,size:2,supply:0},
+    factory:  {name:'Военный завод',   desc:'Производит технику. Ур. 2: танки, ур. 3: тяжёлые. Снабжения не даёт.', cost:300,build:14,hp:800,size:2,supply:2},
+    plant:    {name:'Завод снабжения', desc:'Припасы и снабжение, шлёт грузовики. Войска не производит.', cost:220,build:10,hp:600,size:2,supply:0,income:2,give:18},
+    airfield: {name:'Аэродром',        desc:'Без него нет самолётов. Дорогой и уязвимый, самолёты здесь заправляются.', cost:600,build:18,hp:700,size:3,supply:5},
     house:    {name:'Тёплый дом',      desc:'+5 к лимиту войск, производство быстрее.', cost:120,build:7, hp:400, size:2,supply:1},
     hospital: {name:'Полевой госпиталь',desc:'Лечит раненых рядом.', cost:180,build:9, hp:450, size:2,supply:2,heal:8,radius:6},
     warehouse:{name:'Снежный склад',   desc:'+снабжение, расширяет зону строительства.', cost:160,build:8, hp:500, size:2,supply:0,radius:9},
-    port:     {name:'Ледовый порт',    desc:'Только у открытой воды. Припасы, снабжение, открывает тяжёлые танки со 2-го ур. завода.', cost:250,build:12,hp:600,size:2,supply:0},
+    port:     {name:'Ледовый порт',    desc:'Только у открытой воды. Строит флот (ур. 2: подлодки), даёт припасы и снабжение.', cost:250,build:12,hp:600,size:2,supply:0},
     tmg:      {name:'ДОТ', tower:true, desc:'Пулемётная башня.',     cost:130,build:6, hp:650, size:1,supply:1,w:'mg', dmg:9, rate:4,  range:5.5},
     tat:      {name:'ПТ-орудие',tower:true,desc:'Противотанковая башня.',cost:180,build:8,hp:550,size:1,supply:2,w:'at', dmg:60,rate:0.6,range:6.5},
     tart:     {name:'Батарея', tower:true, desc:'Дальняя артиллерия.',  cost:260,build:11,hp:450,size:1,supply:3,w:'art',dmg:48,rate:0.3,range:11,splash:1.6},
@@ -84,22 +115,22 @@ const BALANCE_CONFIG = {
     ru:{name:'Русские',color:'#c65a54',flag:['#e8eef2','#c65a54'],
       plus:'Дешёвая пехота (−20%), крепкие танки (+15% HP), сильная артиллерия (+20%)', minus:'Темп огня −5%, дальность −4%',
       mods:{infCost:.8,tankHp:1.15,artDmg:1.2,rate:.95,range:.96},
-      units:{rifle:'Стрелок РККА',ski:'Лыжник-разведчик',mg:'Расчёт «Максима»',partisan:'Партизан',at:'Расчёт ПТРД',spec:'Миномёт 82-мм',apc:'Аэросани НКЛ-26',tank:'Т-34-76',heavy:'ИС-2',air:'Ил-2'},
+      units:{rifle:'Стрелок РККА',engineer:'Сапёр',fighter:'Як-9',recon:'Пе-2Р',gunboat:'БКА-1125',sub:'М-200',lander:'Тендер',truck:'ЗиС-5',ski:'Лыжник-разведчик',mg:'Расчёт «Максима»',partisan:'Партизан',at:'Расчёт ПТРД',spec:'Миномёт 82-мм',apc:'Аэросани НКЛ-26',tank:'Т-34-76',heavy:'ИС-2',air:'Ил-2'},
       towers:{tmg:'Снежный ДЗОТ',tat:'ЗиС-3 в засаде',tart:'Батарея «Катюш»',taa:'37-мм 61-К'}},
     de:{name:'Немцы',color:'#8d96a0',flag:['#e8eef2','#4b5560'],
       plus:'Точность (дальность +6%), ПТ-урон +20%, тяжёлые танки +20% HP', minus:'Всё на 12% дороже',
       mods:{cost:1.12,range:1.06,atDmg:1.2,heavyHp:1.2},
-      units:{rifle:'Гренадер',ski:'Горный егерь на лыжах',mg:'Расчёт MG 42',partisan:'Егерь-диверсант',at:'Расчёт Panzerschreck',spec:'Миномёт 8 cm',apc:'Sd.Kfz. 251',tank:'Panzer IV',heavy:'Tiger I',air:'Ju 87'},
+      units:{rifle:'Гренадер',engineer:'Пионер',fighter:'Bf 109',recon:'Fw 189',gunboat:'R-Boot',sub:'U-Boot VII',lander:'Marinefährprahm',truck:'Opel Blitz',ski:'Горный егерь на лыжах',mg:'Расчёт MG 42',partisan:'Егерь-диверсант',at:'Расчёт Panzerschreck',spec:'Миномёт 8 cm',apc:'Sd.Kfz. 251',tank:'Panzer IV',heavy:'Tiger I',air:'Ju 87'},
       towers:{tmg:'Ледяной бункер',tat:'Pak 40',tart:'Небельверфер',taa:'Flak 36'}},
     fr:{name:'Французы',color:'#5d8fc9',flag:['#5d8fc9','#e8eef2'],
       plus:'Башни и постройки: HP +35%, урон башен +20%; тяжёлые танки +15% HP', minus:'Войска медленнее на 10%',
       mods:{bldHp:1.35,towerDmg:1.2,heavyHp:1.15,speed:.9},
-      units:{rifle:'Пуалю',ski:'Альпийский стрелок',mg:'Расчёт Hotchkiss',partisan:'Боец маки',at:'Расчёт 25-мм SA 34',spec:'Миномёт Брандта',apc:'Laffly S20',tank:'SOMUA S35',heavy:'Char B1 bis',air:'Br.693'},
+      units:{rifle:'Пуалю',engineer:'Сапёр-понтонёр',fighter:'D.520',recon:'Potez 637',gunboat:'Vedette VTB',sub:'Минерва',lander:'Chaland',truck:'Citroën T45',ski:'Альпийский стрелок',mg:'Расчёт Hotchkiss',partisan:'Боец маки',at:'Расчёт 25-мм SA 34',spec:'Миномёт Брандта',apc:'Laffly S20',tank:'SOMUA S35',heavy:'Char B1 bis',air:'Br.693'},
       towers:{tmg:'ДОТ линии Мажино',tat:'47-мм SA 37',tart:'155-мм GPF',taa:'25-мм Hotchkiss'}},
     us:{name:'Американцы',color:'#b09a55',flag:['#e8eef2','#46618f'],
       plus:'Производство +20%, снабжение +20%, скорость войск +8%', minus:'HP войск −8%',
       mods:{prod:1.2,supply:1.2,speed:1.08,hp:.92},
-      units:{rifle:'Боец GI',ski:'Лыжник 10-й горной',mg:'Расчёт M1919',partisan:'Рейнджер-диверсант',at:'Расчёт «Базуки»',spec:'Огнемётчик',apc:'M3 Half-track',tank:'M4 Sherman',heavy:'M26 Pershing',air:'P-47'},
+      units:{rifle:'Боец GI',engineer:'Военный инженер',fighter:'P-51',recon:'F-6',gunboat:'PT Boat',sub:'Gato',lander:'LCVP',truck:'GMC CCKW',ski:'Лыжник 10-й горной',mg:'Расчёт M1919',partisan:'Рейнджер-диверсант',at:'Расчёт «Базуки»',spec:'Огнемётчик',apc:'M3 Half-track',tank:'M4 Sherman',heavy:'M26 Pershing',air:'P-47'},
       towers:{tmg:'Пулемётное гнездо',tat:'57-мм M1',tart:'105-мм M2',taa:'40-мм Bofors'},
       special:{role:'Огнемётчик',w:'flame',dmg:9,rate:4,range:2.5,splash:.8,speed:1.5,hp:130}}
   },
@@ -109,6 +140,11 @@ const BALANCE_CONFIG = {
     rate:  {name:'Темп огня',           base:250,max:.5},
     range: {name:'Дальность',           base:220,max:.25},
     hp:    {name:'Прочность',           base:220,per:.07},
-    income:{name:'Припасы в секунду',   base:200,per:.8}
+    income:{name:'Припасы в секунду',   base:200,per:.8},
+    speed: {name:'Скорость войск',      base:220,max:.3},
+    armor: {name:'Броня войск',         base:250,max:.35},
+    special:{name:'Спецвыучка: захват, ремонт техники в поле', base:220,max:1},
+    trench:{name:'Окопы: защита',       base:200,max:.3},
+    works: {name:'Сапёры: быстрее стройка и мосты', base:200,max:.8}
   }
 };

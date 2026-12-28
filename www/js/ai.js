@@ -15,27 +15,28 @@ function aiPlace(s,type){
 function aiThink(s){
   const side=G.sides[s], e=economy(s), mem=G.ai[s];
   const mine=G.blds.filter(b=>b.side===s), count=t=>mine.filter(b=>b.type===t).length;
-  const units=G.units.filter(u=>u.side===s);
+  const units=G.units.filter(u=>u.side===s&&!['truck','engineer','recon','gunboat','sub','lander'].includes(u.role));
   const ruined=mine.find(b=>b.ruined); if(ruined)repairBld(ruined);
   /* 1. постройки по порядку */
-  const plan=['barracks','house','factory','tmg','warehouse','port','barracks','tat','house','hospital','factory','tart','taa','warehouse','house'];
+  const plan=['barracks','house','plant','factory','warehouse','plant','tmg','airfield','barracks','port','tat','house','hospital','factory','tart','plant','taa','warehouse','house'];
   const want={}; let next=null;
   for(const t of plan){want[t]=(want[t]||0)+1;if(count(t)<want[t]){next=t;break;}}
-  if(e.use>e.prod-4&&count('warehouse')<6)next='warehouse';
+  if(e.use>e.prod-4&&count('plant')<6)next='plant';
   let saving=0;
   if(next){
     const c=bldCost(s,next);
-    if(side.money>=c){if(!aiPlace(s,next)&&next==='port'&&side.money>600)aiPlace(s,'warehouse');}
+    if(side.money>=c){if(!aiPlace(s,next)&&(next==='port'||next==='airfield'||next.startsWith('t')))aiPlace(s,'warehouse');}
     else if(count('barracks')&&units.length>=6)saving=c;
   }
   const up=mine.find(b=>!b.ruined&&b.build<=0&&((b.type==='factory'&&b.lv<3)||(b.type==='barracks'&&b.lv<2)));
   if(up&&units.length>=5){if(side.money>=bldUpCost(up))upgradeBld(up);else saving=Math.max(saving,bldUpCost(up));}
+  aiEngineers(s);
   /* 2. производство: подбор под состав противника */
-  const enemy=G.units.filter(u=>u.side!==s);
+  const enemy=G.units.filter(u=>hostile(s,u.side)&&canSee(s,u.x,u.y));
   const tanks=enemy.filter(u=>C.units[u.role].type==='tank').length, air=enemy.some(u=>C.units[u.role].type==='air');
   if(air&&count('taa')<2)aiPlace(s,'taa');
   if(side.queue.length<3){
-    const mix=['rifle','mg','tank','partisan','ski','at','apc','rifle','spec','heavy','tank','air'];
+    const mix=['rifle','mg','tank','partisan','ski','at','apc','rifle','spec','heavy','tank','air','fighter'];
     if(tanks>2)mix.unshift('at','heavy','at');
     for(let i=0;i<mix.length;i++){
       const role=mix[(mem.wave+i)%mix.length];
@@ -51,6 +52,7 @@ function aiThink(s){
     if(side.money>researchCost(s,k)*2)upgradeResearch(s,k);
     const o=G.outposts.find(o=>o.owner===s&&o.lv<1+G.day*.75); if(o)upgradeFort(o,s);
   }
+  aiForces(s);
   command(s,units,enemy,mem);
 }
 /* ---------- стратегия: оборона → захват → удержание → наступление ---------- */
@@ -60,7 +62,7 @@ function command(s,units,enemy,mem){
   const d=s?diff():C.difficulty.medium, st=C.styles[G.sides[s].style], home=G.bases[s];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const mine=G.outposts.filter(o=>o.owner===s), sites=G.outposts;
-  const foes=SIDES.filter(i=>i!==s&&!G.out[i]);
+  const foes=SIDES.filter(i=>!G.out[i]&&hostile(s,i));
   const value=o=>o.base?10:o.capital?8:C.sites[o.kind].value;
   const alive=new Set(units.map(u=>u.id));
   for(const id in mem.job)if(!alive.has(+id))delete mem.job[id];
@@ -89,7 +91,7 @@ function command(s,units,enemy,mem){
     if(t.p.base||value(t.p)>=4)say(`Оборона: ${t.p.base?'свой штаб':siteTitle(t.p)} под ударом, отправлены силы на защиту.`);
   }
   /* 2. удержание: гарнизоны на мостах и ценных объектах у границы */
-  const enemyPoints=[...sites.filter(o=>o.owner>=0&&o.owner!==s),...foes.map(i=>G.bases[i])];
+  const enemyPoints=[...sites.filter(o=>hostile(s,o.owner)),...foes.map(i=>G.bases[i])];
   const front=o=>Math.min(999,...enemyPoints.map(p=>dist(p,o)));
   const holds=mine.filter(o=>o.kind==='bridge'||o.capital||value(o)>=4&&front(o)<55)
     .sort((a,b)=>value(b)-front(b)/20-(value(a)-front(a)/20)).slice(0,Math.min(st.guard,Math.floor(units.length/6)));
@@ -116,11 +118,12 @@ function command(s,units,enemy,mem){
 
   /* 4. наступление: одна операция с целью, сбором и отходом */
   if(!mem.op){
-    if(G.time<d.firstAttack||G.time<mem.cool||units.length<d.attackAt)return rest(s,units,free(),holds,front,send);
+    if(!warOn()||G.time<warStart()+d.firstAttack/5||G.time<mem.cool||units.length<d.attackAt)return rest(s,units,free(),holds,front,send);
     const score=i=>sites.filter(o=>o.owner===i).length;
     const leader=[...foes].sort((a,b)=>score(b)-score(a))[0];
-    const targets=sites.filter(o=>o.owner>=0&&o.owner!==s);
-    for(const i of foes)if(score(i)<=10||G.time>1500||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500)targets.push(G.bases[i]);
+    const targets=sites.filter(o=>hostile(s,o.owner));
+    if(!foes.length)return rest(s,units,free(),holds,front,send);
+    for(const i of foes)if(score(i)<=10||G.time>warStart()+900||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500)targets.push(G.bases[i]);
     let best=null,bs=0;
     for(const t of targets){
       const who=t.base?t.side:t.owner, def=power(enemy.filter(u=>u.side===who&&dist(u,t)<14));
@@ -136,6 +139,8 @@ function command(s,units,enemy,mem){
   }
   const op=mem.op, target=op.site<0?G.bases[-1-op.site]:sites[op.site];
   const end=(text,cool)=>{for(const u of units)if(job(u)==='op')delete mem.job[u.id];mem.op=null;mem.cool=G.time+cool;if(text)note(s,'plan',text);};
+  const who=target.base?target.side:target.owner;
+  if(who>=0&&who!==s&&!hostile(s,who))return end('Операция свёрнута: заключён договор.',20);
   if(target.base?G.out[target.side]:target.owner===s)return end(`Операция удалась: ${target.base?'штаб противника взят':siteTitle(target)+' под контролем'}.`,20);
   let army=units.filter(u=>job(u)==='op');
   const join=take(free()).slice(0,Math.max(0,Math.ceil(units.length*.75)-army.length));

@@ -31,6 +31,7 @@ jobs:
           mkdir -p .keys
           [ -f .keys/debug.keystore ] || keytool -genkeypair -keystore .keys/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=SnowWar" -keyalg RSA -keysize 2048 -validity 10000
       - run: npm ci
+      - run: npm run web && cp dist/snowwar.html snowwar-pc.html
       - run: npm run icons
       - run: npx cap add android
       - run: npm run android:sync
@@ -46,4 +47,4 @@ jobs:
         run: |
           gh release view tower-defense-apk >/dev/null 2>&1 || gh release create tower-defense-apk --target "$GITHUB_SHA" --title "SnowWar (APK)" --notes "Последняя сборка игры" --latest=false
           gh release edit tower-defense-apk --title "SnowWar (APK)" --latest=false
-          gh release upload tower-defense-apk snowwar.apk --clobber
+          gh release upload tower-defense-apk snowwar.apk snowwar-pc.html --clobber
