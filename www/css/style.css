@@ -209,3 +209,29 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
 #msg span,#msg p{flex:1 1 100%}#msg small{color:var(--mute)}
 #msg button{min-height:34px;padding:3px 12px;font-size:12.5px;flex:1}#msg button[data-act="msgclose"]{flex:0}
 #app.full #msg{font-size:12px}
+
+/* ---------- компьютер ---------- */
+#bKeys{display:none;font-weight:800}
+body.desk #bKeys{display:inline-flex}
+body.desk #app,body.desk #app.closed{grid-template-columns:minmax(0,1fr) clamp(320px,27vw,420px)}
+body.desk #app.closed{grid-template-columns:minmax(0,1fr) 80px}
+body.desk #app.full,body.desk #app.full.closed{grid-template-columns:minmax(0,1fr)}
+body.desk #brand{display:block}
+body.desk #tabs button{flex:1 0 19%;min-height:44px;font-size:10.5px;padding:4px 2px}
+body.desk #app:not(.closed) #list:not(.detail){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px}
+body.desk #list:not(.detail)>.col{grid-column:1/-1}
+body.desk #list:not(.detail) .card{display:flex;flex-direction:column;height:100%}
+body.desk #list:not(.detail) .card .art{height:74px;min-height:74px;margin:0 -3px 3px}
+body.desk #list:not(.detail)>.unit,body.desk #list:not(.detail)>.card{min-width:0}
+body.desk button.card{position:relative}
+body:not(.desk) .key{display:none}
+body.desk #tip{font-size:13px;max-width:320px}
+body.desk #actions button[data-act]::after{font-size:10px;color:var(--gold);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:2px}
+body.desk #actions [data-act="stop"]::after{content:"X"}
+body.desk #actions [data-act="hold"]::after{content:"V"}
+body.desk #actions [data-act="umode"][data-m="patrol"]::after{content:"P"}
+body.desk #actions [data-act="umode"][data-m="escort"]::after{content:"C"}
+body.desk #actions [data-act="nade"]::after{content:"N"}
+body.desk #actions [data-act="spread"]::after{content:"R"}
+body.desk #actions{flex-wrap:wrap;overflow:visible}
+body.desk .key{position:absolute;left:6px;top:6px;min-width:18px;border-radius:5px;background:#0a1826e6;color:var(--gold);font:700 11px/18px system-ui;text-align:center;z-index:1}

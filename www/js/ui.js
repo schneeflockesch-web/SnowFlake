@@ -308,12 +308,14 @@ cv.addEventListener('pointermove',ev=>{
   if(!gest.moved&&Math.hypot(p.x-p.sx,p.y-p.sy)<=10)return;
   gest.moved=true;
   if((p.mouse?p.button===0:boxMode)&&!sel.place){drag={x0:p.sx,y0:p.sy,x1:p.x,y1:p.y};press=null;showBox();}
-  else{cam.x-=dx/cam.z;cam.y-=dy/cam.z;clampCam();}
+  else if(!(p.mouse&&p.button===1)){cam.x-=dx/cam.z;cam.y-=dy/cam.z;clampCam();}
 });
 const release=ev=>{
   const p=touches.get(ev.pointerId);if(!touches.delete(ev.pointerId))return;gest.dist=0;
-  if(drag){const b=drag;drag=null;showBox();if(ev.type==='pointerup'){boxSelect(b.x0,b.y0,b.x1,b.y1);boxMode=false;refresh();}return;}
+  if(drag){const b=drag;drag=null;showBox();if(ev.type==='pointerup'){const keep=ev.shiftKey?[...sel.units]:[];boxSelect(b.x0,b.y0,b.x1,b.y1);for(const id of keep)sel.units.add(id);boxMode=false;refresh();}return;}
   if(touches.size||gest.moved||longFired||ev.type!=='pointerup')return;
+  if(p.mouse&&p.button===1)return;
+  if(p.mouse&&p.button===0&&ev.shiftKey&&!sel.place&&!sel.rally){shiftPick(ev.clientX,ev.clientY);return;}
   if(p.mouse&&p.button===2)orderTo(ev.clientX,ev.clientY);
   else if(p.mouse&&p.button===0&&!sel.place&&!sel.rally){sel.clear();tap(ev.clientX,ev.clientY);}
   else if(!p.mouse||p.button===0)tap(ev.clientX,ev.clientY);
@@ -400,7 +402,7 @@ function settingsMenu(){
   dialog(`<h2>Настройки</h2><div>Качество графики</div><div class="row">${[['auto','Авто'],['2','Высокое'],['1','Среднее'],['0','Низкое']].map(([v,n])=>`<button data-q="${v}" class="${settings.quality===v?'on':''}">${n}</button>`).join('')}</div>
   <div class="row"><button data-act="sound">Звук: ${settings.sound===false?'выключен':'включён'}</button><button data-act="tutor">Пройти обучение</button></div>
   <div class="row">${[[.25,'Тихо'],[.6,'Средне'],[1,'Громко']].map(([v,n])=>`<button data-act="vol" data-v="${v}" class="${(settings.volume??.6)===v?'on':''}">${n}</button>`).join('')}</div>
-  <h3>Управление на компьютере</h3><table><tr><td>Левая кнопка</td><td>выбрать; протянуть — рамка</td></tr><tr><td>Правая кнопка</td><td>приказ; протянуть — двигать карту</td></tr><tr><td>Колесо</td><td>приблизить и отдалить</td></tr><tr><td>WASD, стрелки</td><td>двигать карту</td></tr><tr><td>1 2 3</td><td>вызвать отряд; с Shift — записать</td></tr><tr><td>Q</td><td>вся армия</td></tr><tr><td>G / X</td><td>окоп / стоп</td></tr><tr><td>T</td><td>дерево технологий</td></tr><tr><td>M / H</td><td>вся карта / штаб</td></tr><tr><td>Пробел, + −</td><td>пауза, скорость</td></tr><tr><td>Esc</td><td>отмена, меню</td></tr></table>
+  <button data-act="keys">Управление мышью и клавиатурой</button>
   <h3>Перенос сохранения</h3><textarea id="io" placeholder="Строка сохранения"></textarea>
   <div class="row">${G&&!G.over?'<button data-act="doexport">Экспорт</button>':''}<button data-act="doimport">Импорт</button></div><button data-act="back">Назад</button>`);
 }

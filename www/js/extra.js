@@ -25,7 +25,7 @@ ACTIONS.squad=ds=>pickSquad(+ds.n);
 
 /* ---------- рамка ---------- */
 let boxMode=false,drag=null;
-ACTIONS.box=()=>{boxMode=!boxMode;if(boxMode)toast('Проведите пальцем: выделю войска в рамке');refresh();};
+ACTIONS.box=()=>{boxMode=!boxMode;if(boxMode)toast(DESK()?'Протяните мышью: выделю войска в рамке':'Проведите пальцем: выделю войска в рамке');refresh();};
 function boxSelect(x0,y0,x1,y1){
   const [ax,ay]=toWorld(Math.min(x0,x1),Math.min(y0,y1)),[bx,by]=toWorld(Math.max(x0,x1),Math.max(y0,y1));
   const got=G.units.filter(u=>fighter(u)&&u.x>=ax-.4&&u.x<=bx+.4&&u.y>=ay-.4&&u.y<=by+.4);
@@ -125,7 +125,7 @@ const myBld=t=>G.blds.some(b=>b.side===0&&b.type===t);
 const mine=()=>G.units.filter(fighter);
 const has=r=>mine().some(u=>u.role===r)||G.sides[0].queue.some(q=>q.role===r);
 const TUTOR=[
-  ['Выделите войска: ⚔ — всю армию, или ▢ и обведите пальцем',()=>sel.units.size>1,'[data-act="army"],[data-act="box"]'],
+  ['Выделите войска: ⚔ или Q — всю армию, либо обведите рамкой',()=>sel.units.size>1,'[data-act="army"],[data-act="box"]'],
   ['Нажмите на деревню или аванпост и снимите паузу ▶: войска захватят объект',()=>G.outposts.some(o=>o.owner===0),'#bPause,#bPause2,[data-act="map"]'],
   ['Постройте «Завод снабжения»: вкладка «Постройки», затем место на своей земле',()=>myBld('plant'),'[data-tab="bld"],[data-bld="plant"]'],
   ['Постройте «Ледяные казармы»',()=>myBld('barracks'),'[data-tab="bld"],[data-bld="barracks"]'],
