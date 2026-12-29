@@ -174,6 +174,28 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
  #list.detail>.info,#list.detail>.col{flex:0 0 auto;width:100%;overflow:visible}
 }
 
+/* верхние значки — кнопки: нажатие открывает разбор дохода */
+#stats button.chip{min-width:0;min-height:22px;padding:2px 7px 2px 5px;border-radius:20px;background:#08182799;box-shadow:none;gap:4px;font-size:inherit}
+.chip .nm{display:none;color:var(--mute);font-size:11px}.chip small.bad{color:var(--bad)}
+@media (min-width:1000px){.chip .nm{display:inline}}
+.card small.yield{color:var(--good);font-weight:700}
+/* ПК и альбомный экран: вкладки компактной сеткой, чтобы меню и карта помещались */
+@media (orientation:landscape){
+ #app,#app.closed{grid-template-columns:minmax(0,1fr) clamp(250px,28vw,310px)}
+ #app.closed{grid-template-columns:minmax(0,1fr) 80px}
+ #app:not(.closed) #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:4px}
+ #app:not(.closed) #tabs button{min-width:0;min-height:42px;padding:2px 0;font-size:9.5px;gap:1px;overflow:hidden}
+ #app:not(.closed) #tabs button svg.i{width:19px;height:19px}
+}
+@media (orientation:landscape) and (max-height:720px){
+ #quick{gap:4px}#quick button{width:34px;min-width:34px;min-height:34px}#quick svg.i{width:17px;height:17px}
+ #squads button{min-width:40px;min-height:34px}#notes{right:52px}#actions{right:52px;bottom:48px}
+ #controls button{min-height:30px}
+ .card{grid-template-columns:70px minmax(0,1fr)}.card .art{min-height:58px}
+ #dlg{width:min(860px,100%);padding:12px 16px;gap:6px}#dlg button.big{min-height:44px}
+ #dlg .facs{grid-template-columns:repeat(4,1fr)}#dlg input,#dlg select{min-height:36px;padding:4px 10px}
+}
+
 /* меню спрятано: вся площадь отдана карте */
 #bPause2{display:none}
 #app.full,#app.full.closed{grid-template:"view" minmax(0,1fr) / minmax(0,1fr)}

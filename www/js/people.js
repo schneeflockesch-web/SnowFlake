@@ -42,7 +42,7 @@ function postTick(p,dt){
       if(d<td){td=d;target=u;}
       /* шлагбаум тормозит чужих; враг рядом разбивает пост */
       if(d<2.6)u.slow=G.time+(p.mode==='closed'?.8:.25);
-      if(d<4){p.hp-=unitStats(u.side,u.role).dmg*unitStats(u.side,u.role).rate*CP().siege*dt;p.hit=G.time;}
+      if(d<4){p.hp-=unitStats(u.side,u.role).dmg*unitStats(u.side,u.role).rate*CP().siege*(p.mode==='closed'?CP().armor:1)*dt;p.hit=G.time;}
     }
     if(target&&(p.cd-=dt)<=0){p.cd=1/CP().rate;EV.fx('shot',p.x,p.y-.4,1,target.x,target.y);damage(target,CP().dmg*(1+.4*(p.lv-1))*(p.mode==='closed'?1.3:1),p.side,null);}
     if(p.hp<=0){p.hp=0;p.cap=0;EV.fx('boom',p.x,p.y,1.6);if(p.side===0)EV.alert(p.x,p.y,'Блокпост разбит');}
@@ -155,9 +155,9 @@ ACTIONS.cpsell=()=>{const p=sel.obj.ref;G.posts.splice(G.posts.indexOf(p),1);G.s
 function postDetails(p){
   const mine=p.side===0,m=G.sides[0].money;
   let h=`<div class="info">${art('bld','checkpoint')}<h3>Блокпост · ур. ${p.lv}</h3><div class="mute">${mine?'Ваш':'Чужой: '+fac(p.side).name}${p.hp<=0?' · РАЗБИТ: поставьте рядом пехоту, чтобы занять':p.build>0?` · строится ${Math.ceil(p.build)} с`:''}</div>
-  <table><tr><td>Прочность</td><td>${fmt(p.hp)} из ${fmt(postMax(p))}</td></tr><tr><td>Режим</td><td>${p.mode==='closed'?'закрыт: сильнее тормозит и бьёт врага':'досмотр: берёт сбор, пока рядом ходят обозы'}</td></tr></table></div><div class="col"><button data-act="desel"><span>Закрыть</span></button>`;
+  <table><tr><td>Прочность</td><td>${fmt(p.hp)} из ${fmt(postMax(p))}</td></tr><tr><td>Режим</td><td>${p.mode==='closed'?'закрыт: враг не проедет, пока пост цел':'досмотр: берёт сбор, пока рядом ходят обозы'}</td></tr></table></div><div class="col"><button data-act="desel"><span>Закрыть</span></button>`;
   if(mine&&p.hp>0){
-    h+=`<button data-act="cpmode" data-m="inspect" class="${p.mode==='inspect'?'on':''}"><span>Досмотр<i>+${CP().toll*p.lv} припаса/с от обозов</i></span></button><button data-act="cpmode" data-m="closed" class="${p.mode==='closed'?'on':''}"><span>Закрыть дорогу<i>оборона +30%</i></span></button>`;
+    h+=`<button data-act="cpmode" data-m="inspect" class="${p.mode==='inspect'?'on':''}"><span>Досмотр<i>+${CP().toll*p.lv} припаса/с от обозов</i></span></button><button data-act="cpmode" data-m="closed" class="${p.mode==='closed'?'on':''}"><span>Закрыть дорогу<i>враг не проедет, огонь +30%</i></span></button>`;
     if(p.lv<3)h+=upBtn('data-act="cpup"','Укрепить','прочность и огонь',postUpCost(p),m);
     if(p.hp<postMax(p))h+=upBtn('data-act="cpfix"','Починить','половина прочности',60,m);
   }

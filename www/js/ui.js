@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const TABS=[['inf','Пехота','inf'],['veh','Техника','veh'],['air','Авиация','air'],['sea','Флот','sea'],['tower','Башни','tower'],['bld','Постройки','bld'],['eco','Хозяйство','wheat'],['dip','Союзы','dip'],['hq','Штаб','hq'],['tech','Наука','flask']];
 const TARGETS={inf:'пехота',tank:'танки',air:'авиация',struct:'постройки',ship:'корабли',sub:'подлодки'};
 const sel={units:new Set(),obj:null,place:null,rally:null,
-  clear(){this.units.clear();this.obj=null;this.place=null;this.rally=null;},
+  clear(){this.mode=null;this.units.clear();this.obj=null;this.place=null;this.rally=null;},
   objects(){const o=this.obj;if(!o||!G)return [];
     if(o.kind==='post')return [{x:o.ref.x,y:o.ref.y,r:1.3,range:C.checkpoint.range}];
     if(o.kind==='bld'){const b=o.ref,d=C.buildings[b.type];return [{x:b.x,y:b.y,r:d.size/2,range:d.tower?bldStats(b).range:d.radius}];}
@@ -14,7 +14,7 @@ const sel={units:new Set(),obj:null,place:null,rally:null,
 const siteR=o=>({post:1.8,village:2.8,town:4.2,factory:3.8,mine:3.2,spring:2.2,bridge:2.6})[o.kind];
 const ownerText=s=>s<0?'нейтральный объект':s===0?'ваш объект':'объект: '+fac(s).name;
 function siteBonus(o){const k=C.sites[o.kind],g=growth(o.lv-1),r=[`+${num(k.income*g)} припасов/с`,`+${num(k.supply*g)} снабжения`];
-  if(k.pop)r.push(`+${k.pop} к лимиту войск`);if(k.prod)r.push(`+${Math.round(k.prod*100)}% к производству`);if(k.regen)r.push('лечит пехоту');return r;}
+  if(k.pop)r.push(`+${k.pop} к лимиту войск`);if(k.prod)r.push(`+${Math.round(k.prod*100)}% к производству`);const res=C.res.sites[o.kind];if(res)for(const x in res)r.push(`+${res[x]} ${RES_GEN[x]}/с`);if(k.regen)r.push('лечит пехоту');return r;}
 let tab='inf', paused=true, speed=1, upRole=null, dirty=true, toastT=0, tipT=0;
 let settings={quality:'auto',hints:true,full:false,norotate:false,hintStep:0};
 try{Object.assign(settings,JSON.parse(Save.read('snowwar.settings')||'{}'));}catch(e){}
@@ -72,7 +72,7 @@ function catalog(){
   } else if(tab==='tower'||tab==='bld'||tab==='eco'){
     for(const [type,d] of Object.entries(C.buildings)){
       if((d.tower?'tower':d.group||'bld')!==tab)continue;
-      h+=card(`data-bld="${type}"`,['bld',type],d.tower?fac(0).towers[type]:d.name,d.tower?d.name:`${d.hp} прочности`,d.tower?vsText(d.w,d.splash):`<small class="desc">${d.desc}</small>`,bldCost(0,type),m,locked(0,'bld:'+type),bldRes(0,type));
+      h+=card(`data-bld="${type}"`,['bld',type],d.tower?fac(0).towers[type]:d.name,d.tower?d.name:`${d.hp} прочности`,d.tower?vsText(d.w,d.splash):`${yieldLine(type)}<small class="desc">${d.desc}</small>`,bldCost(0,type),m,locked(0,'bld:'+type),bldRes(0,type));
     }
   } else {
     h+='<div class="col"><small class="mute">Исследования действуют на всю армию, уровни не ограничены</small>';
@@ -128,9 +128,10 @@ function renderStats(){
   const e=economy(0),n=SIDES.map(s=>G.outposts.filter(o=>o.owner===s).length),need=domNeed();
   const dom=G.dom?`<span class="warn">⏳ <b>${G.dom.s?fac(G.dom.s).name:'Вы'} ${Math.max(0,Math.ceil(PACE().domTime-G.dom.t))} с</b></span>`:'';
   const pop=G.units.filter(u=>u.side===0&&u.role!=='truck').length+G.sides[0].queue.length;
-  const chip=(i,body,cls='',title='')=>`<span class="chip ${cls}" title="${title}">${ico(i)}${body}</span>`,night=nightLevel()>.5;
-  setHtml($('stats'),chip('coin',`<b>${fmt(G.sides[0].money)}</b><small>+${num(e.inc)}/с</small>`,'gold','Припасы')
-    +R_KEYS.map(k=>{const r=resOf(0)[k],low=r<40;return chip(RES[k].ico,`<b>${fmt(r)}</b>`,low?'warn':'',RES[k].name)}).join('')
+  const chip=(i,body,cls='',title='')=>`<button data-act="income" class="chip ${cls}" title="${title}">${ico(i)}${body}</button>`,night=nightLevel()>.5;
+  const rates=resRates(0);
+  setHtml($('stats'),chip('coin',`<span class="nm">Припасы</span><b>${fmt(G.sides[0].money)}</b><small>+${num(e.inc+marketIncome(0))}/с</small>`,'gold','Припасы (деньги)')
+    +R_KEYS.map(k=>{const r=resOf(0)[k],low=r<40;const d=rates.make[k]-rates.use[k];return chip(RES[k].ico,`<span class="nm">${RES_LABEL[k]}</span><b>${fmt(r)}</b><small class="${d<0?'bad':''}">${signed(d)}</small>`,low?'warn':'',RES_LABEL[k])}).join('')
     +chip('supply',`<b>${Math.round(e.use)}/${Math.round(e.prod)}</b>`,e.use>e.prod?'warn':'','Снабжение: расход / выпуск')
     +chip('people',`<b>${pop}/${e.pop}</b>`,'','Войска')
     +chip('hq',`<b>${fmt(G.bases[0].hp)}</b>`,'','Прочность штаба')
@@ -149,6 +150,7 @@ function renderStats(){
   else if(sel.rally)a.push('<span>Укажите точку сбора</span>','<button data-act="desel">Отмена</button>');
   else if(sel.units.size){for(const id of sel.units)if(!G.units.some(u=>u.id===id))sel.units.delete(id);
     if(sel.units.size)a.push(`<span>Выбрано: <b>${sel.units.size}</b></span>`,`<button data-act="stop">${ico('stop')}Стоп</button>`,`<button data-act="sellunits">${ico('cash')}Продать</button>`,`<button data-act="desel">${ico('x')}</button>`);}
+  if(sel.units.size&&!sel.place&&!sel.rally)orderButtons(a);
   extraStats(a);extraActions(a);phaseBadge();
   setHtml($('actions'),a.join(''));
   tutor();
@@ -264,6 +266,7 @@ function tap(sx,sy){
   const [x,y]=toWorld(sx,sy),hit=pickAt(x,y);
   /* на обзорной карте тап без выбранных войск приближает это место */
   if(isOverview()&&!sel.units.size&&!sel.rally){cam.z=startZoom();cam.x=hit?hit.ref.x:x;cam.y=hit?hit.ref.y:y;clampCam();if(hit){sel.clear();sel.obj=hit;}refresh();return;}
+  if(sel.mode&&sel.units.size){modeTap(x,y,hit);refresh();return;}
   if(sel.place){const n=C.buildings[sel.place.type].size;sel.place.tx=Math.round(x-n/2);sel.place.ty=Math.round(y-n/2);refresh();return;}
   if(sel.rally){sel.rally.rally={x,y};sel.rally=null;toast('Точка сбора назначена');autosave();refresh();return;}
   const lander=hit?.kind==='unit'&&hit.ref.side===0&&hit.ref.role==='lander'?hit.ref:null,riders=G.units.filter(u=>sel.units.has(u.id)&&canBoard(u));

@@ -178,11 +178,11 @@ function generateIslands(seed,R){
 }
 
 /* Поле расстояний до цели. soft=true разрешает идти сквозь воду и скалы (для прокладки дорог). */
-function flowField(tiles,tx,ty,soft,road,stopAt){
+function flowField(tiles,tx,ty,soft,road,stopAt,deny){
   const dist=new Float64Array(N).fill(1e9), heap=[], hd=[];
   const push=(i,d)=>{let c=heap.length;heap.push(i);hd.push(d);while(c){const p=(c-1)>>1;if(hd[p]<=d)break;heap[c]=heap[p];hd[c]=hd[p];c=p;}heap[c]=i;hd[c]=d;};
   const pop=()=>{const top=heap[0],li=heap.pop(),ld=hd.pop();if(heap.length){let c=0;const n=heap.length;for(;;){let k=2*c+1;if(k>=n)break;if(k+1<n&&hd[k+1]<hd[k])k++;if(hd[k]>=ld)break;heap[c]=heap[k];hd[c]=hd[k];c=k;}heap[c]=li;hd[c]=ld;}return top;};
-  const cost=i=>{const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?80:9):0;};
+  const cost=i=>{if(deny&&deny(i))return 0;const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?80:9):0;};
   const start=idx(tx,ty);dist[start]=0;push(start,0);
   while(heap.length){
     const d0=hd[0], i=pop(); if(d0>dist[i])continue; if(i===stopAt)break;

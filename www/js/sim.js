@@ -198,7 +198,7 @@ function spawnUnit(s,role,x,y){
 }
 function order(units,x,y){
   x=Math.max(0,Math.min(MW-1,x));y=Math.max(0,Math.min(MH-1,y));
-  for(const u of units){u.off=false;delete u.board;delete u.guard;delete u.focus;u.unloadAt=false;}
+  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.focus;u.unloadAt=false;}
   const n=units.length,road=roadSlots(x,y,units.filter(u=>roadbound(u.role)).length||1);let k=0;
   units.forEach((u,i)=>{
     if(naval(u.role)){const g=snapSea(x,y),p=snapSea(g.x+(i%3-1)*1.4,g.y+((i/3|0)%3)*1.4);u.tx=p.x;u.ty=p.y;u.gx=g.x;u.gy=g.y;u.chase=null;return;}
@@ -210,16 +210,39 @@ function order(units,x,y){
 
 /* ---------- движение ---------- */
 let fieldBudget=0;
-function field(tx,ty,road){
+function field(tx,ty,road,side){
   tx=Math.max(0,Math.min(MW-1,tx|0));ty=Math.max(0,Math.min(MH-1,ty|0));
-  const key=idx(tx,ty)+(road==='sea'?2*N:road?N:0); let f=MAP.fields.get(key);
+  const key=idx(tx,ty)+(road==='sea'?2*N:road?N:0)+(side===undefined?0:(3+3*side)*N); let f=MAP.fields.get(key);
   if(f){MAP.fields.delete(key);MAP.fields.set(key,f);return f;}
   if(fieldBudget<=0)return null;            // посчитаем на следующих шагах
-  fieldBudget--; f=flowField(MAP.tiles,tx,ty,false,road);MAP.fields.set(key,f);
+  fieldBudget--;
+  const deny=side===undefined?null:i=>{const o=sectorSide(MAP.sector[i]);return o>=0&&o!==side&&!allied(side,o);};
+  f=flowField(MAP.tiles,tx,ty,false,road,undefined,deny);MAP.fields.set(key,f);
   if(MAP.fields.size>96)MAP.fields.delete(MAP.fields.keys().next().value);
   return f;
 }
 const passable=(x,y)=>inMap(x|0,y|0)&&TSPEED[MAP.tiles[idx(x|0,y|0)]]>0;
+/* кто подчиняется границам и шлагбаумам: все наземные, кроме партизан (у обозов нет стороны) */
+function grounded(u){if(u.side===undefined)return false;if(!u.role)return true;const d=C.units[u.role];return u.role!=='partisan'&&d.type!=='air'&&d.cat!=='sea';}
+/* можно ли шагнуть из текущей точки в (x,y): чужая земля в мирное время и закрытый блокпост не пускают */
+function barred(u,x,y){
+  if(!grounded(u))return false;const s=u.side;
+  if(!warOn()){const o=sectorOwner(x,y);if(o>=0&&o!==s&&!allied(s,o)&&sectorOwner(u.x,u.y)!==o)return true;}
+  for(const p of G.posts||[]){
+    if(p.mode!=='closed'||p.hp<=0||p.build>0||p.side===s||allied(s,p.side))continue;
+    const n=Math.hypot(x-p.x,y-p.y);if(n<C.checkpoint.stop&&n<Math.hypot(u.x-p.x,u.y-p.y))return true;
+  }
+  return false;
+}
+/* поле пути в мирное время обходит чужие соты; если обхода нет — обычное (боец дойдёт до границы и ждёт) */
+function routeFor(u,gx,gy,road){
+  if(!warOn()&&road!=='sea'&&grounded(u)){
+    const sig=G.outposts.map(o=>o.owner).join('');
+    if(MAP.peaceSig!==sig){MAP.peaceSig=sig;for(const k of MAP.fields.keys())if(k>=3*N)MAP.fields.delete(k);}
+    const f=field(gx,gy,road,u.side);if(!f)return f;if(f[idx(u.x|0,u.y|0)]<1e9)return f;
+  }
+  return field(gx,gy,road);
+}
 /* u идёт к (x,y). Дальняя цель: по общему для группы полю пути к (gx,gy), вблизи — напрямую. */
 function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
   if(naval(u.role))return moveRoad(u,st,x,y,dt,speedMul,gx0,gy0,true);
@@ -227,7 +250,7 @@ function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
   const flying=st.type==='air';
   let gx=x,gy=y;
   if(!flying&&gx0!==undefined&&Math.hypot(x-u.x,y-u.y)>5){
-    const f=field(gx0,gy0), cx=u.x|0, cy=u.y|0;
+    const f=routeFor(u,gx0,gy0), cx=u.x|0, cy=u.y|0;
     if(f){let best=f[idx(cx,cy)];
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
         const nx=cx+dx,ny=cy+dy; if(!inMap(nx,ny)||f[idx(nx,ny)]>=best)continue;
@@ -241,6 +264,7 @@ function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
   const ground=flying?1:TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1;
   const v=Math.min(d,st.speed*C.terrain.marchSpeed*ground*speedMul*dt), nx=u.x+(gx-u.x)/d*v, ny=u.y+(gy-u.y)/d*v;
   u.a=Math.atan2(gy-u.y,gx-u.x);
+  if(!flying&&barred(u,nx,ny)){u.stopped=G.time;return false;}
   if(flying||passable(nx,ny)){u.x=nx;u.y=ny;}
   else if(passable(nx,u.y))u.x=nx; else if(passable(u.x,ny))u.y=ny;
   else return true;
@@ -252,6 +276,7 @@ function stepTo(u,st,gx,gy,dt,speedMul,onRoad,sea){
   const ground=sea?1:TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1, v=Math.min(d,st.speed*C.terrain.marchSpeed*ground*speedMul*dt);
   const nx=u.x+(gx-u.x)/d*v, ny=u.y+(gy-u.y)/d*v, ok=(a,b)=>sea?inMap(a|0,b|0)&&isSea(idx(a|0,b|0)):passable(a,b)&&(!onRoad||isRoad(idx(a|0,b|0)));
   u.a=Math.atan2(gy-u.y,gx-u.x);
+  if(!sea&&barred(u,nx,ny)){u.stopped=G.time;return true;} // упёрлись в границу или шлагбаум: ждём
   if(ok(nx,ny)){u.x=nx;u.y=ny;}else if(Math.abs(nx-u.x)>.005&&ok(nx,u.y))u.x=nx;else if(Math.abs(ny-u.y)>.005&&ok(u.x,ny))u.y=ny;else return false;
   return true;
 }
@@ -261,7 +286,7 @@ function moveRoad(u,st,x,y,dt,speedMul,gx0,gy0,sea){
   if(!on(idx(u.x|0,u.y|0))){const p=snap(u.x,u.y);return !go(p.x,p.y,false);} // сначала выйти на дорогу
   const d=Math.hypot(x-u.x,y-u.y);if(d<.1)return true;
   if(gx0===undefined||d<2.2){if(go(x,y,true))return false;if(gx0===undefined)return true;}
-  const goal=snap(gx0,gy0), f=field(goal.x,goal.y,sea?'sea':true);if(!f)return false;
+  const goal=snap(gx0,gy0), f=sea?field(goal.x,goal.y,'sea'):routeFor(u,goal.x,goal.y,true);if(!f)return false;
   const cx=u.x|0,cy=u.y|0;let best=f[idx(cx,cy)],bx=-1,by=-1;
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
     const nx=cx+dx,ny=cy+dy;if(!inMap(nx,ny)||f[idx(nx,ny)]>=best)continue;
@@ -305,6 +330,7 @@ function damage(o,amount,bySide,by){
     if(C.units[o.role].type==='inf'){if(MAP.tiles[idx(o.x|0,o.y|0)]===T.FOREST)amount*=1-C.terrain.forestCover;const t=inTrench(o);if(t)amount*=.5-(rmul(o.side,'trench')-1)-tv(o.side,'trenchDef');}
     amount*=1-Math.min(.5,tv(o.side,C.units[o.role].cat+'Armor'));
     if(o.role==='truck'&&tv(o.side,'escort'))amount*=.65;
+    if(o.hold)amount*=.85;
     amount*=(1-.08*rankOf(o))*(2-rmul(o.side,'armor'))*(1-upV(ulv(o.side,o.role,'armor'),.4));
   } else if(o.type)amount*=1-bv(o,'armor');
   else if(!o.base)amount*=(1-sv(o,'walls'))*(1-tv(o.owner,'siteArmor'));
@@ -333,7 +359,7 @@ function shoot(src,side,st,tg,dmgMul){
 /* ---------- шаг симуляции ---------- */
 function step(dt){
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);peopleStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);peopleStep(dt);peaceStep(dt);auraStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -371,7 +397,9 @@ function step(dt){
     if(u.hp<=0)continue;
     u.px=u.x;u.py=u.y;
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
-    let sm=eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35));
+    if(u.patrol||u.escort||u.hold)ordersStep(u);
+    const lead=u.aura>G.time?1:0;
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35));
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
       const cat=C.units[u.role].cat;
@@ -397,7 +425,7 @@ function step(dt){
     u.cd-=dt;
     if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range+.5){
       u.a=Math.atan2(tg.y-u.y,tg.x-u.x);
-      if(u.cd<=0){u.cd=1/st.rate;u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1));}
+      if(u.cd<=0){u.cd=1/st.rate;u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(lead?1.2:1));}
     } else if(focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<9&&!naval(u.role)){u.off=true;moveToward(u,st,focus.x,focus.y,dt,sm);
     } else if(u.tx!==null){
       if(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4){u.ax=u.x;u.ay=u.y;u.tx=u.ty=null;}
@@ -406,7 +434,7 @@ function step(dt){
   }
   /* лёгкое расталкивание */
   for(const u of G.units)if(C.units[u.role].type!=='air')near(u.x,u.y,.6,(o,d)=>{
-    if(o!==u&&o.role&&d>.01){const k=(.6-d)*.15/d,nx=u.x+(u.x-o.x)*k,ny=u.y+(u.y-o.y)*k;if(naval(u.role)?inMap(nx|0,ny|0)&&isSea(idx(nx|0,ny|0)):passable(nx,ny)&&(!roadbound(u.role)||u.off||isRoad(idx(nx|0,ny|0)))){u.x=nx;u.y=ny;}}});
+    if(o!==u&&o.role&&d>.01){const k=(.6-d)*.15/d,nx=u.x+(u.x-o.x)*k,ny=u.y+(u.y-o.y)*k;if(naval(u.role)?inMap(nx|0,ny|0)&&isSea(idx(nx|0,ny|0)):passable(nx,ny)&&!barred(u,nx,ny)&&(!roadbound(u.role)||u.off||isRoad(idx(nx|0,ny|0)))){u.x=nx;u.y=ny;}}});
   /* башни, госпитали, строительство */
   for(const b of G.blds){
     if(b.ruined)continue;

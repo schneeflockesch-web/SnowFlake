@@ -40,7 +40,7 @@ function aiThink(s){
   const tanks=enemy.filter(u=>C.units[u.role].type==='tank').length, air=enemy.some(u=>C.units[u.role].type==='air');
   if(air&&count('taa')<2&&!locked(s,'bld:taa'))aiPlace(s,'taa');
   if(side.queue.length<3){
-    const mix=['rifle','mg','tank','partisan','sniper','ski','at','apc','spg','rifle','spec','heavy','tank','air','bomber','fighter'];
+    const mix=['rifle','mg','tank','smg','partisan','medic','sniper','ski','officer','at','apc','flametank','spg','rifle','dog','spec','aacar','heavy','tank','mechanic','rocket','air','bomber','fighter'];
     if(tanks>2)mix.unshift('at','heavy','at');
     for(let i=0;i<mix.length;i++){
       const role=mix[(mem.wave+i)%mix.length];
