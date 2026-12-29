@@ -10,18 +10,18 @@
 <div id="splash"><svg viewBox="-50 -50 100 100" aria-hidden="true"><g stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"><path id="arm" d="M0 0V-42M0-28l-11-10M0-28l11-10M0-15l-8-7M0-15l8-7"/><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/></g></svg><h1>SnowWar</h1></div>
 <div id="app">
  <header id="top">
-  <div id="brand">❄ SnowWar</div>
+  <div id="brand">SNOWWAR</div>
   <div id="stats"></div>
   <div id="controls">
-   <button data-act="tech" id="bTech" title="Технологии (T)">🔬</button>
-   <button data-act="pause" id="bPause">⏸</button>
+   <button data-act="tech" id="bTech" title="Технологии (T)" data-ico="flask"></button>
+   <button data-act="pause" id="bPause" data-ico="pause"></button>
    <button data-act="speed" id="bSpeed">1×</button>
-   <button data-act="menu">☰</button>
+   <button data-act="menu" data-ico="menu" title="Меню"></button>
   </div>
  </header>
  <main id="view">
   <canvas id="cv"></canvas><div id="frost"></div>
-  <div id="quick"><button data-act="tech" id="bTech2" title="Технологии">🔬</button><button data-act="army" title="Вся армия (Q)">⚔</button><button data-act="box" id="bBox" title="Рамка">▢</button><button data-act="recon" id="bRecon" title="Показать разведку">👁</button><button data-act="map" id="bMap" title="Вся карта">🗺</button><button data-act="home" title="К штабу">⌂</button><button data-act="full" id="bFull" title="Спрятать меню">⛶</button><button data-act="pause" id="bPause2">⏸</button><button data-zoom="1.3">＋</button><button data-zoom="0.77">－</button></div>
+  <div id="quick"><button data-act="tech" id="bTech2" title="Технологии" data-ico="flask"></button><button data-act="army" title="Вся армия (Q)" data-ico="army"></button><button data-act="box" id="bBox" title="Рамка" data-ico="box"></button><button data-act="recon" id="bRecon" title="Показать разведку" data-ico="eye"></button><button data-act="map" id="bMap" title="Вся карта" data-ico="map"></button><button data-act="home" title="К штабу" data-ico="home"></button><button data-act="full" id="bFull" title="Спрятать меню" data-ico="full"></button><button data-act="pause" id="bPause2" data-ico="pause"></button><button data-zoom="1.3" data-ico="plus"></button><button data-zoom="0.77" data-ico="minus"></button></div>
   <div id="notes"><button id="phase" data-act="phase"></button><div id="fullinfo"></div><div id="hint"><span></span><button data-act="nohint">✕</button></div><div id="offer"></div><button id="alert" data-act="alert"></button><div id="toast"></div></div>
   <div id="actions"></div>
   <div id="squads"><button data-act="squad" data-n="1" data-sq="1">1</button><button data-act="squad" data-n="2" data-sq="2">2</button><button data-act="squad" data-n="3" data-sq="3">3</button></div>
@@ -50,7 +50,9 @@
 <script src="js/tech.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/save.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/render.js"></script>
+<script src="js/portraits.js"></script>
 <script src="js/report.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/ui.js"></script>

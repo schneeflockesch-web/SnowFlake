@@ -21,7 +21,7 @@ if(!s.includes('windowSplashScreenBackground'))s=s.replace(/(<style name="AppThe
 fs.writeFileSync(styles,s);
 /* номер версии и подпись release из android/keystore.properties */
 const gradle=path.join(root,'android/app/build.gradle');let g=fs.readFileSync(gradle,'utf8');
-g=g.replace(/versionCode [^\n]+/,'versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)').replace(/versionName "[^"]*"/,'versionName "5.0"');
+g=g.replace(/versionCode [^\n]+/,'versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)').replace(/versionName "[^"]*"/,'versionName "5.1"');
 if(!g.includes('keystore.properties'))g+=`
 def ksFile = rootProject.file("keystore.properties")
 if (ksFile.exists()) {

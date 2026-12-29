@@ -200,9 +200,9 @@ function extraStats(actions){
   $('bBox').classList.toggle('on',boxMode);
   const eng=selEngineers();
   if(eng.length&&!sel.place&&!sel.rally){
-    actions.push(`<button data-act="dig">⛏ Окоп · ${engCost('dig')}</button>`);
+    actions.push(`<button data-act="dig">${ico('dig')}Окоп · ${engCost('dig')}</button>`);
     const o=nearestBridge(eng[0]);
-    if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${o.down?'🔧 Починить мост · '+engCost('fix'):'💥 Взорвать мост · '+engCost('blow')}</button>`);
+    if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${ico('bridge')}${o.down?'Починить мост · '+engCost('fix'):'Взорвать мост · '+engCost('blow')}</button>`);
   }
 }
 function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;EV.offer();}
@@ -211,7 +211,7 @@ function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();b
 const clockLeft=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function phaseBadge(){
   const p=phaseNo(),el=$('phase');
-  setHtml(el,p<3?`${p===1?'🔭':'🛠'} ${PHASES[p-1][0]} · <b>${clockLeft(phaseLeft())}</b>`:`⚔ ${G.pace==='long'&&G.stage?C.pace.stages[G.stage-1][0]:'Война'}`);
+  setHtml(el,p<3?`${ico(p===1?'eye':'dig')} ${PHASES[p-1][0]} · <b>${clockLeft(phaseLeft())}</b>`:`${ico('army')} ${G.pace==='long'&&G.stage?C.pace.stages[G.stage-1][0]:'Война'}`);
   el.classList.toggle('war',p===3);
 }
 ACTIONS.phase=()=>{
@@ -230,7 +230,7 @@ function dipHtml(){
     const pact=G.pact&&!G.pact.a&&G.pact.b===s,r=Math.round(G.rel[s]);
     const k=strength(s)/Math.max(1,strength(0));
     h+=`<div class="col"><small><b style="color:${LIGHT[s]}">${fac(s).name}</b> · отношения ${r>0?'+':''}${r} (${relWord(r)})<br><span class="mute">${k>1.25?'сильнее вас':k<.8?'слабее вас':'равны вам по силе'}${pact?` · договор ещё ${clockLeft(G.pact.until-G.time)}`:''}</span></small>`;
-    if(pact)h+=`<button data-act="breakpact"><span>✖ Нарушить договор<i>отношения сильно испортятся</i></span></button>`;
+    if(pact)h+=`<button data-act="breakpact"><span>Нарушить договор<i>отношения сильно испортятся</i></span></button>`;
     for(const [kind,name,hint] of [['truce','Перемирие',`${pactTime()} с без боёв`],['ally','Союз против лидера','вместе против третьей стороны'],['trade','Обмен','вы получаете технологию']]){
       const why=cantPropose(s,kind);
       h+=`<button data-act="propose" data-n="${s}" data-kind="${kind}" ${why?'disabled':''}><span>${name}<i>${why||hint}</i></span>${kind==='trade'?`<em>${tradeCost()}</em>`:''}</button>`;
@@ -249,7 +249,7 @@ function convoyHtml(){
   if(!list.length)h+='<small class="mute">Грузовики шлют рудники, заводы и «Заводы снабжения».</small>';
   for(const u of list.slice(0,6)){
     const to=u.dest>=0?G.outposts[u.dest].name:'штаб',guards=G.units.filter(g=>g.guard===u.id).length;
-    h+=`<button data-act="showu" data-id="${u.id}"><span>🚚 → ${esc(to)}<i>груз ${u.cargo$} · прочность ${Math.round(100*u.hp/u.max)}%${guards?' · охрана '+guards:''}</i></span></button><button data-act="guard" data-id="${u.id}"><span>🛡 Дать охрану</span></button>`;
+    h+=`<button data-act="showu" data-id="${u.id}"><span>→ ${esc(to)}<i>груз ${u.cargo$} · прочность ${Math.round(100*u.hp/u.max)}%${guards?' · охрана '+guards:''}</i></span></button><button data-act="guard" data-id="${u.id}"><span>Дать охрану</span></button>`;
   }
   return h+'</div>';
 }
@@ -284,9 +284,9 @@ function extraDetails(){
   if(o.kind==='outpost'&&r.owner===0){
     const i=G.outposts.indexOf(r),first=G.sides[0].priority===i;
     return branch('Улучшения объекта',siteKeys(r).map(([k,u])=>upBtn(`data-act="site" data-k="${k}"`,`${u.name} · ур. ${r.up?.[k]||0}`,gain(r.up?.[k]||0,u.max),siteUpCost(r,k),m)))
-      +branch('Снабжение',[`<button data-act="priority" class="${first?'on':''}"><span>📦 ${first?'Приоритет поставок: здесь':'Везти припасы сюда'}<i>${r.stock>0?'запас на '+Math.ceil(r.stock)+' с':'запаса нет'}</i></span></button>`]);
+      +branch('Снабжение',[`<button data-act="priority" class="${first?'on':''}"><span>${first?'Приоритет поставок: здесь':'Везти припасы сюда'}<i>${r.stock>0?'запас на '+Math.ceil(r.stock)+' с':'запаса нет'}</i></span></button>`]);
   }
-  if(o.kind==='unit'&&r.side===0&&r.role==='truck')return branch('Конвой',[`<button data-act="guard" data-id="${r.id}"><span>🛡 Дать охрану</span></button>`]);
+  if(o.kind==='unit'&&r.side===0&&r.role==='truck')return branch('Конвой',[`<button data-act="guard" data-id="${r.id}"><span>Дать охрану</span></button>`]);
   return '';
 }
 const after=ok=>{if(ok)autosave();refresh();};
@@ -323,9 +323,9 @@ ACTIONS.sqname=()=>{paused=true;dialog(`<h2>Название отряда ${acti
 ACTIONS.sqsave=()=>{const v=$('sqn').value.trim();if(v)G.squadNames[activeSquad]=v;else delete G.squadNames[activeSquad];autosave();closeMenu();};
 function extraActions(a){
   const list=selList(),l=list.find(u=>u.role==='lander');
-  if(l){a.push(`<button data-act="board">⬆ Погрузить</button>`);if(l.cargo?.length)a.push(`<button data-act="unload">⬇ Высадить (${l.cargo.length})</button>`);}
+  if(l){a.push(`<button data-act="board">${ico('boat')}Погрузить</button>`);if(l.cargo?.length)a.push(`<button data-act="unload">${ico('unboat')}Высадить (${l.cargo.length})</button>`);}
   const n=list.length?list[0].sq:0;
-  if(n&&list.every(u=>u.sq===n)){activeSquad=n;a.push(`<span>${esc(G.squadNames[n]||'Отряд '+n)}</span>`,'<button data-act="sqadd">➕</button>','<button data-act="sqname">✎</button>','<button data-act="sqdel">Расформировать</button>');}
+  if(n&&list.every(u=>u.sq===n)){activeSquad=n;a.push(`<span>${esc(G.squadNames[n]||'Отряд '+n)}</span>`,`<button data-act="sqadd">${ico('plus')}</button>`,`<button data-act="sqname">${ico('edit')}</button>`,'<button data-act="sqdel">Расформировать</button>');}
 }
 
 /* ---------- разведка ---------- */

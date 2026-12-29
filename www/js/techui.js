@@ -187,7 +187,7 @@ function techTick(dt){
   if(!G||(techT-=dt)>0)return;
   techT=1;
   const ready=Object.keys(NODES).filter(id=>nodeState(0,id)==='ready');
-  for(const b of [$('bTech'),$('bTech2')]){b.textContent='🔬'+Math.floor(G.sides[0].sci);b.classList.toggle('fresh',ready.length>0);}
+  for(const b of [$('bTech'),$('bTech2')]){setHtml(b,ico('flask')+'<b>'+Math.floor(G.sides[0].sci)+'</b>');b.classList.toggle('fresh',ready.length>0);}
   if(techSeen?.game!==G.seed+':'+G.campaign)techSeen={game:G.seed+':'+G.campaign,ids:new Set(ready)};
   const fresh=ready.filter(id=>!techSeen.ids.has(id));
   if(fresh.length&&!tree.open&&G.time>techNoteT&&!paused){

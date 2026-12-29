@@ -1,7 +1,8 @@
 'use strict';
 /* Отрисовка: приглушённая «нарисованная» зима. Земля кэшируется кусками, постройки объектов — спрайтами.
    При сильном отдалении включается обзорная карта. */
-const cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:false});
+const cv=document.getElementById('cv');
+let ctx=cv.getContext('2d',{alpha:false});          // портреты карточек временно подменяют холст
 const cam={x:10,y:54,z:28,w:1,h:1,dpr:1};
 const CH=16, CPX=32, OV=4;
 const R={chunks:new Map(),borders:[],over:document.createElement('canvas'),sprites:null,quality:2,fx:null,feet:null,flakes:[],t:0};
