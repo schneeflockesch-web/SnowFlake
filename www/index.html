@@ -13,6 +13,7 @@
   <div id="brand">❄ SnowWar</div>
   <div id="stats"></div>
   <div id="controls">
+   <button data-act="tech" id="bTech" title="Технологии (T)">🔬</button>
    <button data-act="pause" id="bPause">⏸</button>
    <button data-act="speed" id="bSpeed">1×</button>
    <button data-act="menu">☰</button>
@@ -20,7 +21,7 @@
  </header>
  <main id="view">
   <canvas id="cv"></canvas><div id="frost"></div>
-  <div id="quick"><button data-act="army" title="Вся армия (Q)">⚔</button><button data-act="box" id="bBox" title="Рамка">▢</button><button data-act="recon" id="bRecon" title="Показать разведку">👁</button><button data-act="map" id="bMap" title="Вся карта">🗺</button><button data-act="home" title="К штабу">⌂</button><button data-act="full" id="bFull" title="Спрятать меню">⛶</button><button data-act="pause" id="bPause2">⏸</button><button data-zoom="1.3">＋</button><button data-zoom="0.77">－</button></div>
+  <div id="quick"><button data-act="tech" id="bTech2" title="Технологии">🔬</button><button data-act="army" title="Вся армия (Q)">⚔</button><button data-act="box" id="bBox" title="Рамка">▢</button><button data-act="recon" id="bRecon" title="Показать разведку">👁</button><button data-act="map" id="bMap" title="Вся карта">🗺</button><button data-act="home" title="К штабу">⌂</button><button data-act="full" id="bFull" title="Спрятать меню">⛶</button><button data-act="pause" id="bPause2">⏸</button><button data-zoom="1.3">＋</button><button data-zoom="0.77">－</button></div>
   <div id="notes"><button id="phase" data-act="phase"></button><div id="fullinfo"></div><div id="hint"><span></span><button data-act="nohint">✕</button></div><div id="offer"></div><button id="alert" data-act="alert"></button><div id="toast"></div></div>
   <div id="actions"></div>
   <div id="squads"><button data-act="squad" data-n="1" data-sq="1">1</button><button data-act="squad" data-n="2" data-sq="2">2</button><button data-act="squad" data-n="3" data-sq="3">3</button></div>
@@ -33,13 +34,20 @@
   <div id="list"></div>
  </aside>
 </div>
+<div id="tech">
+ <div id="ttop"><button data-act="techclose">← Назад</button><span id="tsci"></span><input id="tsearch" type="search" placeholder="Поиск" autocomplete="off"><button data-act="treset" id="treset">Сброс</button></div>
+ <nav id="tchips"></nav>
+ <div id="tview"><canvas id="tcv"></canvas><canvas id="tmini"></canvas><div id="tcard"></div></div>
+</div>
 <div id="tip"></div>
 <div id="over"><div id="dlg"></div></div>
 <script src="js/config.js"></script>
+<script src="js/techdata.js"></script>
 <script src="js/map.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/war.js"></script>
 <script src="js/forces.js"></script>
+<script src="js/tech.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/save.js"></script>
 <script src="js/render.js"></script>
@@ -47,5 +55,6 @@
 <script src="js/sound.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/extra.js"></script>
+<script src="js/techui.js"></script>
 </body>
 </html>

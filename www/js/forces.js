@@ -18,6 +18,7 @@ function skipPhase(){
 function phaseTick(){
   const p=phaseNo();if(p===G.phaseSeen)return;
   G.phaseSeen=p;
+  if(p>1)for(const s of SIDES)gainSci(s,TECH.science.phase);
   note(0,'plan',`Началась фаза «${PHASES[p-1][0]}».`);EV.toast(`Фаза ${p}: ${PHASES[p-1][0]}`);EV.changed(true);
 }
 
@@ -63,7 +64,7 @@ function razeBld(s,b){
 }
 const reprofileCost=(b,type)=>Math.max(0,bldCost(b.side,type)-Math.floor(b.spent*.5));
 function reprofile(b,type){
-  if(!C.buildings[b.type].tower||!C.buildings[type].tower||type===b.type||b.ruined||b.build>0||!pay(b.side,reprofileCost(b,type)))return false;
+  if(!C.buildings[b.type].tower||!C.buildings[type].tower||type===b.type||locked(b.side,'bld:'+type)||b.ruined||b.build>0||!pay(b.side,reprofileCost(b,type)))return false;
   b.spent=bldCost(b.side,type);b.type=type;b.build=C.buildings[type].build*.6;b.cd=0;b.hp=bldStats(b).hp;EV.changed(true);return true;
 }
 /* захватили объект — постройки прежнего противника на его земле переходят к вам */
@@ -88,9 +89,10 @@ function snapSea(x,y){const i=MAP.sea[idx(Math.max(0,Math.min(MW-1,x|0)),Math.ma
 /* ---------- десант ---------- */
 const weight=u=>C.units[u.role].type==='inf'?1:3;
 const load=l=>(l.cargo||[]).reduce((a,u)=>a+weight(u),0);
+const navyRoom=s=>C.navy.capacity+tv(s,'navyCap');
 const canBoard=u=>!naval(u.role)&&C.units[u.role].type!=='air'&&u.role!=='truck';
 function boardUnits(units,l){
-  let room=C.navy.capacity-load(l),n=0;
+  let room=navyRoom(l.side)-load(l),n=0;
   for(const u of units){
     if(!canBoard(u)||weight(u)>room||Math.hypot(u.x-l.x,u.y-l.y)>30)continue;
     order([u],l.x,l.y);u.board=l.id;u.tx=u.ty=null;room-=weight(u);n++;
@@ -128,28 +130,31 @@ function unload(l){
 const fields=s=>G.blds.filter(b=>b.side===s&&b.type==='airfield'&&!b.ruined&&b.build<=0);
 /* true — самолёт занят возвращением и не слушает приказы */
 function airStep(u,st,dt){
-  u.fuel??=C.air.fuel;
+  const tank=C.air.fuel*tm(u.side,'airFuel'),pump=tank/C.air.refuel*tm(u.side,'airRefuel');
+  u.fuel??=tank;
   const home=fields(u.side).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];
   const over=home&&Math.hypot(home.x-u.x,home.y-u.y)<2.5;
   if(!u.rtb){
-    u.fuel=over&&u.tx===null?Math.min(C.air.fuel,u.fuel+C.air.fuel*dt/C.air.refuel):u.fuel-dt;
+    u.fuel=over&&u.tx===null?Math.min(tank,u.fuel+pump*dt):u.fuel-dt;
+    if(over&&u.hp<u.max)u.hp=Math.min(u.max,u.hp+u.max*tv(u.side,'airRepair')*dt);
     if(u.fuel>0)return false;
     u.rtb=true;u.back=u.tx!==null?{x:u.tx,y:u.ty}:null;
   }
   if(!home){u.hp-=u.max*.02*dt;u.rtb=false;u.fuel=0;return false;}
   if(!over){moveToward(u,st,home.x,home.y,dt,1);return true;}
-  u.fuel+=C.air.fuel*dt/C.air.refuel;
-  if(u.fuel>=C.air.fuel){u.fuel=C.air.fuel;u.rtb=false;if(u.back){u.tx=u.gx=u.back.x;u.ty=u.gy=u.back.y;}else{u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;}}
+  u.fuel+=pump*dt;u.hp=Math.min(u.max,u.hp+u.max*tv(u.side,'airRepair')*dt);
+  if(u.fuel>=tank){u.fuel=tank;u.rtb=false;if(u.back){u.tx=u.gx=u.back.x;u.ty=u.gy=u.back.y;}else{u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;}}
   return true;
 }
 
 /* ---------- снабжение фронта ---------- */
-const whRadius=b=>C.front.warehouse*(1+bv(b,'radius'));
+const whRadius=b=>C.front.warehouse*(1+bv(b,'radius'))*tm(b.side,'whRange')*tm(b.side,'frontRange');
 function isSupplied(u){
   const h=G.bases[u.side];
-  if(Math.hypot(u.x-h.x,u.y-h.y)<C.front.base)return true;
+  const wide=tm(u.side,'frontRange');
+  if(Math.hypot(u.x-h.x,u.y-h.y)<C.front.base*wide)return true;
   if(G.blds.some(b=>b.side===u.side&&b.type==='warehouse'&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<whRadius(b)))return true;
-  return G.outposts.some(o=>o.owner===u.side&&o.stock>0&&Math.hypot(o.x-u.x,o.y-u.y)<C.front.point);
+  return G.outposts.some(o=>o.owner===u.side&&o.stock>0&&Math.hypot(o.x-u.x,o.y-u.y)<C.front.point*wide);
 }
 function supplyTick(dt){
   for(const o of G.outposts)if(o.stock>0)o.stock=Math.max(0,o.stock-dt);
@@ -173,8 +178,9 @@ function guardStep(u){
 /* ---------- ИИ: флот и разборка руин ---------- */
 function aiForces(s){
   const port=G.blds.some(b=>b.side===s&&b.type==='port'&&!b.ruined&&b.build<=0);
-  const boats=G.units.filter(u=>u.side===s&&u.role==='gunboat'),queued=G.sides[s].queue.filter(q=>q.role==='gunboat').length;
-  if(port&&boats.length+queued<3&&G.sides[s].money>600&&!canProduce(s,'gunboat'))produce(s,'gunboat');
+  const boats=G.units.filter(u=>u.side===s&&(u.role==='gunboat'||u.role==='destroyer')),queued=G.sides[s].queue.filter(q=>q.role==='gunboat'||q.role==='destroyer').length;
+  const ship=!canProduce(s,'destroyer')&&boats.length%3===2?'destroyer':'gunboat';
+  if(port&&boats.length+queued<3&&G.sides[s].money>600&&!canProduce(s,ship))produce(s,ship);
   const idle=boats.filter(u=>u.tx===null&&!u.tgRef);
   if(idle.length&&G.time>(G.ai[s].navyT||0)){
     G.ai[s].navyT=G.time+60;

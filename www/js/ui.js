@@ -1,7 +1,7 @@
 'use strict';
 /* Интерфейс, управление пальцами/мышью, меню и игровой цикл. */
 const $=id=>document.getElementById(id);
-const TABS=[['inf','Пехота'],['veh','Техника'],['air','Авиация'],['sea','Флот'],['dip','Дипломатия'],['tower','Башни'],['bld','Постройки'],['hq','Штаб']];
+const TABS=[['tech','🔬 Наука'],['inf','Пехота'],['veh','Техника'],['air','Авиация'],['sea','Флот'],['dip','Дипломатия'],['tower','Башни'],['bld','Постройки'],['hq','Штаб']];
 const TARGETS={inf:'пехота',tank:'танки',air:'авиация',struct:'постройки',ship:'корабли',sub:'подлодки'};
 const sel={units:new Set(),obj:null,place:null,rally:null,
   clear(){this.units.clear();this.obj=null;this.place=null;this.rally=null;},
@@ -19,7 +19,7 @@ let settings={quality:'auto',hints:true,full:false,norotate:false,hintStep:0};
 try{Object.assign(settings,JSON.parse(Save.read('snowwar.settings')||'{}'));}catch(e){}
 const saveSettings=()=>Save.write('snowwar.settings',JSON.stringify(settings));
 const speedNow=()=>paused?0:speed;
-const menuOpen=()=>$('over').style.display==='flex';
+const menuOpen=()=>$('over').style.display==='flex'||$('tech').style.display==='flex';
 const fmt=n=>n>=1e4?(n/1e3).toFixed(1)+'k':String(Math.round(n));
 const num=n=>n>=20?fmt(n):String(Math.round(n*10)/10);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -46,8 +46,8 @@ function bldTip(s,type){const d=C.buildings[type];
 
 /* ---------- панель ---------- */
 function renderTabs(){setHtml($('tabs'),TABS.map(([k,n])=>`<button data-tab="${k}" class="${!sel.obj&&tab===k?'on':''}">${n}</button>`).join(''));}
-function card(attr,title,sub,extra,price,money){
-  return `<button class="card ${price>money?'poor':''}" ${attr}><b>${title}</b><small>${sub}</small>${extra}<em>${price?fmt(price):''}</em></button>`;}
+function card(attr,title,sub,extra,price,money,lock){
+  return `<button class="card ${lock?'locked':price>money?'poor':''}" ${attr}><b>${lock?'🔒 ':''}${title}</b><small>${sub}</small>${lock?`<small class="need">${lockText(lock)}</small>`:extra}<em>${price?fmt(price):''}</em></button>`;}
 const upBtn=(attr,label,hint,cost,money)=>`<button ${attr} ${money<cost?'disabled':''}><span>${label}<i>${hint}</i></span><em>${fmt(cost)}</em></button>`;
 function catalog(){
   const s=G.sides[0],m=s.money;let h='';
@@ -62,14 +62,14 @@ function catalog(){
       return h+'</div>';
     }
     if(s.queue.length){h+=`<div class="col"><small class="mute">Очередь (нажмите, чтобы отменить)</small>`+s.queue.slice(0,6).map((q,i)=>`<button data-unq="${i}"><span>${unitName(0,q.role)}</span><em>${Math.ceil(q.left)} с</em></button>`).join('')+'</div>';}
-    for(const [role,u] of Object.entries(C.units)){
+    for(const [role,u] of Object.entries(C.units).sort((a,b)=>a[1].cost-b[1].cost)){
       if(u.cat!==tab)continue;const st=unitStats(0,role),why=canProduce(0,role);
-      h+=`<div class="col" style="flex-basis:170px">${card(`data-unit="${role}"`,unitName(0,role),`${C.matrix[st.w].icon} ${unitBase(0,role).role} · ${Math.round(st.time)} с`,why?`<small class="bad">${why}</small>`:vsText(st.w,st.splash),st.cost,m)}<button data-upg="${role}" style="justify-content:center">⬆ Улучшить</button></div>`;
+      h+=`<div class="col" style="flex-basis:170px">${card(`data-unit="${role}"`,unitName(0,role),`${C.matrix[st.w].icon} ${unitBase(0,role).role} · ${Math.round(st.time)} с`,why?`<small class="bad">${why}</small>`:vsText(st.w,st.splash),st.cost,m,locked(0,'unit:'+role))}<button data-upg="${role}" style="justify-content:center">⬆ Улучшить</button></div>`;
     }
   } else if(tab==='tower'||tab==='bld'){
     for(const [type,d] of Object.entries(C.buildings)){
       if(!!d.tower!==(tab==='tower'))continue;
-      h+=card(`data-bld="${type}"`,d.tower?fac(0).towers[type]:d.name,d.tower?d.name+' · '+weapon(d.w):d.desc,d.tower?vsText(d.w,d.splash):'',bldCost(0,type),m);
+      h+=card(`data-bld="${type}"`,d.tower?fac(0).towers[type]:d.name,d.tower?d.name+' · '+weapon(d.w):d.desc,d.tower?vsText(d.w,d.splash):'',bldCost(0,type),m,locked(0,'bld:'+type));
     }
   } else {
     h+='<div class="col"><small class="mute">Исследования действуют на всю армию, уровни не ограничены</small>';
@@ -85,6 +85,7 @@ function details(){
   if(o.kind==='bld'){
     const d=C.buildings[r.type],st=bldStats(r),mine=r.side===0;
     h+=`<h3>${bldName(r)} · ур. ${r.lv}</h3><div class="mute">${mine?'':'Противник · '}${r.ruined?'РАЗРУШЕНА':r.build>0?`строится ещё ${Math.ceil(r.build)} с`:d.desc}</div><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(st.hp)}</td></tr><tr><td>Эффект уровня</td><td>×${st.eff.toFixed(2)}</td></tr>`;
+    if(r.type==='lab'&&mine)h+=`<tr><td>Наука всех НИИ</td><td>+${Math.round(labRate(0)*10)/10}/с (до ${TECH.science.maxLabs} НИИ)</td></tr>`;
     if(d.tower)h+=`<tr><td>Оружие</td><td>${weapon(d.w)}${d.splash?', по площади':''}</td></tr><tr><td>Урон</td><td>${num(st.dmg)} × ${num(st.rate)}/с</td></tr><tr><td>Дальность</td><td>${num(st.range)}</td></tr>${matrixRow(d.w)}`;
     h+='</table>';
     if(mine){
@@ -97,11 +98,11 @@ function details(){
     const k=C.sites[r.kind],who=ownerText(r.owner),inf=r.kind==='post'||r.kind==='town'||r.kind==='village';
     h+=`<h3>${r.capital?'Столица':k.name} «${r.name}»</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr></table>
     <div class="mute">Захват: войска в круге без врагов, ${C.capture.time} с.${r.owner===0&&inf?' Пока объект выбран, новая пехота выходит здесь.':''}${r.owner===0&&r.kind==='factory'?' Пока завод выбран, новая техника выходит здесь.':''}${r.down?'<br><b class="bad">Мост взорван: переправы нет.</b>':''}</div>`;
-    if(r.kind==='bridge')btns+=`<button data-act="sendeng"><span>${r.down?'🔧 Починить':'💥 Взорвать'}<i>послать сапёра</i></span><em>${r.down?WAR.cost.fix:WAR.cost.blow}</em></button>`;
+    if(r.kind==='bridge')btns+=`<button data-act="sendeng"><span>${r.down?'🔧 Починить':'💥 Взорвать'}<i>послать сапёра</i></span><em>${engCost(r.down?'fix':'blow')}</em></button>`;
     if(r.owner===0){btns+=upBtn('data-act="fort"','Улучшить',k.gun?'доход и гарнизон':'доход и лечение',fortCost(r),m);
       if(r.kind!=='spring'&&r.kind!=='bridge')btns+=`<button data-act="trainhere"><span>${inf?'Нанять пехоту здесь':'Выпускать технику здесь'}</span></button>`;}
   } else if(o.kind==='base'){
-    h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr></table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
+    h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr>${hqShield()<1?`<tr><td>Прикрытие</td><td>урон ×${hqShield()} до решающей стадии</td></tr>`:''}</table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
     if(r.side)btns+=`<button data-act="opendip"><span>🤝 Переговоры</span></button>`;
   } else {
     h+=`${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}`}</span>`;
@@ -116,10 +117,10 @@ function renderPanel(){
   if(el._h!==h){setHtml(el,h);el.scrollLeft=l;el.scrollTop=t;}
 }
 function renderStats(){
-  const e=economy(0),n=SIDES.map(s=>G.outposts.filter(o=>o.owner===s).length),need=Math.ceil(G.outposts.length*C.domination.share);
-  const dom=G.dom?`<span class="warn">⏳ <b>${G.dom.s?fac(G.dom.s).name:'Вы'} ${Math.max(0,Math.ceil(C.domination.time-G.dom.t))} с</b></span>`:'';
+  const e=economy(0),n=SIDES.map(s=>G.outposts.filter(o=>o.owner===s).length),need=domNeed();
+  const dom=G.dom?`<span class="warn">⏳ <b>${G.dom.s?fac(G.dom.s).name:'Вы'} ${Math.max(0,Math.ceil(PACE().domTime-G.dom.t))} с</b></span>`:'';
   const pop=G.units.filter(u=>u.side===0&&u.role!=='truck').length+G.sides[0].queue.length;
-  setHtml($('stats'),`<span>Штаб <b>${fmt(G.bases[0].hp)}</b></span><span>❄ <b>${fmt(G.sides[0].money)}</b> <small>+${num(e.inc)}/с</small></span><span class="${e.use>e.prod?'warn':''}">Снабж. <b>${Math.round(e.use)}/${Math.round(e.prod)}</b></span><span>Войска <b>${pop}/${e.pop}</b></span>${G.pact&&!G.pact.a?`<span>🤝 ${fac(G.pact.b).name} ${Math.ceil(G.pact.until-G.time)} с</span>`:''}<span>Объекты <b style="color:${LIGHT[0]}">${n[0]}</b>·<b style="color:${LIGHT[1]}">${n[1]}</b>·<b style="color:${LIGHT[2]}">${n[2]}</b> <small>из ${need}</small></span>${dom}<span>${nightLevel()>.5?'🌙':'☀'} День <b>${G.day}</b></span><span class="mute">${C.difficulty[G.difficulty].name}</span>`);
+  setHtml($('stats'),`<span>Штаб <b>${fmt(G.bases[0].hp)}</b></span><span>❄ <b>${fmt(G.sides[0].money)}</b> <small>+${num(e.inc)}/с</small></span><span class="${e.use>e.prod?'warn':''}">Снабж. <b>${Math.round(e.use)}/${Math.round(e.prod)}</b></span><span>Войска <b>${pop}/${e.pop}</b></span>${G.pact&&!G.pact.a?`<span>🤝 ${fac(G.pact.b).name} ${Math.ceil(G.pact.until-G.time)} с</span>`:''}<span>Объекты <b style="color:${LIGHT[0]}">${n[0]}</b>·<b style="color:${LIGHT[1]}">${n[1]}</b>·<b style="color:${LIGHT[2]}">${n[2]}</b> <small>из ${need}</small></span>${dom}<span>${nightLevel()>.5?'🌙':'☀'} День <b>${G.day}</b></span>`);
   $('bPause').textContent=paused?'▶':'⏸';$('bPause').classList.toggle('primary',paused);$('bSpeed').textContent=speed+'×';
   $('bPause2').textContent=paused?'▶':'⏸';
   setHtml($('fullinfo'),`${nightLevel()>.5?'🌙':'☀'} ❄ <b>${fmt(G.sides[0].money)}</b> · войска <b>${pop}/${e.pop}</b> · штаб <b>${fmt(G.bases[0].hp)}</b>`);
@@ -154,7 +155,10 @@ function act(ds){
   if(ds.act)return ACTIONS[ds.act]?.(ds);
   if(ds.zoom){zoomBy(+ds.zoom);return;}
   if(!G)return;
+  if(ds.tab==='tech'){openTech();return;}
   if(ds.tab){const same=tab===ds.tab&&!sel.obj;tab=ds.tab;upRole=null;sel.obj=null;$('app').classList.toggle('closed',same&&!$('app').classList.contains('closed'));requestAnimationFrame(resize);}
+  else if(ds.unit&&locked(0,'unit:'+ds.unit)){openTech(LOCKS['unit:'+ds.unit]);return;}
+  else if(ds.bld&&locked(0,'bld:'+ds.bld)){openTech(LOCKS['bld:'+ds.bld]);return;}
   else if(ds.unit){const why=canProduce(0,ds.unit);if(why)toast(why);else if(!produce(0,ds.unit,trainAt))toast('Не хватает припасов');else autosave();}
   else if(ds.upg){upRole=ds.upg;}
   else if(ds.uup){if(upgradeUnit(0,upRole,ds.uup))autosave();}
@@ -308,9 +312,9 @@ function mainMenu(){
   ${a?.carry?'<button class="primary" data-act="carry" data-slot="auto">Новая карта с моими улучшениями</button>':''}
   <button data-act="newgame">Новая игра</button><button data-act="loadmenu">Загрузить / удалить</button><button data-act="settings">Настройки</button>`);
 }
-const form={faction:'ru',difficulty:'easy',template:'',seed:'',fog:'1',prep:'full'};
+const form={faction:'ru',difficulty:'easy',template:'',seed:'',fog:'1',prep:'full',pace:'long'};
 const PREP={full:null,short:{recon:120,prepare:180},none:{recon:0,prepare:0}};
-function readForm(){for(const k of ['difficulty','template','seed','fog','prep'])if($('f_'+k))form[k]=$('f_'+k).value;}
+function readForm(){for(const k of ['difficulty','template','seed','fog','prep','pace'])if($('f_'+k))form[k]=$('f_'+k).value;}
 function newGameMenu(){
   readForm();
   const opt=(v,n,c)=>`<option value="${v}" ${v===c?'selected':''}>${n}</option>`;
@@ -319,6 +323,7 @@ function newGameMenu(){
   <label>Сложность<select id="f_difficulty">${Object.entries(C.difficulty).map(([k,d])=>opt(k,d.name,form.difficulty)).join('')}</select></label>
   <label>Карта<select id="f_template">${opt('','Случайная',form.template)}${Object.entries(TEMPLATES).map(([k,t])=>opt(k,t.name,form.template)).join('')}</select></label>
   <label>Подготовка к войне<select id="f_prep">${opt('full','5 минут захват + 15 минут оборона',form.prep)}${opt('short','Быстрая: 2 + 3 минуты',form.prep)}${opt('none','Сразу война',form.prep)}</select></label>
+  <label>Темп<select id="f_pace">${opt('long','Долгая кампания (стадии войны)',form.pace)}${opt('normal','Обычная партия',form.pace)}</select></label>
   <label>Туман войны<select id="f_fog">${opt('1','Включён',form.fog)}${opt('','Выключен',form.fog)}</select></label>
   <label>Сид карты (пусто — случайный)<input id="f_seed" inputmode="numeric" value="${esc(form.seed)}"></label>
   <div class="row"><button data-act="main">Назад</button><button class="primary" data-act="start">В бой</button></div>`);
@@ -326,12 +331,12 @@ function newGameMenu(){
 function startFromForm(){
   readForm();
   const seed=parseInt(form.seed,10)||1+Math.floor(Math.random()*999999);
-  newGame({faction:form.faction,difficulty:form.difficulty,template:form.template,seed,fog:!!form.fog,phases:PREP[form.prep]||undefined});
+  newGame({faction:form.faction,difficulty:form.difficulty,template:form.template,seed,fog:!!form.fog,pace:form.pace,phases:PREP[form.prep]||undefined});
   enterGame();autosave();toast(`Карта «${TEMPLATES[G.template].name}», сид ${G.seed}`);
 }
 function nextCampaign(){
   const s=G.sides[0];
-  newGame({faction:s.faction,difficulty:G.difficulty,seed:1+Math.floor(Math.random()*999999),campaign:G.campaign+1,fog:G.fog,phases:G.phases,carry:{levels:s.levels,research:s.research}});
+  newGame({faction:s.faction,difficulty:G.difficulty,seed:1+Math.floor(Math.random()*999999),campaign:G.campaign+1,fog:G.fog,pace:G.pace,phases:G.phases,carry:{levels:s.levels,research:s.research}});
   enterGame();autosave();
 }
 function enterGame(){
@@ -354,13 +359,13 @@ function settingsMenu(){
   dialog(`<h2>Настройки</h2><div>Качество графики</div><div class="row">${[['auto','Авто'],['2','Высокое'],['1','Среднее'],['0','Низкое']].map(([v,n])=>`<button data-q="${v}" class="${settings.quality===v?'on':''}">${n}</button>`).join('')}</div>
   <div class="row"><button data-act="sound">Звук: ${settings.sound===false?'выключен':'включён'}</button><button data-act="tutor">Пройти обучение</button></div>
   <div class="row">${[[.25,'Тихо'],[.6,'Средне'],[1,'Громко']].map(([v,n])=>`<button data-act="vol" data-v="${v}" class="${(settings.volume??.6)===v?'on':''}">${n}</button>`).join('')}</div>
-  <h3>Управление на компьютере</h3><table><tr><td>Левая кнопка</td><td>выбрать; протянуть — рамка</td></tr><tr><td>Правая кнопка</td><td>приказ; протянуть — двигать карту</td></tr><tr><td>Колесо</td><td>приблизить и отдалить</td></tr><tr><td>WASD, стрелки</td><td>двигать карту</td></tr><tr><td>1 2 3</td><td>вызвать отряд; с Shift — записать</td></tr><tr><td>Q</td><td>вся армия</td></tr><tr><td>G / X</td><td>окоп / стоп</td></tr><tr><td>M / H</td><td>вся карта / штаб</td></tr><tr><td>Пробел, + −</td><td>пауза, скорость</td></tr><tr><td>Esc</td><td>отмена, меню</td></tr></table>
+  <h3>Управление на компьютере</h3><table><tr><td>Левая кнопка</td><td>выбрать; протянуть — рамка</td></tr><tr><td>Правая кнопка</td><td>приказ; протянуть — двигать карту</td></tr><tr><td>Колесо</td><td>приблизить и отдалить</td></tr><tr><td>WASD, стрелки</td><td>двигать карту</td></tr><tr><td>1 2 3</td><td>вызвать отряд; с Shift — записать</td></tr><tr><td>Q</td><td>вся армия</td></tr><tr><td>G / X</td><td>окоп / стоп</td></tr><tr><td>T</td><td>дерево технологий</td></tr><tr><td>M / H</td><td>вся карта / штаб</td></tr><tr><td>Пробел, + −</td><td>пауза, скорость</td></tr><tr><td>Esc</td><td>отмена, меню</td></tr></table>
   <h3>Перенос сохранения</h3><textarea id="io" placeholder="Строка сохранения"></textarea>
   <div class="row">${G&&!G.over?'<button data-act="doexport">Экспорт</button>':''}<button data-act="doimport">Импорт</button></div><button data-act="back">Назад</button>`);
 }
 function pauseMenu(){
   paused=true;autosave();
-  dialog(`<h2>Пауза</h2><p class="mute">Карта «${TEMPLATES[G.template].name}» · сид ${G.seed} · кампания ${G.campaign}<br>Победа: уничтожить штабы обоих противников или удержать большинство объектов ${C.domination.time} с.</p>
+  dialog(`<h2>Пауза</h2><p class="mute">Карта «${TEMPLATES[G.template].name}» · сид ${G.seed} · кампания ${G.campaign}<br>Победа: уничтожить штабы обоих противников или удержать ${Math.round(PACE().domShare*100)}% объектов ${PACE().domTime} с.<br>${PACE().name}.</p>
   <button data-act="report">📜 Сводка боя</button>
   <button class="primary" data-act="resume">Вернуться в бой</button><button data-act="loadmenu">Сохранить / загрузить</button><button data-act="guide">Справочник</button><button data-act="settings">Настройки</button><button data-act="main">Главное меню</button>`);
 }
@@ -398,6 +403,7 @@ function frame(now){
     if((saveT+=dt)>=C.sim.autosave){saveT=0;autosave();}
   }
   if(typeof extraFrame==='function')extraFrame(dt,running); /* extra.js может ещё не загрузиться */
+  if(typeof techTick==='function')techTick(dt);
   draw(dt,running?acc/C.sim.step:1);
   if(press&&(press.t+=dt)>.45){if(tipAt(press.el,press.x,press.y)){longFired=true;tipT=4;navigator.vibrate?.(15);}press=null;}
   if(tipT>0&&(tipT-=dt)<=0)hideTip();
@@ -413,6 +419,7 @@ for(const e of ['pagehide','beforeunload'])addEventListener(e,()=>{if(G&&!G.over
 /* кнопка «назад» на Android (плагин Capacitor App) */
 window.Capacitor?.Plugins?.App?.addListener('backButton',()=>{
   if(!G)return window.Capacitor.Plugins.App.exitApp();
+  if(tree.open)return closeTech();
   if(menuOpen()){if(!G.over)closeMenu();}
   else if(sel.units.size||sel.obj||sel.place||sel.rally)ACTIONS.desel();
   else pauseMenu();

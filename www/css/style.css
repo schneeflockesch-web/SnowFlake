@@ -105,3 +105,25 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
 #actions{flex-wrap:nowrap;overflow-x:auto;right:64px}
 #actions>*{flex:none;white-space:nowrap}
 #actions button{min-height:40px}
+
+/* дерево технологий */
+#bTech,#bTech2{font-size:12.5px;padding:4px 6px;font-variant-numeric:tabular-nums}
+#bTech.fresh,#bTech2.fresh{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+#bTech2{display:none}#app.full #bTech2{display:block}
+#controls button{min-width:40px}
+.card.locked{opacity:.55;filter:grayscale(.8)}.card small.need{color:var(--gold)}
+#tech{position:fixed;inset:0;z-index:18;display:none;flex-direction:column;background:radial-gradient(ellipse at top,#1d3850,#0a131e);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#ttop{display:flex;gap:6px;align-items:center;padding:6px;background:var(--panel);border-bottom:1px solid var(--line)}
+#tsci{flex:1;min-width:0;font-size:14px;line-height:1.2}#tsci small{display:block;color:var(--mute);font-size:11px}
+#tsearch{width:96px;flex:0 1 160px}
+#tchips{display:flex;gap:6px;overflow-x:auto;padding:6px;flex:none}
+#tchips button{flex:none;font-size:13px;border-width:2px}#tchips small{color:var(--mute)}
+#tview{flex:1;position:relative;min-height:0;overflow:hidden}
+#tcv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#tmini{position:absolute;right:8px;top:8px;width:150px;background:#0b1622d0;border:1px solid var(--line);border-radius:8px;touch-action:none}
+#tcard{position:absolute;left:8px;right:8px;bottom:8px;max-width:460px;max-height:62%;overflow-y:auto;display:none;flex-direction:column;gap:6px;background:#132436f2;border:1px solid var(--ice);border-radius:16px;padding:10px}
+#tcard>*{flex:none}
+.thead{display:flex;gap:10px;align-items:center}.thead div{flex:1}.thead small{display:block;font-size:11.5px}.ticon{font-size:30px}
+#tcard ul{padding-left:18px;font-size:13px}
+.treq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--mute)}.treq button{font-size:12px}
+@media (max-width:420px){#tmini{width:112px}#tsearch{width:72px}}

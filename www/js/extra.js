@@ -101,7 +101,7 @@ ACTIONS.alert=()=>{
 EV.offer=()=>{
   const o=G?.offer,el=$('offer');
   if(!o||G.over){el.style.display='none';return;}
-  setHtml(el,`<span><b>${fac(o.from).name}</b> предлагают ${o.kind==='trade'?`обмен: ваши ${WAR.trade} припасов на технологию`:(o.kind==='ally'?'союз против лидера':'перемирие')+' на '+WAR.pactTime+' с'}</span><button class="primary" data-act="yes">Принять</button><button data-act="no">Отклонить</button>`);
+  setHtml(el,`<span><b>${fac(o.from).name}</b> предлагают ${o.kind==='trade'?`обмен: ваши ${tradeCost()} припасов на технологию`:(o.kind==='ally'?'союз против лидера':'перемирие')+' на '+pactTime()+' с'}</span><button class="primary" data-act="yes">Принять</button><button data-act="no">Отклонить</button>`);
   el.style.display='flex';
 };
 ACTIONS.yes=()=>{answerOffer(true);autosave();refresh();};
@@ -159,6 +159,7 @@ const held=new Set();
 const PAN={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]};
 document.addEventListener('keydown',ev=>{
   if(!G||/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName))return;
+  if(tree.open){if(ev.code==='Escape'||ev.code==='KeyT')closeTech();return;}
   if(menuOpen()){if(ev.code==='Escape'&&!G.over)closeMenu();return;}
   const digit=/^Digit([123])$/.exec(ev.code)?.[1];
   if(PAN[ev.code]){ev.preventDefault();held.add(ev.code);}
@@ -167,6 +168,7 @@ document.addEventListener('keydown',ev=>{
   else if(ev.code==='Escape'){if(sel.units.size||sel.obj||sel.place||sel.rally)ACTIONS.desel();else pauseMenu();}
   else if(ev.key==='+'||ev.key==='='){speed=Math.min(3,speed+1);refresh();}
   else if(ev.key==='-'){speed=Math.max(1,speed-1);refresh();}
+  else if(ev.code==='KeyT')openTech();
   else if(ev.code==='KeyQ')ACTIONS.army();
   else if(ev.code==='KeyM')ACTIONS.map();
   else if(ev.code==='KeyH')ACTIONS.home();
@@ -198,9 +200,9 @@ function extraStats(actions){
   $('bBox').classList.toggle('on',boxMode);
   const eng=selEngineers();
   if(eng.length&&!sel.place&&!sel.rally){
-    actions.push(`<button data-act="dig">⛏ Окоп · ${WAR.cost.dig}</button>`);
+    actions.push(`<button data-act="dig">⛏ Окоп · ${engCost('dig')}</button>`);
     const o=nearestBridge(eng[0]);
-    if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${o.down?'🔧 Починить мост · '+WAR.cost.fix:'💥 Взорвать мост · '+WAR.cost.blow}</button>`);
+    if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${o.down?'🔧 Починить мост · '+engCost('fix'):'💥 Взорвать мост · '+engCost('blow')}</button>`);
   }
 }
 function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;EV.offer();}
@@ -209,12 +211,13 @@ function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();b
 const clockLeft=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function phaseBadge(){
   const p=phaseNo(),el=$('phase');
-  setHtml(el,p<3?`${p===1?'🔭':'🛠'} ${PHASES[p-1][0]} · <b>${clockLeft(phaseLeft())}</b>`:'⚔ Война');
+  setHtml(el,p<3?`${p===1?'🔭':'🛠'} ${PHASES[p-1][0]} · <b>${clockLeft(phaseLeft())}</b>`:`⚔ ${G.pace==='long'&&G.stage?C.pace.stages[G.stage-1][0]:'Война'}`);
   el.classList.toggle('war',p===3);
 }
 ACTIONS.phase=()=>{
   const p=phaseNo();paused=true;
   dialog(`<h2>Фаза ${p}: ${PHASES[p-1][0]}</h2><p>${PHASES[p-1][1]}</p>${p<3?`<p class="mute">До следующей фазы: ${clockLeft(phaseLeft())}</p><button data-act="skip">Перейти к следующей фазе сейчас</button>`:''}
+  ${p===3&&G.pace==='long'?C.pace.stages.map(([n,d],i)=>`<p class="${G.stage===i+1?'good':'mute'}"><b>${i+1}. ${n}</b>${i<2?` · до ${clockLeft(i?PACE().stage3:PACE().stage2)} войны`:''}<br>${d}</p>`).join(''):''}
   <table>${PHASES.map((f,i)=>`<tr><td>${i+1}. ${f[0]}</td><td class="mute">${f[1]}</td></tr>`).join('')}</table><button class="primary" data-act="resume">Понятно</button>`);
 };
 ACTIONS.skip=()=>{skipPhase();closeMenu();paused=false;refresh();};
@@ -228,9 +231,9 @@ function dipHtml(){
     const k=strength(s)/Math.max(1,strength(0));
     h+=`<div class="col"><small><b style="color:${LIGHT[s]}">${fac(s).name}</b> · отношения ${r>0?'+':''}${r} (${relWord(r)})<br><span class="mute">${k>1.25?'сильнее вас':k<.8?'слабее вас':'равны вам по силе'}${pact?` · договор ещё ${clockLeft(G.pact.until-G.time)}`:''}</span></small>`;
     if(pact)h+=`<button data-act="breakpact"><span>✖ Нарушить договор<i>отношения сильно испортятся</i></span></button>`;
-    for(const [kind,name,hint] of [['truce','Перемирие',`${WAR.pactTime} с без боёв`],['ally','Союз против лидера','вместе против третьей стороны'],['trade','Обмен','вы получаете технологию']]){
+    for(const [kind,name,hint] of [['truce','Перемирие',`${pactTime()} с без боёв`],['ally','Союз против лидера','вместе против третьей стороны'],['trade','Обмен','вы получаете технологию']]){
       const why=cantPropose(s,kind);
-      h+=`<button data-act="propose" data-n="${s}" data-kind="${kind}" ${why?'disabled':''}><span>${name}<i>${why||hint}</i></span>${kind==='trade'?`<em>${WAR.trade}</em>`:''}</button>`;
+      h+=`<button data-act="propose" data-n="${s}" data-kind="${kind}" ${why?'disabled':''}><span>${name}<i>${why||hint}</i></span>${kind==='trade'?`<em>${tradeCost()}</em>`:''}</button>`;
     }
     h+='</div>';
   }
@@ -275,7 +278,7 @@ function extraDetails(){
     }
     if(r.ruined||r.build>0)return '';
     let h=branch('Ветки улучшений',bupKeys(r).map(([k,u])=>upBtn(`data-act="bbr" data-k="${k}"`,`${u.name} · ур. ${bup(r,k)}`,gain(bup(r,k),u.max),bupCost(r,k),m)));
-    if(d.tower)h+=branch('Переделать башню',['tmg','tat','tart','taa'].filter(t=>t!==r.type).map(t=>upBtn(`data-act="reprofile" data-type="${t}"`,fac(0).towers[t],C.buildings[t].name,reprofileCost(r,t),m)));
+    if(d.tower)h+=branch('Переделать башню',['tmg','tat','tart','tfl','taa'].filter(t=>t!==r.type&&!locked(0,'bld:'+t)).map(t=>upBtn(`data-act="reprofile" data-type="${t}"`,fac(0).towers[t],C.buildings[t].name,reprofileCost(r,t),m)));
     return h;
   }
   if(o.kind==='outpost'&&r.owner===0){

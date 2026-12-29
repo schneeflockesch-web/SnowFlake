@@ -15,13 +15,14 @@ function aiPlace(s,type){
 function aiThink(s){
   const side=G.sides[s], e=economy(s), mem=G.ai[s];
   const mine=G.blds.filter(b=>b.side===s), count=t=>mine.filter(b=>b.type===t).length;
-  const units=G.units.filter(u=>u.side===s&&!['truck','engineer','recon','gunboat','sub','lander'].includes(u.role));
+  const units=G.units.filter(u=>u.side===s&&!['truck','engineer','recon','gunboat','sub','lander','destroyer'].includes(u.role));
   const ruined=mine.find(b=>b.ruined); if(ruined)repairBld(ruined);
-  /* 1. постройки по порядку */
-  const plan=['barracks','house','plant','factory','warehouse','plant','tmg','airfield','barracks','port','tat','house','hospital','factory','tart','plant','taa','warehouse','house'];
+  /* 1. постройки по порядку; закрытые технологиями пропускаем */
+  const plan=['barracks','house','plant','lab','factory','warehouse','plant','tmg','airfield','barracks','lab','port','tat','house','hospital','factory','tart','plant','taa','lab','warehouse','tfl','house'];
   const want={}; let next=null;
-  for(const t of plan){want[t]=(want[t]||0)+1;if(count(t)<want[t]){next=t;break;}}
+  for(const t of plan){if(locked(s,'bld:'+t))continue;want[t]=(want[t]||0)+1;if(count(t)<want[t]){next=t;break;}}
   if(e.use>e.prod-4&&count('plant')<6)next='plant';
+  aiResearch(s);
   let saving=0;
   if(next){
     const c=bldCost(s,next);
@@ -34,9 +35,9 @@ function aiThink(s){
   /* 2. производство: подбор под состав противника */
   const enemy=G.units.filter(u=>hostile(s,u.side)&&canSee(s,u.x,u.y));
   const tanks=enemy.filter(u=>C.units[u.role].type==='tank').length, air=enemy.some(u=>C.units[u.role].type==='air');
-  if(air&&count('taa')<2)aiPlace(s,'taa');
+  if(air&&count('taa')<2&&!locked(s,'bld:taa'))aiPlace(s,'taa');
   if(side.queue.length<3){
-    const mix=['rifle','mg','tank','partisan','ski','at','apc','rifle','spec','heavy','tank','air','fighter'];
+    const mix=['rifle','mg','tank','partisan','sniper','ski','at','apc','spg','rifle','spec','heavy','tank','air','bomber','fighter'];
     if(tanks>2)mix.unshift('at','heavy','at');
     for(let i=0;i<mix.length;i++){
       const role=mix[(mem.wave+i)%mix.length];
@@ -52,8 +53,43 @@ function aiThink(s){
     if(side.money>researchCost(s,k)*2)upgradeResearch(s,k);
     const o=G.outposts.find(o=>o.owner===s&&o.lv<1+G.day*.75); if(o)upgradeFort(o,s);
   }
+  if(G.pace==='long')aiFortify(s,count,saving,mem);
   aiForces(s);
   command(s,units,enemy,mem);
+}
+/* долгая партия: ИИ строит линию обороны, а не только копит армию для удара */
+function aiFortify(s,count,saving,mem){
+  if(!warOn()&&phaseNo()<2||G.time<(mem.fortT||0))return;
+  const types=['tmg','tat','tart','tfl','taa'].filter(t=>!locked(s,'bld:'+t));
+  const have=types.reduce((a,t)=>a+count(t),0);
+  if(have>=2+2*Math.max(1,stageNo())||!types.length)return;
+  const type=types[(have+s)%types.length];
+  if(G.sides[s].money-saving<bldCost(s,type)+250)return;
+  mem.fortT=G.time+45;aiPlace(s,type);
+}
+/* рейд: небольшой быстрый отряд охотится за конвоями и тылом противника */
+function aiRaid(s,units,enemy,mem,free,take){
+  const cfg=C.pace.raid;
+  let grp=units.filter(u=>mem.job[u.id]==='raid');
+  if(grp.length){
+    take(grp);
+    if(G.time>mem.raidEnd){for(const u of grp)mem.job[u.id]='wait';mem.raidT=G.time+cfg.every;return;}
+    const c=grp[0],truck=enemy.filter(u=>u.role==='truck'&&Math.hypot(u.x-c.x,u.y-c.y)<28)[0];
+    const lag=grp.filter(u=>!u.tgRef&&u.tx===null);
+    const goal=truck||mem.raidGoal;if(goal&&(truck?grp.filter(u=>!u.tgRef):lag).length)order(truck?grp.filter(u=>!u.tgRef):lag,goal.x,goal.y);
+    return;
+  }
+  if(!warOn()||G.time<(mem.raidT??warStart()+60+s*25))return;
+  grp=free().filter(u=>['ski','partisan','apc','rifle'].includes(u.role)).sort((a,b)=>C.units[b.role].speed-C.units[a.role].speed).slice(0,cfg.size);
+  if(grp.length<2)return;
+  const home=G.bases[s];
+  const prey=G.outposts.filter(o=>hostile(s,o.owner)&&['mine','factory','village','post'].includes(o.kind))
+    .sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y))[mem.wave%3]||null;
+  if(!prey)return;
+  take(grp);for(const u of grp)mem.job[u.id]='raid';
+  mem.raidGoal={x:prey.x,y:prey.y};mem.raidEnd=G.time+100;order(grp,prey.x,prey.y);
+  note(s,'plan',`Рейд: лёгкий отряд идёт в тыл к объекту «${prey.name}» за конвоями.`);
+  if(prey.owner===0&&tv(0,'spy'))EV.toast(`Радиоперехват: рейд на «${prey.name}»`);
 }
 /* ---------- стратегия: оборона → захват → удержание → наступление ---------- */
 const SITE_NAME=o=>o.base?'штаб противника «'+fac(o.side).name+'»':siteTitle(o);
@@ -76,8 +112,10 @@ function command(s,units,enemy,mem){
   const say=text=>{mem.said=mem.said||{};if(G.time-(mem.said[text]??-999)>150){mem.said[text]=G.time;note(s,'plan',text);}};
   const nearest=(t,list)=>list.sort((a,b)=>dist(a,t)-dist(b,t));
   const taken=new Set();
-  const free=()=>units.filter(u=>!taken.has(u)&&!u.tgRef&&(!job(u)||job(u)==='wait'||(idle(u)&&!job(u).startsWith('g:')&&job(u)!=='op')));
+  const free=()=>units.filter(u=>!taken.has(u)&&!u.tgRef&&(!job(u)||job(u)==='wait'||(idle(u)&&!job(u).startsWith('g:')&&job(u)!=='op'&&job(u)!=='raid')));
   const take=grp=>{grp.forEach(u=>taken.add(u));return grp;};
+  const long=G.pace==='long',stage=stageNo(),tempo=C.pace.ops[Math.max(0,stage-1)];
+  const guard=st.guard+(long?1:0);
 
   /* 1. оборона: штаб и самые ценные объекты под ударом */
   const threats=[home,...mine].map(p=>({p,foe:enemy.filter(u=>dist(u,p)<10)})).filter(t=>t.foe.length)
@@ -94,11 +132,11 @@ function command(s,units,enemy,mem){
   const enemyPoints=[...sites.filter(o=>hostile(s,o.owner)),...foes.map(i=>G.bases[i])];
   const front=o=>Math.min(999,...enemyPoints.map(p=>dist(p,o)));
   const holds=mine.filter(o=>o.kind==='bridge'||o.capital||value(o)>=4&&front(o)<55)
-    .sort((a,b)=>value(b)-front(b)/20-(value(a)-front(a)/20)).slice(0,Math.min(st.guard,Math.floor(units.length/6)));
+    .sort((a,b)=>value(b)-front(b)/20-(value(a)-front(a)/20)).slice(0,Math.min(guard,Math.floor(units.length/6)));
   for(const o of holds){
     const tag='g:'+sites.indexOf(o),have=units.filter(u=>job(u)===tag);
     take(have);
-    const add=take(nearest(o,free()).slice(0,Math.max(0,st.guard-have.length)));
+    const add=take(nearest(o,free()).slice(0,Math.max(0,guard-have.length)));
     if(add.length){send(add,o,tag,`удержать ${o.kind==='bridge'?'переправу':'важный объект'}`);if(o.kind==='bridge')say(`Удержание: поставлена охрана — ${siteTitle(o)}, чтобы враг не переправился.`);}
   }
   for(const u of units)if(job(u)?.startsWith('g:')&&!holds.includes(sites[+job(u).slice(2)]))delete mem.job[u.id];
@@ -116,18 +154,21 @@ function command(s,units,enemy,mem){
     send(grp,o,tag,C.sites[o.kind].why);busy++;
   }
 
+  if(long)aiRaid(s,units,enemy,mem,free,take);
+
   /* 4. наступление: одна операция с целью, сбором и отходом */
   if(!mem.op){
-    if(!warOn()||G.time<warStart()+d.firstAttack/5||G.time<mem.cool||units.length<d.attackAt)return rest(s,units,free(),holds,front,send);
+    const least=long?Math.min(d.attackAt,5+stage*3):d.attackAt;
+    if(!warOn()||G.time<warStart()+d.firstAttack/5||G.time<mem.cool||units.length<least)return rest(s,units,free(),holds,front,send);
     const score=i=>sites.filter(o=>o.owner===i).length;
     const leader=[...foes].sort((a,b)=>score(b)-score(a))[0];
     const targets=sites.filter(o=>hostile(s,o.owner));
     if(!foes.length)return rest(s,units,free(),holds,front,send);
-    for(const i of foes)if(score(i)<=10||G.time>warStart()+900||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500)targets.push(G.bases[i]);
+    for(const i of foes)if(long?stage>=3&&(score(i)<=14||G.time>warStart()+C.pace.long.stage3+300||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500):score(i)<=10||G.time>warStart()+900||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500)targets.push(G.bases[i]);
     let best=null,bs=0;
     for(const t of targets){
       const who=t.base?t.side:t.owner, def=power(enemy.filter(u=>u.side===who&&dist(u,t)<14));
-      const v=value(t)*(who===leader?1.5:1)*(G.dom&&who===G.dom.s?3:1)/(reach(t)+20)/(1+def/700);
+      const v=value(t)*(long&&stage===2&&['factory','mine','bridge'].includes(t.kind)?1.5:1)*(who===leader?1.5:1)*(G.dom&&who===G.dom.s?3:1)/(reach(t)+20)/(1+def/700);
       if(v>bs){bs=v;best=t;}
     }
     if(!best)return rest(s,units,free(),holds,front,send);
@@ -136,14 +177,15 @@ function command(s,units,enemy,mem){
     const start=nearest(best,[home,...mine]).find(p=>dist(p,best)>14)||home;
     mem.op={site:best.base?-1-best.side:sites.indexOf(best),x:start.x,y:start.y,stage:'gather',since:G.time,from:0,reason};
     note(s,'plan',`Наступление: цель — ${SITE_NAME(best)}. Зачем: ${reason}. Сбор у ${start.base?'своего штаба':siteTitle(start)}.`);
+    if(long&&who===0)EV.toast(tv(0,'spy')?`Радиоперехват: ${fac(s).name} готовят удар — ${best.base?'ваш штаб':'«'+best.name+'»'}`:`Разведка: ${fac(s).name} стягивают войска для наступления`);
   }
   const op=mem.op, target=op.site<0?G.bases[-1-op.site]:sites[op.site];
-  const end=(text,cool)=>{for(const u of units)if(job(u)==='op')delete mem.job[u.id];mem.op=null;mem.cool=G.time+cool;if(text)note(s,'plan',text);};
+  const end=(text,cool)=>{for(const u of units)if(job(u)==='op')delete mem.job[u.id];mem.op=null;mem.cool=G.time+(long?Math.max(cool,tempo.cool):cool);if(text)note(s,'plan',text);};
   const who=target.base?target.side:target.owner;
   if(who>=0&&who!==s&&!hostile(s,who))return end('Операция свёрнута: заключён договор.',20);
   if(target.base?G.out[target.side]:target.owner===s)return end(`Операция удалась: ${target.base?'штаб противника взят':siteTitle(target)+' под контролем'}.`,20);
   let army=units.filter(u=>job(u)==='op');
-  const join=take(free()).slice(0,Math.max(0,Math.ceil(units.length*.75)-army.length));
+  const join=free().slice(0,Math.max(0,Math.ceil(units.length*(long?tempo.share:.75))-army.length));take(join);
   for(const u of join)mem.job[u.id]='op';
   army=army.concat(join);
   if(op.stage==='gather'){
@@ -151,8 +193,9 @@ function command(s,units,enemy,mem){
     if(join.length)order(join,point.x,point.y);
     const ready=army.filter(u=>dist(u,point)<9);
     const def=power(enemy.filter(u=>dist(u,target)<14));
-    if(ready.length>=Math.min(d.attackAt,army.length)*.7&&power(ready)>=st.ratio*def+300||G.time-op.since>75){
-      if(army.length<6)return end('Операция отменена: собралось слишком мало войск.',30);
+    const wait=long?tempo.gather:0;
+    if(ready.length>=Math.min(d.attackAt,army.length)*.7&&power(ready)>=st.ratio*def+300&&G.time-op.since>=wait||G.time-op.since>Math.max(75,wait+45)){
+      if(army.length<(long?4:6))return end('Операция отменена: собралось слишком мало войск.',30);
       op.stage='go';op.from=power(army);send(army,target,'op',op.reason);
       note(s,'plan',`Выступаем: ${army.length} бойцов и машин идут на ${SITE_NAME(target)}.`);
     }

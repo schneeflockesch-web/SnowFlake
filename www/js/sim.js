@@ -21,23 +21,25 @@ const aiDmg=s=>s>0?enemyScale(C.enemy.dmgPerDay,C.enemy.dmgCap)*diff().power:1;
 function unitBase(s,role){const u=C.units[role],f=fac(s);return role==='spec'&&f.special?{...u,...f.special}:u;}
 const ulv=(s,role,k)=>G.sides[s].levels[role]?.[k]||0;
 function unitStats(s,role){
-  const b=unitBase(s,role), inf=b.type==='inf';
+  const b=unitBase(s,role), inf=b.type==='inf', cat=b.cat;
+  const t=k=>tm(s,cat+k);                    /* бонусы дерева технологий для этого рода войск */
   return {
-    hp: b.hp*growth(ulv(s,role,'hp'))*mod(s,'hp')*(role==='tank'?mod(s,'tankHp'):1)*(role==='heavy'?mod(s,'tankHp')*mod(s,'heavyHp'):1)*rmul(s,'hp')*aiHp(s),
-    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s),
+    hp: b.hp*growth(ulv(s,role,'hp'))*mod(s,'hp')*(role==='tank'?mod(s,'tankHp'):1)*(role==='heavy'?mod(s,'tankHp')*mod(s,'heavyHp'):1)*rmul(s,'hp')*aiHp(s)*t('Hp'),
+    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg'),
     rate: b.rate*(1+C.upgrade.rateMax*soft(ulv(s,role,'rate')))*mod(s,'rate')*rmul(s,'rate'),
-    range: b.range*(1+C.upgrade.rangeMax*soft(ulv(s,role,'range')))*mod(s,'range')*rmul(s,'range'),
-    speed: b.speed*mod(s,'speed')*rmul(s,'speed'), sight:b.sight, splash:b.splash||0, w:b.w, type:b.type,
-    cost: Math.round(b.cost*mod(s,'cost')*(inf?mod(s,'infCost'):1)), time:b.time, supply:b.supply
+    range: b.range*(1+C.upgrade.rangeMax*soft(ulv(s,role,'range')))*mod(s,'range')*rmul(s,'range')*t('Range'),
+    speed: b.speed*mod(s,'speed')*rmul(s,'speed')*t('Speed'),
+    sight: b.sight*(1+tv(s,'sight')+tv(s,cat+'Sight')+(role==='recon'?tv(s,'reconSight'):0)), splash:b.splash||0, w:b.w, type:b.type,
+    cost: Math.round(b.cost*mod(s,'cost')*(inf?mod(s,'infCost'):1)*(1-Math.min(.4,tv(s,cat+'Cost')))), time:b.time, supply:b.supply
   };
 }
 function bldStats(b){
-  const d=C.buildings[b.type], s=b.side, g=growth(b.lv-1);
-  return {hp:d.hp*g*mod(s,'bldHp'),dmg:(d.dmg||0)*(1+(d.tower?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s),
-    rate:(d.rate||0)*(1+(d.tower?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate'),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(d.tower?bv(b,'range'):0)),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0)),w:d.w,eff:g*(1+(d.tower?0:bv(b,'eff')))};
+  const d=C.buildings[b.type], s=b.side, g=growth(b.lv-1), tw=d.tower;
+  return {hp:d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg'):1),
+    rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0)),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
 }
 const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:C.buildings[b.type].name;
-const bldCost=(s,type)=>Math.round(C.buildings[type].cost*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
+const bldCost=(s,type)=>Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
 const bldUpCost=b=>Math.round(C.buildings[b.type].cost*mod(b.side,'cost')*.7*Math.pow(C.upgrade.costGrowth,b.lv));
 const unitUpCost=(s,role,k)=>Math.round(unitBase(s,role).cost*.9*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,ulv(s,role,k)));
 const researchCost=(s,k)=>Math.round(C.research[k].base*Math.pow(C.upgrade.costGrowth,rlv(s,k)));
@@ -49,20 +51,21 @@ const units_of=s=>{const a=[];for(const u of G.units)if(u.side===s){a.push(u);if
 function economy(s){
   const E=C.economy, sup=C.supply, mine=ready(s);
   let inc=E.baseIncome, prod=sup.base, use=0, pop=C.pop.base;
-  for(const o of G.outposts)if(o.owner===s){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g;prod+=k.supply*g;pop+=k.pop||0;}
+  for(const o of G.outposts)if(o.owner===s){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g*tm(s,'siteIncome');prod+=k.supply*g*tm(s,'siteSupply');pop+=k.pop||0;}
   for(const b of mine){const g=growth(b.lv-1)*(1+bv(b,'eff'));
     if(b.type==='port'){inc+=E.portIncome*g;prod+=sup.port*g;}
     if(b.type==='warehouse')prod+=sup.warehouse*g;
-    if(b.type==='plant'){prod+=C.buildings.plant.give*g;inc+=C.buildings.plant.income*g;}
+    if(b.type==='plant'){prod+=C.buildings.plant.give*g*tm(s,'plantOut');inc+=C.buildings.plant.income*g*tm(s,'plantOut');}
     if(b.type==='house')pop+=Math.round(C.pop.house*g*(1+bv(b,'cap')));
   }
   for(const b of G.blds)if(b.side===s&&!b.ruined)use+=C.buildings[b.type].supply;
   for(const u of units_of(s))use+=unitBase(s,u.role).supply;
-  prod*=mod(s,'supply');
+  prod*=mod(s,'supply')*tm(s,'supplyMul');
+  inc*=tm(s,'income');
   inc*=Math.min(E.incomeCap,Math.pow(E.incomeGrowth,G.day-1));
   inc+=C.research.income.per*Math.pow(rlv(s,'income'),C.upgrade.growthPower);
   if(s>0)inc*=diff().income;
-  return {inc,prod,use,pop:Math.min(C.pop.max,pop),factor:use>prod?Math.max(sup.minFactor,prod/use):1};
+  return {inc,prod,use,pop:Math.min(C.pop.max+tv(s,'unitCap'),pop+tv(s,'popCap')),factor:use>prod?Math.max(sup.minFactor,prod/use):1};
 }
 
 /* ---------- карта и территории: соты, каждая принадлежит ближайшему объекту ---------- */
@@ -113,6 +116,7 @@ function roadSlots(x,y,n){
 function rebuildOcc(){MAP.occ.fill(0);for(const b of G.blds){const n=C.buildings[b.type].size;for(let y=0;y<n;y++)for(let x=0;x<n;x++)MAP.occ[idx(b.tx+x,b.ty+y)]=1;}}
 function canPlace(s,type,tx,ty){
   const n=C.buildings[type].size;
+  const lk=locked(s,'bld:'+type);if(lk)return lockText(lk);
   if(G.phases&&phaseNo()<2&&(C.buildings[type].tower||type==='airfield'||type==='port'))return 'откроется в фазе «Оборона и логистика»';
   if(!inMap(tx,ty)||!inMap(tx+n-1,ty+n-1))return 'за краем карты';
   for(let y=ty;y<ty+n;y++)for(let x=tx;x<tx+n;x++){
@@ -154,7 +158,7 @@ function upgradeUnit(s,role,k){
 }
 function upgradeResearch(s,k){if(!pay(s,researchCost(s,k)))return false;G.sides[s].research[k]=rlv(s,k)+1;rescale(s);EV.changed();return true;}
 function upgradeFort(o,s){if(o.owner!==s||!pay(s,fortCost(o)))return false;o.lv++;o.hp=fortHp(o);EV.changed();return true;}
-const fortHp=o=>C.outpost.hp*C.sites[o.kind].hp*growth(o.lv-1)*(o.up?.garrison?1+sv(o,'garrison'):1);
+const fortHp=o=>C.outpost.hp*C.sites[o.kind].hp*growth(o.lv-1)*tm(o.owner,'siteHp')*(o.up?.garrison?1+sv(o,'garrison'):1);
 const owned=(s,kind)=>G.outposts.reduce((a,o)=>a+(o.owner===s&&o.kind===kind?1:0),0);
 /* где выходят новые войска: пехота — аванпост или город, техника — захваченный завод */
 const canRally=(o,role)=>C.units[role].type==='inf'?o.kind==='post'||o.kind==='town'||o.kind==='village':C.units[role].cat==='veh'&&o.kind==='factory';
@@ -162,12 +166,13 @@ function rescale(s){for(const u of G.units)if(u.side===s){const hp=unitStats(s,u
 
 /* что мешает произвести юнита: пустая строка — можно */
 function canProduce(s,role){
+  const lk=locked(s,'unit:'+role);if(lk)return lockText(lk);
   const u=C.units[role], have=ready(s).filter(b=>b.type===u.from), lv=Math.max(0,...have.map(b=>b.lv));
   const port=ready(s).some(b=>b.type==='port');
   if(!lv)return 'нужна постройка: '+C.buildings[u.from].name;
   if(lv<u.need&&!(role==='heavy'&&port&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
   const q=G.sides[s].queue, count=units_of(s).filter(x=>x.role!=='truck').length+q.length;
-  if(count>=Math.min(economy(s).pop,C.limits.unitsPerSide))return 'достигнут лимит войск';
+  if(count>=Math.min(economy(s).pop,C.limits.unitsPerSide+tv(s,'unitCap')))return 'достигнут лимит войск';
   return '';
 }
 function produce(s,role,outpostIndex){
@@ -177,10 +182,10 @@ function produce(s,role,outpostIndex){
 }
 function spawnUnit(s,role,x,y){
   const st=unitStats(s,role);
-  const u={id:++G.uid,side:s,role,x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
+  const u={id:++G.uid,side:s,role,xp:C.units[role].type==='inf'?tv(s,'infXp'):0,x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
   if(MAP&&!passable(u.x,u.y)){u.x=x;u.y=y;}
   if(C.units[role].cat==='sea'){const p=snapSea(x,y);u.x=p.x;u.y=p.y;}
-  if(C.units[role].type==='air')u.fuel=C.air.fuel;
+  if(C.units[role].type==='air')u.fuel=C.air.fuel*tm(s,'airFuel');
   u.px=u.x;u.py=u.y;u.ax=u.x;u.ay=u.y; G.units.push(u); return u;
 }
 function order(units,x,y){
@@ -279,7 +284,7 @@ function findTarget(src,side,w,range){
   const m=C.matrix[w]; let best=null,bs=-1;
   near(src.x,src.y,range,(o,d)=>{
     const s=sideOf(o); if(!hostile(side,s)||!alive(o)||!canSee(side,o.x,o.y))return;
-    if(o.role&&C.units[o.role].stealth&&d>(src.role==='gunboat'?8:3.5))return;
+    if(o.role&&C.units[o.role].stealth&&d>(src.role==='gunboat'?8:3.5)*(tv(side,'detect')?2:1))return;
     const k=m[typeOf(o)]; if(!k)return;
     const score=k*10-d*.5-(o.role?0:3);
     if(score>bs){bs=score;best=o;}
@@ -289,10 +294,13 @@ function findTarget(src,side,w,range){
 function damage(o,amount,bySide,by){
   if(!alive(o))return;
   if(o.role){
-    if(C.units[o.role].type==='inf'){if(MAP.tiles[idx(o.x|0,o.y|0)]===T.FOREST)amount*=1-C.terrain.forestCover;const t=inTrench(o);if(t)amount*=.5-(rmul(o.side,'trench')-1);}
+    if(C.units[o.role].type==='inf'){if(MAP.tiles[idx(o.x|0,o.y|0)]===T.FOREST)amount*=1-C.terrain.forestCover;const t=inTrench(o);if(t)amount*=.5-(rmul(o.side,'trench')-1)-tv(o.side,'trenchDef');}
+    amount*=1-Math.min(.5,tv(o.side,C.units[o.role].cat+'Armor'));
+    if(o.role==='truck'&&tv(o.side,'escort'))amount*=.65;
     amount*=(1-.08*rankOf(o))*(2-rmul(o.side,'armor'))*(1-upV(ulv(o.side,o.role,'armor'),.4));
   } else if(o.type)amount*=1-bv(o,'armor');
-  else if(!o.base)amount*=1-sv(o,'walls');
+  else if(!o.base)amount*=(1-sv(o,'walls'))*(1-tv(o.owner,'siteArmor'));
+  else amount*=hqShield();
   underAttack(o);
   o.hp-=amount; o.hit=G.time;
   if(o.hp<=0){
@@ -300,7 +308,7 @@ function damage(o,amount,bySide,by){
     if(by&&by.role)by.xp=(by.xp||0)+1;
     if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
     if(!bySide)relate(o.side,-.6);
-    if(o.role){G.sides[bySide].money+=unitStats(o.side,o.role).cost*C.economy.killShare;G.stats.kills[bySide]++;G.stats.lost[o.side]++;EV.fx('boom',o.x,o.y,C.units[o.role].type==='inf'?.5:1.2);}
+    if(o.role){G.sides[bySide].money+=unitStats(o.side,o.role).cost*(C.economy.killShare+tv(bySide,'killShare'));gainSci(bySide,unitBase(o.side,o.role).cost*TECH.science.kill);G.stats.kills[bySide]++;G.stats.lost[o.side]++;EV.fx('boom',o.x,o.y,C.units[o.role].type==='inf'?.5:1.2);}
     else if(o.type){o.ruined=true;o.build=0;o.by=bySide;EV.fx('boom',o.x,o.y,2);EV.changed();}
     else{EV.fx('boom',o.x,o.y,2);if(o.base)o.by=bySide;}
   }
@@ -309,7 +317,7 @@ function shoot(src,side,st,tg,dmgMul){
   const hit=(o,k)=>damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k,side,src);
   if(st.w==='art'){EV.shell(src.x,src.y,tg.x,tg.y);G.shells.push({x:tg.x,y:tg.y,t:.6,side,by:src.role?src.id:0,st:{dmg:st.dmg*dmgMul,splash:st.splash,w:st.w}});return;}
   EV.fx(st.w==='flame'?'flame':'shot',src.x,src.y,st.w==='gun'||st.w==='at'?2:1,tg.x,tg.y);
-  if(src.type&&C.buildings[src.type].tower&&bup(src,'fx')&&tg.role){if(st.w==='mg')tg.slow=G.time+1+2*bv(src,'fx');else if(st.w!=='art'){tg.burn=G.time+3;tg.burnDps=st.dmg*.4*bv(src,'fx');tg.burnBy=side;}}
+  if(src.type&&C.buildings[src.type].tower&&tg.role){const fx=bv(src,'fx')+tv(side,'twFx');if(fx){if(st.w==='mg')tg.slow=G.time+1+2*fx;else if(st.w!=='art'){tg.burn=G.time+3;tg.burnDps=st.dmg*.4*fx;tg.burnBy=side;}}}
   if(st.splash){const list=[];near(tg.x,tg.y,st.splash,o=>{if(hostile(side,sideOf(o))&&o!==tg&&typeOf(o)!=='air'&&C.matrix[st.w][typeOf(o)])list.push(o);});list.forEach(o=>hit(o,.5));EV.fx('hit',tg.x,tg.y,st.splash);}
   hit(tg,1);
 }
@@ -317,7 +325,7 @@ function shoot(src,side,st,tg,dmgMul){
 /* ---------- шаг симуляции ---------- */
 function step(dt){
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -333,7 +341,7 @@ function step(dt){
     const plantsBonus=C.sites.factory.prod*owned(s,'factory');
     const houses=ready(s).filter(b=>b.type==='house').reduce((a,b)=>a+.08*growth(b.lv-1),0);
     const works=b=>1+bv(b,'prod');
-    const speed=(1+Math.min(1,houses)+Math.min(.6,plantsBonus))*mod(s,'prod')*e.factor*(s>0?diff().prod:1);
+    const speed=(1+Math.min(1,houses)+Math.min(.6,plantsBonus))*mod(s,'prod')*e.factor*(s>0?diff().prod:1)*tm(s,'prodSpeed');
     const busy={};
     for(let i=0;i<side.queue.length;i++){
       const q=side.queue[i], from=C.units[q.role].from;
@@ -357,7 +365,10 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     let sm=eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35));
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
-    if(st.type==='tank'&&u.hp<u.max&&u.role!=='truck'&&G.time-(u.hit||-99)>6){const fix=(rmul(u.side,'special')-1)*.01+upV(ulv(u.side,u.role,'special'),.02);u.hp=Math.min(u.max,u.hp+u.max*fix*dt);}
+    if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
+      const cat=C.units[u.role].cat;
+      const fix=cat==='veh'?(rmul(u.side,'special')-1)*.01+upV(ulv(u.side,u.role,'special'),.02)+tv(u.side,'vehRegen'):cat==='sea'?tv(u.side,'seaRegen'):cat==='sup'&&tv(u.side,'escort')?.02:0;
+      u.hp=Math.min(u.max,u.hp+u.max*fix*dt);}
     if(st.type==='inf'&&transports.some(t=>t.side===u.side&&Math.hypot(t.x-u.x,t.y-u.y)<3))sm*=1.6;
     const range=st.range*(storm?C.weather.range:1)*(isNight()?.9:1);
     if(u.job)engineerStep(u,dt);
@@ -365,7 +376,9 @@ function step(dt){
     if(st.type==='air'&&airStep(u,st,dt))continue;
     if(u.guard)guardStep(u);
     if(u.unloadAt&&u.tx===null)unload(u);
-    if(u.role==='truck'){if(u.tx!==null&&(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4))u.tx=u.ty=null;continue;}
+    if(u.role==='truck'){
+      if(tv(u.side,'truckGun')&&(u.cd-=dt)<=0){const t=findTarget(u,u.side,'mg',4.5);if(t){u.cd=.5;u.fired=G.time;shoot(u,u.side,{dmg:7*rmul(u.side,'dmg'),w:'mg',splash:0},t,1);}else u.cd=.4;}
+      if(u.tx!==null&&(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4))u.tx=u.ty=null;continue;}
     let tg=u.tgRef;
     let focus=null;
     if(u.focus){focus=G.blds.find(b=>b.id===u.focus);if(!focus||focus.ruined||!hostile(u.side,focus.side)){delete u.focus;u.off=false;focus=null;}}
@@ -390,30 +403,30 @@ function step(dt){
   for(const b of G.blds){
     if(b.ruined)continue;
     const d=C.buildings[b.type], st=bldStats(b);
-    if(b.build>0){const eng=G.units.some(u=>u.side===b.side&&u.role==='engineer'&&Math.hypot(u.x-b.x,u.y-b.y)<5);b.build-=dt*eco[b.side].factor*(eng?2*rmul(b.side,'works'):1);if(b.build<=0){b.build=0;EV.changed(true);}continue;}
-    if(G.time-(b.hit||0)>6)b.hp=Math.min(st.hp,b.hp+st.hp*(.01+bv(b,'regen'))*dt);
+    if(b.build>0){const eng=G.units.some(u=>u.side===b.side&&u.role==='engineer'&&Math.hypot(u.x-b.x,u.y-b.y)<5);b.build-=dt*eco[b.side].factor*(eng?2*rmul(b.side,'works'):1)*tm(b.side,'buildSpeed');if(b.build<=0){b.build=0;EV.changed(true);}continue;}
+    if(G.time-(b.hit||0)>6)b.hp=Math.min(st.hp,b.hp+st.hp*(.01+bv(b,'regen')+tv(b.side,'bldRegen'))*dt);
     else if(bup(b,'regen'))b.hp=Math.min(st.hp,b.hp+st.hp*bv(b,'regen')*.4*dt);
-    if(d.heal)near(b.x,b.y,d.radius*(1+bv(b,'radius')),o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*dt);});
+    if(d.heal)near(b.x,b.y,d.radius*(1+bv(b,'radius')),o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*tm(b.side,'healMul')*dt);});
     if(d.tower&&(b.cd-=dt)<=0){
       const tg=findTarget(b,b.side,st.w,st.range*(inBlizzard(b.x,b.y)?C.weather.range:1));
-      if(tg){b.cd=1/st.rate;b.a=Math.atan2(tg.y-b.y,tg.x-b.x);const k=.5+.5*eco[b.side].factor;shoot(b,b.side,st,tg,k);if(Math.random()<bv(b,'barrel'))shoot(b,b.side,st,tg,k);}else b.cd=.3;
+      if(tg){b.cd=1/st.rate;b.a=Math.atan2(tg.y-b.y,tg.x-b.x);const k=.5+.5*eco[b.side].factor;shoot(b,b.side,st,tg,k);if(Math.random()<bv(b,'barrel')+tv(b.side,'twBarrel'))shoot(b,b.side,st,tg,k);}else b.cd=.3;
     }
   }
   /* родники лечат: сильно рядом и слабо всю пехоту владельца */
   const regen=SIDES.map(sd=>Math.min(.012,C.sites.spring.regen*owned(sd,'spring')));
   for(const u of G.units)if(u.hp>0&&u.hp<u.max&&regen[u.side]&&C.units[u.role].type==='inf')u.hp=Math.min(u.max,u.hp+u.max*regen[u.side]*dt);
-  for(const o of G.outposts)if(o.kind==='spring'&&o.owner>=0)near(o.x,o.y,6,u=>{if(u.role&&u.hp>0&&u.side===o.owner&&C.units[u.role].type!=='air')u.hp=Math.min(u.max,u.hp+C.sites.spring.heal*growth(o.lv-1)*dt);});
+  for(const o of G.outposts)if(o.kind==='spring'&&o.owner>=0)near(o.x,o.y,6,u=>{if(u.role&&u.hp>0&&u.side===o.owner&&C.units[u.role].type!=='air')u.hp=Math.min(u.max,u.hp+C.sites.spring.heal*growth(o.lv-1)*tm(o.owner,'springMul')*dt);});
   /* аванпосты: гарнизон и захват */
   G.outposts.forEach(o=>{
     if(o.owner>=0){
       if(G.time-(o.hit||0)>8)o.hp=Math.min(fortHp(o),o.hp+fortHp(o)*.02*dt);
       if(o.hp>0&&!o.down&&C.sites[o.kind].gun&&(o.cd-=dt)<=0){
-        const g=C.outpost, st={dmg:g.gunDmg*growth(o.lv-1)*(1+sv(o,'garrison')),w:'mg',splash:0};
-        const tg=findTarget(o,o.owner,'mg',(C.sites[o.kind].range||g.gunRange)*(1+sv(o,'reach'))); if(tg){o.cd=1/g.gunRate;shoot(o,o.owner,st,tg,1);}else o.cd=.4;
+        const g=C.outpost, st={dmg:g.gunDmg*growth(o.lv-1)*(1+sv(o,'garrison'))*tm(o.owner,'siteDmg'),w:'mg',splash:0};
+        const tg=findTarget(o,o.owner,'mg',(C.sites[o.kind].range||g.gunRange)*(1+sv(o,'reach'))*tm(o.owner,'siteReach')); if(tg){o.cd=1/g.gunRate;shoot(o,o.owner,st,tg,1);}else o.cd=.4;
       }
     }
     const n=[0,0,0];
-    near(o.x,o.y,C.capture.radius,u=>{if(u.role&&C.units[u.role].type!=='air')n[u.side]+=(C.units[u.role].capture??1)*rmul(u.side,'special');});
+    near(o.x,o.y,C.capture.radius,u=>{if(u.role&&C.units[u.role].type!=='air')n[u.side]+=(C.units[u.role].capture??1)*rmul(u.side,'special')*tm(u.side,'capture');});
     const here=SIDES.filter(i=>n[i]),s=here.length===1?here[0]:-1;
     if(s>=0&&s!==o.owner&&(o.owner<0||hostile(s,o.owner))){
       if(o.owner===0)alertAt(o.x,o.y,'Захватывают: '+siteTitle(o));
@@ -425,9 +438,14 @@ function step(dt){
     } else if(!here.length) o.cap=Math.max(0,o.cap-dt);
   });
   /* орудия баз */
-  for(const b of G.bases)if(b.hp>0&&(b.cd-=dt)<=0){
-    const g=C.baseGun, tg=findTarget(b,b.side,'mg',g.range);
-    if(tg){b.cd=1/g.rate;shoot(b,b.side,{dmg:g.dmg,w:'mg',splash:0},tg,1);}else b.cd=.4;
+  for(const b of G.bases)if(b.hp>0){
+    const regen=tv(b.side,'baseRegen');if(regen&&G.time-(b.hit||0)>8)b.hp=Math.min(b.max,b.hp+b.max*regen*dt);
+    if((b.cd-=dt)>0)continue;
+    const g=C.baseGun, range=g.range*tm(b.side,'baseRange'), dmg=g.dmg*tm(b.side,'baseDmg');
+    let w='mg',tg=null;
+    if(tv(b.side,'baseAA')){tg=findTarget(b,b.side,'aa',range*1.2);if(tg&&typeOf(tg)==='air')w='aa';else tg=null;}
+    tg??=findTarget(b,b.side,'mg',range);
+    if(tg){b.cd=1/g.rate;shoot(b,b.side,{dmg,w,splash:0},tg,1);}else b.cd=.4;
   }
   for(let i=G.shells.length-1;i>=0;i--){
     const sh=G.shells[i];
@@ -436,7 +454,7 @@ function step(dt){
     const by=sh.by?G.units.find(u=>u.id===sh.by):null;
     for(const o of list)damage(o,sh.st.dmg*C.matrix.art[typeOf(o)],sh.side,by);
     for(const o of G.outposts)if(o.kind==='bridge'&&!o.down&&Math.hypot(o.x-sh.x,o.y-sh.y)<4&&inMap(sh.x|0,sh.y|0)&&o.deck.includes(idx(sh.x|0,sh.y|0))){
-      o.dhp=(o.dhp??C.war.bridgeHp)-sh.st.dmg*(1-sv(o,'walls'));if(o.dhp<=0)setBridge(o,true,sh.side);}
+      o.dhp=(o.dhp??bridgeMax(o))-sh.st.dmg*(1-sv(o,'walls'));if(o.dhp<=0)setBridge(o,true,sh.side);}
     EV.fx('boom',sh.x,sh.y,sh.st.splash); G.shells.splice(i,1);
   }
   for(let i=G.units.length-1;i>=0;i--)if(G.units[i].hp<=0){G.stats.lost[G.units[i].side]+=G.units[i].cargo?.length||0;G.units.splice(i,1);EV.changed();}
@@ -449,7 +467,7 @@ function note(s,k,text){G.log.push({t:G.time|0,s,k,text});if(G.log.length>700)G.
 const siteTitle=o=>`${o.capital?'Столица':C.sites[o.kind].name} «${o.name}»`;
 function capture(o,s){
   const was=o.owner,i=G.outposts.indexOf(o),k=C.sites[o.kind];
-  o.owner=s;o.cap=0;o.stock=0;o.hp=fortHp(o);takeBuildings(o,s);
+  o.owner=s;o.cap=0;o.stock=0;o.hp=fortHp(o);takeBuildings(o,s);sciCapture(o,s);
   G.stats.cap[s][o.kind]=(G.stats.cap[s][o.kind]||0)+1; if(was>=0)G.stats.taken[was]++;
   const why=s===0?k.why:(G.ai[s].why[i]||k.why);
   if(!s&&was>0)relate(was,-7);
@@ -472,13 +490,15 @@ function checkEnd(dt){
   if(G.out[0])return finish(false,left[0]??-1,'Ваш штаб разрушен.');
   if(left.length===1)return finish(true,0,'Уничтожены штабы обоих противников.');
   /* удержание большинства объектов */
-  const need=Math.ceil(G.outposts.length*C.domination.share);
-  if(!warOn())return;
+  const need=domNeed(),hold=PACE().domTime;
+  if(!warOn()||G.time<warStart()+PACE().domDelay)return;
   const boss=left.find(s=>G.outposts.filter(o=>o.owner===s).length>=need);
   if(boss===undefined){if(G.dom){note(G.dom.s,'plan','Потеряно большинство объектов, отсчёт победы сброшен.');G.dom=null;}return;}
-  if(G.dom?.s!==boss){G.dom={s:boss,t:0};note(boss,'plan',`Занято большинство объектов (${need}+). Если удержать ${C.domination.time} с — победа.`);EV.toast(boss===0?`Удерживайте большинство ${C.domination.time} с — и победа`:`${fac(boss).name} близки к победе: отбейте объекты!`);}
-  if((G.dom.t+=dt)>=C.domination.time)finish(boss===0,boss,`Большинство объектов удержано ${C.domination.time} секунд.`);
+  if(G.dom?.s!==boss){G.dom={s:boss,t:0};note(boss,'plan',`Занято большинство объектов (${need}+). Если удержать ${hold} с — победа.`);EV.toast(boss===0?`Удерживайте большинство ${hold} с — и победа`:`${fac(boss).name} близки к победе: отбейте объекты!`);}
+  if((G.dom.t+=dt)>=hold)finish(boss===0,boss,`Большинство объектов удержано ${hold} секунд.`);
 }
+
+const domNeed=()=>Math.ceil(G.outposts.length*PACE().domShare);
 
 /* ---------- новая партия ---------- */
 const NAMES={
@@ -489,14 +509,14 @@ const NAMES={
   mine:['Глубокий','Медный','Чёрный','Старый','Железный','Дальний','Соляной','Угольный','Каменный'],
   spring:['Хрустальный','Тёплый','Серебряный','Живой','Лесной','Звонкий'],
   bridge:['Северный','Каменный','Горбатый','Дальний','Старый','Ледяной']};
-function newGame({faction,difficulty,seed,template,campaign=1,carry,fog,phases:ph}){
+function newGame({faction,difficulty,seed,template,campaign=1,carry,fog,phases:ph,pace}){
   const m=generateMap(seed,template);
   const others=Object.keys(C.factions).filter(f=>f!==faction);
   others.splice(seed%others.length,1);                       // двое противников из трёх оставшихся
   const styles=seed%2?['assault','holder']:['holder','assault'];
-  const side=(f,style)=>({faction:f,style,money:C.start.money,queue:[],levels:{},research:{}});
+  const side=(f,style)=>({faction:f,style,money:C.start.money,queue:[],levels:{},research:{},sci:C.tech.science.start,tech:[],quests:[],sciSpent:0});
   const zero=()=>[0,0,0];
-  G={seed,template:m.template,difficulty,campaign,time:0,day:1,uid:0,aiT:1,over:null,winner:null,why:'',dom:null,log:[],out:[false,false,false],
+  G={seed,pace:pace||'long',stage:0,template:m.template,difficulty,campaign,time:0,day:1,uid:0,aiT:1,over:null,winner:null,why:'',dom:null,log:[],out:[false,false,false],
     sides:[side(faction,'assault'),side(others[0],styles[0]),side(others[1],styles[1])],
     stats:{kills:zero(),lost:zero(),made:zero(),built:zero(),taken:zero(),cap:[{},{},{}]},
     bases:m.bases.map((p,i)=>({id:-1-i,base:true,side:i,x:p.x+.5,y:p.y+.5,hp:C.baseHp,max:C.baseHp,cd:0})),
@@ -505,7 +525,7 @@ function newGame({faction,difficulty,seed,template,campaign=1,carry,fog,phases:p
     weather:{next:C.weather.first,left:0,x:0,y:0,vx:0,vy:0}, ai:SIDES.map(()=>({wave:0,last:0,why:{},job:{},op:null,cool:0,said:{}}))};
   if(carry){G.sides[0].levels=carry.levels;G.sides[0].research=carry.research;}
   if(m.duel){G.out[2]=true;G.bases[2].hp=0;G.bases[2].unused=true;}
-  setMap(m);warState();ensureDecks();
+  setMap(m);warState();techState();ensureDecks();
   for(const s of SIDES)if(!G.out[s]){const b=G.bases[s];for(let i=0;i<5;i++){const u=spawnUnit(s,i>2?'ski':'rifle',b.x+(i-2),b.y+1);u.ax=u.x;u.ay=u.y;}}
   updateVision();
   for(const s of [1,2])if(!G.out[s])note(s,'plan',`Характер: ${C.styles[G.sides[s].style].name.toLowerCase()}. Задача: ${C.styles[G.sides[s].style].plan}.`);
