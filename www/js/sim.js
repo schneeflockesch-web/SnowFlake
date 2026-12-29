@@ -359,7 +359,7 @@ function shoot(src,side,st,tg,dmgMul){
 /* ---------- шаг симуляции ---------- */
 function step(dt){
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);peopleStep(dt);peaceStep(dt);auraStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;

@@ -76,7 +76,7 @@ function aiRaid(s,units,enemy,mem,free,take){
   let grp=units.filter(u=>mem.job[u.id]==='raid');
   if(grp.length){
     take(grp);
-    if(G.time>mem.raidEnd){for(const u of grp)mem.job[u.id]='wait';mem.raidT=G.time+cfg.every;return;}
+    if(G.time>mem.raidEnd){for(const u of grp)mem.job[u.id]='wait';mem.raidT=G.time+cfg.every*(s&&typeof temperOf==='function'?temperOf(s).raid:1);return;}
     const c=grp[0],truck=enemy.filter(u=>u.role==='truck'&&Math.hypot(u.x-c.x,u.y-c.y)<28)[0];
     const lag=grp.filter(u=>!u.tgRef&&u.tx===null);
     const goal=truck||mem.raidGoal;if(goal&&(truck?grp.filter(u=>!u.tgRef):lag).length)order(truck?grp.filter(u=>!u.tgRef):lag,goal.x,goal.y);
@@ -118,7 +118,8 @@ function command(s,units,enemy,mem){
   const free=()=>units.filter(u=>!taken.has(u)&&!u.tgRef&&(!job(u)||job(u)==='wait'||(idle(u)&&!job(u).startsWith('g:')&&job(u)!=='op'&&job(u)!=='raid')));
   const take=grp=>{grp.forEach(u=>taken.add(u));return grp;};
   const long=G.pace==='long',stage=stageNo(),tempo=C.pace.ops[Math.max(0,stage-1)];
-  const guard=st.guard+(long?1:0);
+  const temper=s&&typeof temperOf==='function'?temperOf(s):{ratio:1,guard:0,raid:1};
+  const guard=st.guard+(long?1:0)+temper.guard;
 
   /* 1. оборона: штаб и самые ценные объекты под ударом */
   const threats=[home,...mine].map(p=>({p,foe:enemy.filter(u=>dist(u,p)<10)})).filter(t=>t.foe.length)
@@ -197,7 +198,7 @@ function command(s,units,enemy,mem){
     const ready=army.filter(u=>dist(u,point)<9);
     const def=power(enemy.filter(u=>dist(u,target)<14));
     const wait=long?tempo.gather:0;
-    if(ready.length>=Math.min(d.attackAt,army.length)*.7&&power(ready)>=st.ratio*def+300&&G.time-op.since>=wait||G.time-op.since>Math.max(75,wait+45)){
+    if(ready.length>=Math.min(d.attackAt,army.length)*.7&&power(ready)>=st.ratio*temper.ratio*def+300&&G.time-op.since>=wait||G.time-op.since>Math.max(75,wait+45)){
       if(army.length<(long?4:6))return end('Операция отменена: собралось слишком мало войск.',30);
       op.stage='go';op.from=power(army);send(army,target,'op',op.reason);
       note(s,'plan',`Выступаем: ${army.length} бойцов и машин идут на ${SITE_NAME(target)}.`);

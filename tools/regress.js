@@ -1,6 +1,6 @@
 /* Регрессия: захватить объект → получить вражескую башню → снести её → захватить следующую. */
 const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert');
-const code=['config','techdata','map','sim','eco','people','orders','war','forces','tech','ai'].map(f=>fs.readFileSync(path.join(__dirname,'../www/js',f+'.js'),'utf8')).join('\n');
+const code=['config','techdata','map','sim','eco','people','orders','commanders','war','forces','tech','ai'].map(f=>fs.readFileSync(path.join(__dirname,'../www/js',f+'.js'),'utf8')).join('\n');
 vm.runInNewContext(code+`
 newGame({faction:'ru',difficulty:'easy',seed:7,template:'plain',phases:{recon:0,prepare:0}});
 for(const s of G.sides)s.tech=Object.keys(NODES);

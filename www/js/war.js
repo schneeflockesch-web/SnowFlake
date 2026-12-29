@@ -194,7 +194,8 @@ function endPact(why,done){
 /* игрок рвёт договор раньше срока — это помнят все */
 function breakPact(){
   if(!G.pact||G.pact.a!==0)return false;
-  const b=G.pact.b;relate(b,-45);relate(b===1?2:1,-15);endPact('вы его нарушили');return true;
+  const b=G.pact.b;relate(b,-45);relate(b===1?2:1,-15);endPact('вы его нарушили');
+  if(typeof cmdSay==='function'){grudge(b,0,10);cmdSay(b,'betray',true);}return true;
 }
 /* обмен: игрок платит припасы, обе стороны получают по уровню исследования */
 function trade(s){

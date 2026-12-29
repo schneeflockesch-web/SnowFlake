@@ -228,8 +228,8 @@ function dipHtml(){
   for(const s of [1,2]){
     if(G.out[s])continue;
     const pact=G.pact&&!G.pact.a&&G.pact.b===s,r=Math.round(G.rel[s]);
-    const k=strength(s)/Math.max(1,strength(0));
-    h+=`<div class="col"><small><b style="color:${LIGHT[s]}">${fac(s).name}</b> · отношения ${r>0?'+':''}${r} (${relWord(r)})<br><span class="mute">${k>1.25?'сильнее вас':k<.8?'слабее вас':'равны вам по силе'}${pact?` · договор ещё ${clockLeft(G.pact.until-G.time)}`:''}</span></small>`;
+    const k=strength(s)/Math.max(1,strength(0)),c=cmdOf(s);
+    h+=`<div class="col"><small><b style="color:${LIGHT[s]}">${cmdName(s)}</b> · ${temperOf(s).name}, ${moodText(c.anger[0])}<br><span class="mute">${temperOf(s).hint}</span><br>${fac(s).name} · отношения ${r>0?'+':''}${r} (${relWord(r)})<br><span class="mute">${k>1.25?'сильнее вас':k<.8?'слабее вас':'равны вам по силе'}${pact?` · договор ещё ${clockLeft(G.pact.until-G.time)}`:''}</span></small>`;
     if(pact)h+=`<button data-act="breakpact"><span>Нарушить договор<i>отношения сильно испортятся</i></span></button>`;
     for(const [kind,name,hint] of [['truce','Перемирие',`${pactTime()} с без боёв`],['ally','Союз против лидера','вместе против третьей стороны'],['trade','Обмен','вы получаете технологию']]){
       const why=cantPropose(s,kind);

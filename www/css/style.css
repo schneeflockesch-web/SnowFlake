@@ -203,3 +203,9 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
 #app.full #bPause2,#app.full #bTech2{display:inline-flex}
 #app.full #fullinfo{display:block;background:#0a1826cc;border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:12.5px;pointer-events:none;font-variant-numeric:tabular-nums}
 #fullinfo svg.i{width:14px;height:14px;vertical-align:-2px;color:var(--ice)}
+
+/* сообщения командиров */
+#msg{display:none;flex-wrap:wrap;gap:6px;align-self:stretch;max-width:460px;background:var(--glass);border:1px solid var(--ice);border-radius:var(--r);padding:7px 8px;box-shadow:var(--shadow);font-size:13px}
+#msg span,#msg p{flex:1 1 100%}#msg small{color:var(--mute)}
+#msg button{min-height:34px;padding:3px 12px;font-size:12.5px;flex:1}#msg button[data-act="msgclose"]{flex:0}
+#app.full #msg{font-size:12px}
