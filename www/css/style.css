@@ -169,6 +169,11 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
 @media (min-width:900px){#brand{display:block}.chip{font-size:13px}}
 @media (max-width:420px){#dlg{padding:14px}}
 
+@media (orientation:portrait){
+ #list.detail{flex-direction:column;overflow-y:auto}
+ #list.detail>.info,#list.detail>.col{flex:0 0 auto;width:100%;overflow:visible}
+}
+
 /* меню спрятано: вся площадь отдана карте */
 #bPause2{display:none}
 #app.full,#app.full.closed{grid-template:"view" minmax(0,1fr) / minmax(0,1fr)}

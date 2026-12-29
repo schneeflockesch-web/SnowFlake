@@ -1,6 +1,6 @@
 /* Прогон боёв без экрана: все три стороны под управлением ИИ. */
 const fs=require('fs'),vm=require('vm'),path=require('path');
-const code=['config','techdata','map','sim','eco','war','forces','tech','ai'].map(f=>fs.readFileSync(path.join(__dirname,'../www/js',f+'.js'),'utf8')).join('\n');
+const code=['config','techdata','map','sim','eco','people','war','forces','tech','ai'].map(f=>fs.readFileSync(path.join(__dirname,'../www/js',f+'.js'),'utf8')).join('\n');
 vm.runInNewContext(code+`
 let k=0;
 for(const template of Object.keys(TEMPLATES))for(const difficulty of (ONLY?[ONLY]:['easy','medium','hard'])){

@@ -40,7 +40,7 @@ function bldStats(b){
     rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0)),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
 }
 const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:C.buildings[b.type].name;
-const bldCost=(s,type)=>Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
+const bldCost=(s,type)=>type==='checkpoint'?cpCost(s):Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
 const bldUpCost=b=>Math.round(C.buildings[b.type].cost*mod(b.side,'cost')*.7*Math.pow(C.upgrade.costGrowth,b.lv));
 const unitUpCost=(s,role,k)=>Math.round(unitBase(s,role).cost*.9*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,ulv(s,role,k)));
 const researchCost=(s,k)=>Math.round(C.research[k].base*Math.pow(C.upgrade.costGrowth,rlv(s,k)));
@@ -52,7 +52,7 @@ const units_of=s=>{const a=[];for(const u of G.units)if(u.side===s){a.push(u);if
 function economy(s){
   const E=C.economy, sup=C.supply, mine=ready(s);
   let inc=E.baseIncome, prod=sup.base, use=0, pop=C.pop.base;
-  for(const o of G.outposts)if(o.owner===s){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g*tm(s,'siteIncome');prod+=k.supply*g*tm(s,'siteSupply');pop+=k.pop||0;}
+  for(const o of G.outposts)if(o.owner===s){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g*tm(s,'siteIncome')*(k.pop&&o.trust?.7+o.trust[s]*.006:1);prod+=k.supply*g*tm(s,'siteSupply');pop+=k.pop||0;}
   for(const b of mine){const g=growth(b.lv-1)*(1+bv(b,'eff'));
     if(b.type==='port'){inc+=E.portIncome*g;prod+=sup.port*g;}
     if(b.type==='warehouse')prod+=sup.warehouse*g;
@@ -116,6 +116,7 @@ function roadSlots(x,y,n){
 }
 function rebuildOcc(){MAP.occ.fill(0);for(const b of G.blds){const n=C.buildings[b.type].size;for(let y=0;y<n;y++)for(let x=0;x<n;x++)MAP.occ[idx(b.tx+x,b.ty+y)]=1;}}
 function canPlace(s,type,tx,ty){
+  if(type==='checkpoint')return canPlacePost(s,tx,ty);
   const n=C.buildings[type].size;
   const lk=locked(s,'bld:'+type);if(lk)return lockText(lk);
   if(G.phases&&phaseNo()<2&&(C.buildings[type].tower||type==='airfield'||type==='port'))return 'откроется в фазе «Оборона и логистика»';
@@ -140,6 +141,7 @@ function canPlace(s,type,tx,ty){
 /* ---------- действия (общие для игрока и ИИ) ---------- */
 function pay(s,c){if(G.sides[s].money<c)return false;G.sides[s].money-=c;return true;}
 function build(s,type,tx,ty){
+  if(type==='checkpoint')return buildPost(s,tx,ty);
   const c=bldCost(s,type);
   const need=bldRes(s,type);
   if(canPlace(s,type,tx,ty)||!hasRes(s,need)||!pay(s,c))return null;
@@ -331,7 +333,7 @@ function shoot(src,side,st,tg,dmgMul){
 /* ---------- шаг симуляции ---------- */
 function step(dt){
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);peopleStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;

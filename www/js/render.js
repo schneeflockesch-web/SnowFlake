@@ -698,7 +698,7 @@ function drawWorld(dt,alpha){
     ctx.globalAlpha=1;
     for(const u of G.units)if(C.units[u.role].type!=='air'&&(u.x!==u.px||u.y!==u.py)&&Math.random()<dt*(C.units[u.role].type==='tank'?9:3)&&onScreen(u.x,u.y)&&!hidden(u)){const p=R.feet.get(),veh=C.units[u.role].type==='tank';p.k=veh?'tread':'';p.r=u.a;p.x=u.x+(veh?0:(Math.random()-.5)*.3);p.y=u.y+(veh?0:.2);p.t=veh?10:6;}
   }
-  drawTraces();G.outposts.forEach(drawSite);
+  drawTraces();G.outposts.forEach(drawSite);(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();
   for(const o of G.outposts)if(o.owner>=0&&o.kind==='post'&&onScreen(o.x,o.y,4)){circle(o.x+1.5,o.y+1.1,.22,'#4a3a2e');flames(o.x+1.5,o.y+1.15,.28);}G.bases.forEach(drawBase);G.blds.forEach(drawBuilding);
   for(const u of G.units){
     drawUnit(u,alpha);

@@ -3,6 +3,11 @@
 const snowCap=(x,y,w,h)=>{rect(x,y,w,h,'#f7fbff');rect(x,y+h-.04,w,.04,'#c3d9ee');};
 const gable=(x,y,w,h,c,lit)=>{tri(x-.08,y+h,x+w/2,y,x+w+.08,y+h,c);tri(x-.08,y+h,x+w/2,y,x+w/2,y+h,lit);tri(x+w*.18,y+h*.55,x+w/2,y,x+w*.82,y+h*.55,'#f7fbff');};
 const PAINT={
+  checkpoint(x,y,col){
+    for(let i=0;i<4;i++){const bx=x+.05+i*.28;oval2(bx,y+.92,.19,.13,'#9a8c66');oval2(bx,y+.88,.13,.07,'#f4f9fc');}
+    rect(x+.05,y-.05,.62,.62,'#8a6342');rect(x+.24,y+.2,.2,.37,'#2b231c');gable(x+.05,y-.38,.62,.34,'#4a5a66','#617484');
+    for(let i=0;i<6;i++)rect(x+.05+i*.18,y+.64,.18,.13,i%2?'#f4f9fc':'#d3453a');circle(x+.05,y+.7,.11,'#2b3338');rect(x+.78,y,.3,.2,col);seg(x+.78,y+.6,x+.78,y,'#3b332b',.05);
+  },
   oil(x,y,col){
     rect(x+.06,y+.2,1.72,1.55,'#5b636a');rect(x+.1,y+.24,1.64,1.47,'#8b949b');
     for(const [cx,cy,r] of [[x+.55,y+.68,.43],[x+1.35,y+.95,.38]]){oval2(cx+.12,cy+.42,r,r*.45,SHADOW);rect(cx-r,cy-.28,r*2,.62,'#c6d0d6');rect(cx+r*.3,cy-.28,r*.7,.62,'#8d9aa3');oval2(cx,cy+.34,r,r*.38,'#9ba7ae');oval2(cx,cy-.28,r,r*.42,'#eef5fa');oval2(cx,cy-.28,r*.3,r*.14,'#6f7c85');rect(cx-r,cy-.02,r*2,.1,col);}

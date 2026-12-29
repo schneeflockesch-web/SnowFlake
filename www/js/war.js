@@ -21,6 +21,7 @@ function updateVision(){
         const dx=cx*VC+VC/2-x,dy=cy*VC+VC/2-y;if(dx*dx+dy*dy<=rr)v[cy*VW+cx]=1;}
   };
   const K=SIDES.map(s=>night?Math.min(1,WAR.nightSight+tv(s,'nightSight')):1),wide=SIDES.map(s=>tm(s,'sight'));
+  for(const p of G.posts||[])if(p.hp>0)see(p.side,p.x,p.y,10*K[p.side]);
   for(const u of G.units)see(u.side,u.x,u.y,sightOf(u,K[u.side]));
   for(const b of G.blds)if(!b.ruined)see(b.side,b.x,b.y,10*K[b.side]*wide[b.side]);
   for(const o of G.outposts)if(o.owner>=0)see(o.owner,o.x,o.y,(o.kind==='bridge'?12:11)*K[o.owner]*wide[o.owner]);

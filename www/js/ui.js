@@ -6,6 +6,7 @@ const TARGETS={inf:'пехота',tank:'танки',air:'авиация',struct:
 const sel={units:new Set(),obj:null,place:null,rally:null,
   clear(){this.units.clear();this.obj=null;this.place=null;this.rally=null;},
   objects(){const o=this.obj;if(!o||!G)return [];
+    if(o.kind==='post')return [{x:o.ref.x,y:o.ref.y,r:1.3,range:C.checkpoint.range}];
     if(o.kind==='bld'){const b=o.ref,d=C.buildings[b.type];return [{x:b.x,y:b.y,r:d.size/2,range:d.tower?bldStats(b).range:d.radius}];}
     if(o.kind==='outpost')return [{x:o.ref.x,y:o.ref.y,r:siteR(o.ref),range:o.ref.owner>=0&&C.sites[o.ref.kind].gun?C.outpost.gunRange:0}];
     if(o.kind==='base')return [{x:o.ref.x,y:o.ref.y,r:2,range:C.baseGun.range}];
@@ -82,6 +83,7 @@ function catalog(){
   return h;
 }
 function details(){
+  if(sel.obj.kind==='post')return postDetails(sel.obj.ref);
   const o=sel.obj,r=o.ref,m=G.sides[0].money;
   let h='<div class="info">',btns='<div class="col"><button data-act="desel"><span>✕ Закрыть</span></button>';
   if(o.kind==='bld'){
@@ -100,8 +102,9 @@ function details(){
   } else if(o.kind==='outpost'){
     const k=C.sites[r.kind],who=ownerText(r.owner),inf=r.kind==='post'||r.kind==='town'||r.kind==='village';
     h+=`<h3>${r.capital?'Столица':k.name} «${r.name}»</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr></table>
-    <div class="mute">Захват: войска в круге без врагов, ${C.capture.time} с.${r.owner===0&&inf?' Пока объект выбран, новая пехота выходит здесь.':''}${r.owner===0&&r.kind==='factory'?' Пока завод выбран, новая техника выходит здесь.':''}${r.down?'<br><b class="bad">Мост взорван: переправы нет.</b>':''}</div>`;
+    ${settled(r)&&r.owner===0?`<div>Жителей: ${r.pop||0} · доверие <b>${Math.round(trustOf(r,0))}</b> — ${moodWord(trustOf(r,0))}</div>`:''}<div class="mute">Захват: войска в круге без врагов, ${C.capture.time} с.${r.owner===0&&inf?' Пока объект выбран, новая пехота выходит здесь.':''}${r.owner===0&&r.kind==='factory'?' Пока завод выбран, новая техника выходит здесь.':''}${r.down?'<br><b class="bad">Мост взорван: переправы нет.</b>':''}</div>`;
     if(r.kind==='bridge')btns+=`<button data-act="sendeng"><span>${r.down?'🔧 Починить':'💥 Взорвать'}<i>послать сапёра</i></span><em>${engCost(r.down?'fix':'blow')}</em></button>`;
+    if(r.owner===0&&settled(r))btns+=villageBtns(r);
     if(r.owner===0){btns+=upBtn('data-act="fort"','Улучшить',k.gun?'доход и гарнизон':'доход и лечение',fortCost(r),m);
       if(r.kind!=='spring'&&r.kind!=='bridge')btns+=`<button data-act="trainhere"><span>${inf?'Нанять пехоту здесь':'Выпускать технику здесь'}</span></button>`;}
   } else if(o.kind==='base'){
@@ -115,8 +118,10 @@ function details(){
 function renderPanel(){
   if(!G)return;dirty=false;renderTabs();
   if(sel.obj&&sel.obj.ref.hp<=0&&sel.obj.kind==='unit')sel.obj=null;
+  if(sel.obj&&sel.obj.kind==='post'&&!(G.posts||[]).includes(sel.obj.ref))sel.obj=null;
   if(sel.obj&&sel.obj.kind==='bld'&&!G.blds.includes(sel.obj.ref))sel.obj=null;
   const el=$('list'),h=sel.obj?details():catalog(),l=el.scrollLeft,t=el.scrollTop;
+  el.classList.toggle('detail',!!sel.obj);
   if(el._h!==h){setHtml(el,h);el.scrollLeft=l;el.scrollTop=t;}
 }
 function renderStats(){
@@ -249,6 +254,7 @@ function pickAt(x,y){
   for(const u of G.units){const d=Math.hypot(u.x-x,u.y-y);if(d<bd&&(u.side===0||canSee(0,u.x,u.y))){bd=d;best={kind:'unit',ref:u};}}
   if(best)return best;
   const b=G.blds.find(b=>{const n=C.buildings[b.type].size;return x>=b.tx-.2&&y>=b.ty-.2&&x<=b.tx+n+.2&&y<=b.ty+n+.2;});if(b)return {kind:'bld',ref:b};
+  const cp=(G.posts||[]).find(p=>Math.hypot(p.x-x,p.y-y)<Math.max(1.4,slack));if(cp)return {kind:'post',ref:cp};
   const base=G.bases.find(b=>Math.hypot(b.x-x,b.y-y)<2.2);if(base)return {kind:'base',ref:base};
   const o=siteAt(x,y,slack);if(o)return {kind:'outpost',ref:o};
   return null;
@@ -267,7 +273,7 @@ function tap(sx,sy){
     if(sel.units.has(u.id))for(const o of G.units){if(fighter(o)&&Math.hypot(o.x-u.x,o.y-u.y)<6)sel.units.add(o.id);}
     else{sel.clear();sel.units.add(u.id);}
   } else if(sel.units.size&&!(hit?.kind==='bld'&&(hit.ref.side===0||hit.ref.ruined))){
-    giveOrder(x,y,hit&&hit.kind!=='bld'&&hit.kind!=='unit'?hit:null,hit&&(hit.kind==='unit'||hit.kind==='bld')?hit:null);
+    giveOrder(x,y,hit&&hit.kind!=='bld'&&hit.kind!=='unit'&&hit.kind!=='post'?hit:null,hit&&(hit.kind==='unit'||hit.kind==='bld')?hit:null);
   } else {sel.clear();sel.obj=hit;trainAt=hit?.kind==='outpost'&&hit.ref.owner===0?G.outposts.indexOf(hit.ref):-1;
     if(trainAt>=0&&hit.ref.kind==='factory')tab='veh';if(hit){$('app').classList.remove('closed');requestAnimationFrame(resize);}}
   refresh();
@@ -276,7 +282,7 @@ function showTip(html,x,y){const t=$('tip');t.innerHTML=html;t.style.display='bl
 const hideTip=()=>$('tip').style.display='none';
 function tipAt(el,x,y){
   if(el===cv){const [wx,wy]=toWorld(x,y),h=pickAt(wx,wy);if(!h)return false;const r=h.ref;
-    showTip(h.kind==='unit'?unitTip(r.side,r.role):h.kind==='bld'?bldTip(r.side,r.type):h.kind==='base'?`<b>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</b><br>HP ${fmt(r.hp)}`:`<b>${C.sites[r.kind].name} «${r.name}»</b><br>${ownerText(r.owner)}<br>${siteBonus(r).join(' · ')}`,x,y);return true;}
+    showTip(h.kind==='post'?`<b>Блокпост</b><br>${r.side?fac(r.side).name:'ваш'} · ${fmt(r.hp)}`:h.kind==='unit'?unitTip(r.side,r.role):h.kind==='bld'?bldTip(r.side,r.type):h.kind==='base'?`<b>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</b><br>HP ${fmt(r.hp)}`:`<b>${C.sites[r.kind].name} «${r.name}»</b><br>${ownerText(r.owner)}<br>${siteBonus(r).join(' · ')}`,x,y);return true;}
   const sq=el.closest?.('[data-sq]');if(sq&&G){assignSquad(+sq.dataset.sq);return true;}
   const c=el.closest?.('[data-unit],[data-bld]');if(!c||!G)return false;
   showTip(c.dataset.unit?unitTip(0,c.dataset.unit):bldTip(0,c.dataset.bld),x,y);return true;
