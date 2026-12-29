@@ -23,19 +23,20 @@ const ulv=(s,role,k)=>G.sides[s].levels[role]?.[k]||0;
 function unitStats(s,role){
   const b=unitBase(s,role), inf=b.type==='inf', cat=b.cat;
   const t=k=>tm(s,cat+k);                    /* бонусы дерева технологий для этого рода войск */
+  const side=G.sides[s];
   return {
     hp: b.hp*growth(ulv(s,role,'hp'))*mod(s,'hp')*(role==='tank'?mod(s,'tankHp'):1)*(role==='heavy'?mod(s,'tankHp')*mod(s,'heavyHp'):1)*rmul(s,'hp')*aiHp(s)*t('Hp'),
-    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg'),
+    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg')*(inf?(side.arms||1)*(side.hungry?.85:1):1),
     rate: b.rate*(1+C.upgrade.rateMax*soft(ulv(s,role,'rate')))*mod(s,'rate')*rmul(s,'rate'),
     range: b.range*(1+C.upgrade.rangeMax*soft(ulv(s,role,'range')))*mod(s,'range')*rmul(s,'range')*t('Range'),
-    speed: b.speed*mod(s,'speed')*rmul(s,'speed')*t('Speed'),
+    speed: b.speed*mod(s,'speed')*rmul(s,'speed')*t('Speed')*(!inf&&side.noFuel?.7:1),
     sight: b.sight*(1+tv(s,'sight')+tv(s,cat+'Sight')+(role==='recon'?tv(s,'reconSight'):0)), splash:b.splash||0, w:b.w, type:b.type,
     cost: Math.round(b.cost*mod(s,'cost')*(inf?mod(s,'infCost'):1)*(1-Math.min(.4,tv(s,cat+'Cost')))), time:b.time, supply:b.supply
   };
 }
 function bldStats(b){
   const d=C.buildings[b.type], s=b.side, g=growth(b.lv-1), tw=d.tower;
-  return {hp:d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg'):1),
+  return {hp:d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg')*(G.sides[s].arms||1):1),
     rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0)),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
 }
 const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:C.buildings[b.type].name;
@@ -140,7 +141,9 @@ function canPlace(s,type,tx,ty){
 function pay(s,c){if(G.sides[s].money<c)return false;G.sides[s].money-=c;return true;}
 function build(s,type,tx,ty){
   const c=bldCost(s,type);
-  if(canPlace(s,type,tx,ty)||!pay(s,c))return null;
+  const need=bldRes(s,type);
+  if(canPlace(s,type,tx,ty)||!hasRes(s,need)||!pay(s,c))return null;
+  takeRes(s,need);
   const b={id:++G.uid,side:s,type,tx,ty,x:tx+C.buildings[type].size/2,y:ty+C.buildings[type].size/2,lv:1,build:C.buildings[type].build,spent:c,cd:0,ruined:false,rally:null};
   b.hp=bldStats(b).hp; G.blds.push(b); G.stats.built[s]++; note(s,'build',`Построено: ${bldName(b)}.`); rebuildOcc(); EV.changed(); return b;
 }
@@ -150,7 +153,7 @@ function upgradeBld(b){
   const before=bldStats(b).hp; b.spent+=c; b.lv++; b.hp+=bldStats(b).hp-before; EV.changed(); return true;
 }
 function repairBld(b){const c=Math.round(b.spent*.4);if(!b.ruined||!pay(b.side,c))return false;b.ruined=false;b.build=C.buildings[b.type].build;b.hp=bldStats(b).hp;EV.changed();return true;}
-function sellBld(b){G.sides[b.side].money+=Math.floor(b.spent*C.sellRefund*(b.ruined?.3:1));G.blds.splice(G.blds.indexOf(b),1);rebuildOcc();EV.changed();}
+function sellBld(b){if(!b.ruined&&!C.buildings[b.type].noWood)takeRes(b.side,{wood:Math.floor(C.buildings[b.type].cost*C.res.bldWood*.5)},1);G.sides[b.side].money+=Math.floor(b.spent*C.sellRefund*(b.ruined?.3:1));G.blds.splice(G.blds.indexOf(b),1);rebuildOcc();EV.changed();}
 function sellUnit(u){G.sides[u.side].money+=Math.floor(unitStats(u.side,u.role).cost*C.sellRefund*u.hp/u.max);G.units.splice(G.units.indexOf(u),1);EV.changed();}
 function upgradeUnit(s,role,k){
   if(!pay(s,unitUpCost(s,role,k)))return false;
@@ -173,10 +176,13 @@ function canProduce(s,role){
   if(lv<u.need&&!(role==='heavy'&&port&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
   const q=G.sides[s].queue, count=units_of(s).filter(x=>x.role!=='truck').length+q.length;
   if(count>=Math.min(economy(s).pop,C.limits.unitsPerSide+tv(s,'unitCap')))return 'достигнут лимит войск';
+  const no=lacks(s,unitRes(s,role));if(no.length)return 'не хватает: '+no.map(k=>RES[k].name).join(', ');
   return '';
 }
 function produce(s,role,outpostIndex){
+  const need=unitRes(s,role);
   if(canProduce(s,role)||!pay(s,unitStats(s,role).cost))return false;
+  takeRes(s,need);
   const o=G.outposts[outpostIndex], at=o&&o.owner===s&&canRally(o,role)?outpostIndex:-1;
   G.sides[s].queue.push({role,left:C.units[role].time,at}); G.stats.made[s]++; EV.changed(); return true;
 }
@@ -325,7 +331,7 @@ function shoot(src,side,st,tg,dmgMul){
 /* ---------- шаг симуляции ---------- */
 function step(dt){
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -514,7 +520,7 @@ function newGame({faction,difficulty,seed,template,campaign=1,carry,fog,phases:p
   const others=Object.keys(C.factions).filter(f=>f!==faction);
   others.splice(seed%others.length,1);                       // двое противников из трёх оставшихся
   const styles=seed%2?['assault','holder']:['holder','assault'];
-  const side=(f,style)=>({faction:f,style,money:C.start.money,queue:[],levels:{},research:{},sci:C.tech.science.start,tech:[],quests:[],sciSpent:0});
+  const side=(f,style)=>({faction:f,style,money:C.start.money,res:{...C.res.start},queue:[],levels:{},research:{},sci:C.tech.science.start,tech:[],quests:[],sciSpent:0});
   const zero=()=>[0,0,0];
   G={seed,pace:pace||'long',stage:0,template:m.template,difficulty,campaign,time:0,day:1,uid:0,aiT:1,over:null,winner:null,why:'',dom:null,log:[],out:[false,false,false],
     sides:[side(faction,'assault'),side(others[0],styles[0]),side(others[1],styles[1])],

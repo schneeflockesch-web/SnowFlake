@@ -501,6 +501,7 @@ function drawBuilding(b){
   oval2(b.x+.2,b.y+.3,n*.62,n*.5,'#8a867755');
   ctx.globalAlpha=b.build>0?.55:1;
   if(b.ruined){rect(x,y+.2,s,s-.2,'#5d6164');for(let i=0;i<6;i++)rect(x+((i*37)%9)/10*s,y+((i*53)%7)/8*s,s*.3,s*.14,i%2?'#383e42':'#8b8f8e');}
+  else if(PAINT[b.type]){PAINT[b.type](x,y,col);}
   else if(d.tower){
     for(let i=0;i<10;i++){const a=i*.628;oval2(b.x+Math.cos(a)*.45,b.y+Math.sin(a)*.4,.18,.12,'#8f8567');oval2(b.x+Math.cos(a)*.43,b.y+Math.sin(a)*.37,.11,.05,'#dbe0dd');}
     circle(b.x,b.y,.33,'#686e68');

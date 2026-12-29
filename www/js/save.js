@@ -1,10 +1,11 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=7;                        // 7 — дерево технологий, наука, темп партии
+const SAVE_VERSION=8;                        // 8 — топливо, еда, дерево                        // 7 — дерево технологий, наука, темп партии
 const MIGRATIONS={
   4:data=>{data.saveVersion=5;return data;},       // новые поля добавит warState() при загрузке
   5:data=>{data.saveVersion=6;data.game.phases={recon:0,prepare:0};return data;}, // идущий бой продолжается без подготовки
-  6:data=>{data.saveVersion=7;data.game.pace='normal';return data;} // науку и открытия выдаст techState()
+  6:data=>{data.saveVersion=7;data.game.pace='normal';return data;}, // науку и открытия выдаст techState()
+  7:data=>{data.saveVersion=8;for(const s of data.game.sides)s.res={...BALANCE_CONFIG.res.start};return data;}
 };
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={

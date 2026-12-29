@@ -1,7 +1,7 @@
 'use strict';
 /* Интерфейс, управление пальцами/мышью, меню и игровой цикл. */
 const $=id=>document.getElementById(id);
-const TABS=[['inf','Пехота','inf'],['veh','Техника','veh'],['air','Авиация','air'],['sea','Флот','sea'],['tower','Башни','tower'],['bld','Постройки','bld'],['dip','Союзы','dip'],['hq','Штаб','hq'],['tech','Наука','flask']];
+const TABS=[['inf','Пехота','inf'],['veh','Техника','veh'],['air','Авиация','air'],['sea','Флот','sea'],['tower','Башни','tower'],['bld','Постройки','bld'],['eco','Хозяйство','wheat'],['dip','Союзы','dip'],['hq','Штаб','hq'],['tech','Наука','flask']];
 const TARGETS={inf:'пехота',tank:'танки',air:'авиация',struct:'постройки',ship:'корабли',sub:'подлодки'};
 const sel={units:new Set(),obj:null,place:null,rally:null,
   clear(){this.units.clear();this.obj=null;this.place=null;this.rally=null;},
@@ -46,8 +46,9 @@ function bldTip(s,type){const d=C.buildings[type];
 
 /* ---------- панель ---------- */
 function renderTabs(){setHtml($('tabs'),TABS.map(([k,n,i])=>`<button data-tab="${k}" class="${!sel.obj&&tab===k?'on':''}">${ico(i)}${n}</button>`).join(''));}
-function card(attr,pic,title,sub,extra,price,money,lock){
-  return `<button class="card ${lock?'locked':price>money?'poor':''}" ${attr}>${art(pic[0],pic[1],lock?`<span class="badge">${ico('lock')}</span>`:'')}<b>${title}</b><small>${sub}</small>${lock?`<small class="need">${lockText(lock)}</small>`:extra}<em>${price?ico('coin')+fmt(price):''}</em></button>`;}
+function card(attr,pic,title,sub,extra,price,money,lock,need={}){
+  if(price&&!hasRes(0,need))price=Math.max(price,0),money=-1;
+  return `<button class="card ${lock?'locked':price>money?'poor':''}" ${attr}>${art(pic[0],pic[1],lock?`<span class="badge">${ico('lock')}</span>`:'')}<b>${title}</b><small>${sub}</small>${lock?`<small class="need">${lockText(lock)}</small>`:extra}<em>${price?ico('coin')+fmt(price)+resChips(need):''}</em></button>`;}
 const nums=st=>`<span class="nums"><i title="Прочность">${ico('heart')}${fmt(st.hp)}</i><i title="Урон">${ico('aim')}${num(st.dmg)}</i><i title="Время">${ico('clock')}${Math.round(st.time)}с</i></span>`;
 const upBtn=(attr,label,hint,cost,money)=>`<button ${attr} ${money<cost?'disabled':''}><span>${label}<i>${hint}</i></span><em>${fmt(cost)}</em></button>`;
 function catalog(){
@@ -65,12 +66,12 @@ function catalog(){
     if(s.queue.length){h+=`<div class="col"><small class="mute">Очередь (нажмите, чтобы отменить)</small>`+s.queue.slice(0,6).map((q,i)=>`<button data-unq="${i}"><span>${unitName(0,q.role)}</span><em>${Math.ceil(q.left)} с</em></button>`).join('')+'</div>';}
     for(const [role,u] of Object.entries(C.units).sort((a,b)=>a[1].cost-b[1].cost)){
       if(u.cat!==tab)continue;const st=unitStats(0,role),why=canProduce(0,role);
-      h+=`<div class="unit">${card(`data-unit="${role}"`,['unit',role],unitName(0,role),unitBase(0,role).role,nums(st)+(why?`<small class="bad">${why}</small>`:vsText(st.w,st.splash)),st.cost,m,locked(0,'unit:'+role))}<button data-upg="${role}" title="Улучшить">${ico('up')}</button></div>`;
+      h+=`<div class="unit">${card(`data-unit="${role}"`,['unit',role],unitName(0,role),unitBase(0,role).role,nums(st)+(why?`<small class="bad">${why}</small>`:vsText(st.w,st.splash)),st.cost,m,locked(0,'unit:'+role),unitRes(0,role))}<button data-upg="${role}" title="Улучшить">${ico('up')}</button></div>`;
     }
-  } else if(tab==='tower'||tab==='bld'){
+  } else if(tab==='tower'||tab==='bld'||tab==='eco'){
     for(const [type,d] of Object.entries(C.buildings)){
-      if(!!d.tower!==(tab==='tower'))continue;
-      h+=card(`data-bld="${type}"`,['bld',type],d.tower?fac(0).towers[type]:d.name,d.tower?d.name:`${d.hp} прочности`,d.tower?vsText(d.w,d.splash):`<small class="desc">${d.desc}</small>`,bldCost(0,type),m,locked(0,'bld:'+type));
+      if((d.tower?'tower':d.group||'bld')!==tab)continue;
+      h+=card(`data-bld="${type}"`,['bld',type],d.tower?fac(0).towers[type]:d.name,d.tower?d.name:`${d.hp} прочности`,d.tower?vsText(d.w,d.splash):`<small class="desc">${d.desc}</small>`,bldCost(0,type),m,locked(0,'bld:'+type),bldRes(0,type));
     }
   } else {
     h+='<div class="col"><small class="mute">Исследования действуют на всю армию, уровни не ограничены</small>';
@@ -87,6 +88,7 @@ function details(){
     const d=C.buildings[r.type],st=bldStats(r),mine=r.side===0;
     h+=`${art('bld',r.type)}<h3>${bldName(r)} · ур. ${r.lv}</h3><div class="mute">${mine?'':'Противник · '}${r.ruined?'РАЗРУШЕНА':r.build>0?`строится ещё ${Math.ceil(r.build)} с`:d.desc}</div><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(st.hp)}</td></tr><tr><td>Эффект уровня</td><td>×${st.eff.toFixed(2)}</td></tr>`;
     if(r.type==='lab'&&mine)h+=`<tr><td>Наука всех НИИ</td><td>+${Math.round(labRate(0)*10)/10}/с (до ${TECH.science.maxLabs} НИИ)</td></tr>`;
+    const mk=mine&&bldMake(r);if(mk)h+=`<tr><td>Выпуск</td><td>${Object.entries(mk).map(([k,v])=>`${ico(RES[k].ico)} +${num(v)}/с`).join(' ')}${r.forest?' · лес рядом':''}</td></tr>`;
     if(d.tower)h+=`<tr><td>Оружие</td><td>${weapon(d.w)}${d.splash?', по площади':''}</td></tr><tr><td>Урон</td><td>${num(st.dmg)} × ${num(st.rate)}/с</td></tr><tr><td>Дальность</td><td>${num(st.range)}</td></tr>${matrixRow(d.w)}`;
     h+='</table>';
     if(mine){
@@ -123,6 +125,7 @@ function renderStats(){
   const pop=G.units.filter(u=>u.side===0&&u.role!=='truck').length+G.sides[0].queue.length;
   const chip=(i,body,cls='',title='')=>`<span class="chip ${cls}" title="${title}">${ico(i)}${body}</span>`,night=nightLevel()>.5;
   setHtml($('stats'),chip('coin',`<b>${fmt(G.sides[0].money)}</b><small>+${num(e.inc)}/с</small>`,'gold','Припасы')
+    +R_KEYS.map(k=>{const r=resOf(0)[k],low=r<40;return chip(RES[k].ico,`<b>${fmt(r)}</b>`,low?'warn':'',RES[k].name)}).join('')
     +chip('supply',`<b>${Math.round(e.use)}/${Math.round(e.prod)}</b>`,e.use>e.prod?'warn':'','Снабжение: расход / выпуск')
     +chip('people',`<b>${pop}/${e.pop}</b>`,'','Войска')
     +chip('hq',`<b>${fmt(G.bases[0].hp)}</b>`,'','Прочность штаба')
@@ -136,7 +139,8 @@ function renderStats(){
   $('bMap').classList.toggle('on',isOverview());
   const a=[];
   if(sel.place){const why=sel.place.tx==null?'Нажмите на свою территорию':canPlace(0,sel.place.type,sel.place.tx,sel.place.ty);
-    a.push(`<span>${why||'Место подходит'}</span>`,`<button class="primary" data-act="confirm" ${why||G.sides[0].money<bldCost(0,sel.place.type)?'disabled':''}>Построить · ${fmt(bldCost(0,sel.place.type))}</button>`,'<button data-act="desel">Отмена</button>');}
+    const need=bldRes(0,sel.place.type),no=lacks(0,need);
+    a.push(`<span>${why||(no.length?'Не хватает: '+no.map(k=>RES[k].name).join(', '):'Место подходит')}</span>`,`<button class="primary" data-act="confirm" ${why||no.length||G.sides[0].money<bldCost(0,sel.place.type)?'disabled':''}>Построить · ${ico('coin')}${fmt(bldCost(0,sel.place.type))}${resChips(need)}</button>`,'<button data-act="desel">Отмена</button>');}
   else if(sel.rally)a.push('<span>Укажите точку сбора</span>','<button data-act="desel">Отмена</button>');
   else if(sel.units.size){for(const id of sel.units)if(!G.units.some(u=>u.id===id))sel.units.delete(id);
     if(sel.units.size)a.push(`<span>Выбрано: <b>${sel.units.size}</b></span>`,`<button data-act="stop">${ico('stop')}Стоп</button>`,`<button data-act="sellunits">${ico('cash')}Продать</button>`,`<button data-act="desel">${ico('x')}</button>`);}
@@ -171,7 +175,7 @@ function act(ds){
   else if(ds.unit){const why=canProduce(0,ds.unit);if(why)toast(why);else if(!produce(0,ds.unit,trainAt))toast('Не хватает припасов');else autosave();}
   else if(ds.upg){upRole=ds.upg;}
   else if(ds.uup){if(upgradeUnit(0,upRole,ds.uup))autosave();}
-  else if(ds.unq){const q=G.sides[0].queue.splice(+ds.unq,1)[0];if(q){G.sides[0].money+=unitStats(0,q.role).cost;autosave();}}
+  else if(ds.unq){const q=G.sides[0].queue.splice(+ds.unq,1)[0];if(q){G.sides[0].money+=unitStats(0,q.role).cost;takeRes(0,unitRes(0,q.role),1);autosave();}}
   else if(ds.bld){sel.clear();sel.place={type:ds.bld,tx:null};toast('Выберите место на своей территории');}
   else if(ds.res){if(upgradeResearch(0,ds.res))autosave();}
   refresh();
