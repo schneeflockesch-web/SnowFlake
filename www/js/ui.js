@@ -266,6 +266,7 @@ function tap(sx,sy){
   const [x,y]=toWorld(sx,sy),hit=pickAt(x,y);
   /* на обзорной карте тап без выбранных войск приближает это место */
   if(isOverview()&&!sel.units.size&&!sel.rally){cam.z=startZoom();cam.x=hit?hit.ref.x:x;cam.y=hit?hit.ref.y:y;clampCam();if(hit){sel.clear();sel.obj=hit;}refresh();return;}
+  if(dropMode){dropTap(x,y);refresh();return;}
   if(sel.mode&&sel.units.size){modeTap(x,y,hit);refresh();return;}
   if(sel.place){const n=C.buildings[sel.place.type].size;sel.place.tx=Math.round(x-n/2);sel.place.ty=Math.round(y-n/2);refresh();return;}
   if(sel.rally){sel.rally.rally={x,y};sel.rally=null;toast('Точка сбора назначена');autosave();refresh();return;}
@@ -424,6 +425,12 @@ function guide(){
   <tr><td>Мороз</td><td>Ночью и в метель пехота на марше замерзает (❄): медленнее, слабее, теряет здоровье. Греют штаб, постройки, свои объекты и окопы. Стоящие бойцы сами разводят костры, тратя дерево.</td></tr>
   <tr><td>Тонкий лёд</td><td>Ледовые переправы проламываются под плотной колонной техники (например, три танка рядом), от частых проездов и взрывов. Ведите технику по одной. Прорубь замерзает примерно через 2,5 минуты.</td></tr>
   <tr><td>Котлы</td><td>Если все дороги от штаба к объекту идут по чужим сотам, он отрезан (✂): нет дохода и подвоза. Войска там без снабжения, а раненая пехота через минуту может сдаться в плен.</td></tr></table>
+  <h3>Инженеры и диверсии</h3><table>
+  <tr><td>Мины и проволока</td><td>Ставит сапёр там, где стоит. Мину враг не видит без сапёра или собаки, чужой сапёр её снимает. Проволока тормозит пехоту, техника её давит.</td></tr>
+  <tr><td>Понтон</td><td>Сапёр у берега наводит переправу через воду или лёд с подъездом к дороге. Артиллерия может её разбить.</td></tr>
+  <tr><td>Диверсия</td><td>Сапёр рядом с вражеской постройкой подрывает её.</td></tr>
+  <tr><td>Десант</td><td>С аэродромом во время войны: кнопка «Десант», затем нажмите на разведанное место. Зенитки сбивают часть бойцов.</td></tr>
+  <tr><td>Поезда</td><td>На железнодорожной карте конвои между объектами у путей — поезда: груза и прочности намного больше. Их можно подорвать миной.</td></tr></table>
   <h3>Объекты захвата</h3><table>${Object.entries(C.sites).map(([k,s])=>`<tr><td>${ICONS[k]} ${s.name}</td><td>${s.desc}</td></tr>`).join('')}</table>
   <h3>Ваши войска</h3><table>${units}</table><h3>Постройки</h3><table>${Object.entries(C.buildings).map(([k,d])=>`<tr><td>${d.tower?fac(0).towers[k]:d.name}</td><td>${d.desc}</td></tr>`).join('')}</table><button class="primary" data-act="back">Понятно</button>`);
 }

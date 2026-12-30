@@ -83,6 +83,17 @@ ACTIONS.sendeng=()=>{
   refresh();
 };
 
+for(const k of Object.keys(SABO))ACTIONS[k]=()=>{
+  let n=0,why='';
+  for(const u of selEngineers()){const w=canWork(u,k);if(!w){assignWork(u,k);n++;if(k!=='wire'&&k!=='mine')break;}else why=w;}
+  toast(n?`${SABO[k]} (${WAR.time[k]} с)`:why||'Выделите сапёра');if(n)autosave();refresh();
+};
+/* ---------- десант: кнопка, потом нажатие по карте ---------- */
+let dropMode=false;
+ACTIONS.drop=()=>{const w=canDrop(0);if(w){toast(w);return;}dropMode=true;sel.clear();toast('Нажмите на карту, куда высаживать десант');refresh();};
+ACTIONS.nodrop=()=>{dropMode=false;refresh();};
+function dropTap(x,y){const w=canDrop(0,x,y);if(w){toast(w);return;}dropMode=false;paradrop(0,x,y);autosave();}
+
 /* ---------- тревоги: очередь, самая свежая наверху ---------- */
 let alarms=[];
 function showAlarm(){
@@ -198,14 +209,19 @@ function extraStats(actions){
     setHtml(b,`${esc((G.squadNames[n]||'').slice(0,6)||String(n))}${k?`<i>${k}</i>`:''}`);b.classList.toggle('on',!!k);
   }
   $('bBox').classList.toggle('on',boxMode);
+  if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
+  else if(warOn()&&!sel.units.size&&!sel.place&&!sel.rally&&fields(0).length)actions.push(`<button data-act="drop">${ico('air')}Десант · ${dropCool(0)?Math.ceil(dropCool(0))+' с':SAB.drop.cost}</button>`);
   const eng=selEngineers();
   if(eng.length&&!sel.place&&!sel.rally){
     actions.push(`<button data-act="dig">${ico('dig')}Окоп · ${engCost('dig')}</button>`);
+    actions.push(`<button data-act="mine">${ico('dig')}Мина · ${engCost('mine')}</button>`,`<button data-act="wire">${ico('dig')}Проволока · ${engCost('wire')}</button>`);
+    if(pontoonPlan(eng[0]))actions.push(`<button data-act="pontoon">${ico('bridge')}Понтон · ${engCost('pontoon')}</button>`);
+    if(sabTarget(eng[0]))actions.push(`<button data-act="sab">${ico('dig')}Диверсия · ${engCost('sab')}</button>`);
     const o=nearestBridge(eng[0]);
     if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${ico('bridge')}${o.down?'Починить мост · '+engCost('fix'):'Взорвать мост · '+engCost('blow')}</button>`);
   }
 }
-function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;EV.offer();}
+function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;dropMode=false;EV.offer();}
 
 /* ---------- фазы: значок и подсказка «что сейчас можно» ---------- */
 const clockLeft=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;

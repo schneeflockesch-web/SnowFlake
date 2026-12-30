@@ -48,7 +48,7 @@ const Save={
     try{const d=this.parse(t),g=d.game;return {at:d.savedAt,text:`${BALANCE_CONFIG.factions[g.sides[0].faction].name} · день ${g.day} · кампания ${g.campaign} · ${BALANCE_CONFIG.difficulty[g.difficulty].name.toLowerCase()}`};}
     catch(e){return {bad:e.message,carry:e.carry};}
   },
-  load(text){const d=this.parse(text);G=d.game;setSize(G.w||240,G.h||216);setMap({tiles:d.tiles});warState();techState();ensureDecks();updateVision();return true;},
+  load(text){const d=this.parse(text);G=d.game;G.mines??=[];G.wires??=[];G.pontoons??=[];setSize(G.w||240,G.h||216);setMap({tiles:d.tiles});warState();techState();ensureDecks();updateVision();return true;},
   export(){const bytes=new TextEncoder().encode(this.pack());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);},
   import(str){const bin=atob(str.trim());const text=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));this.parse(text);this.load(text);return true;}
 };

@@ -371,7 +371,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -412,7 +412,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1);
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1);
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
@@ -421,6 +421,7 @@ function step(dt){
       u.hp=Math.min(u.max,u.hp+u.max*fix*dt);}
     if(st.type==='inf'&&transports.some(t=>t.side===u.side&&Math.hypot(t.x-u.x,t.y-u.y)<3))sm*=1.6;
     const range=st.range*(storm?C.weather.range:1)*(isNight()?.9:1);
+    if(u.chute){if(u.chute>G.time)continue;delete u.chute;}
     if(u.job)engineerStep(u,dt);
     if(u.board){boardStep(u,st,dt,sm);continue;}
     if(st.type==='air'&&airStep(u,st,dt))continue;
@@ -504,6 +505,7 @@ function step(dt){
     const list=[];near(sh.x,sh.y,Math.max(.6,sh.st.splash),o=>{if(hostile(sh.side,sideOf(o))&&typeOf(o)!=='air')list.push(o);});
     const by=sh.by?G.units.find(u=>u.id===sh.by):null;
     if(inMap(sh.x|0,sh.y|0)&&MAP.tiles[idx(sh.x|0,sh.y|0)]===T.ICEROAD&&sh.st.splash>=1){const i=idx(sh.x|0,sh.y|0);let w=(G.ice??=[]).find(w=>w.i===i);if(!w)G.ice.push(w={i,v:0});if((w.v+=WIN.ice.tank*2)>=WIN.ice.wear)breakIce(sh.x,sh.y);}
+    hitPontoons(sh);
     for(const o of list){suppress(o,TAC.sup.art,{x:sh.x,y:sh.y});damage(o,sh.st.dmg*C.matrix.art[typeOf(o)],sh.side,by);}
     for(const o of G.outposts)if(o.kind==='bridge'&&!o.down&&Math.hypot(o.x-sh.x,o.y-sh.y)<4&&inMap(sh.x|0,sh.y|0)&&o.deck.includes(idx(sh.x|0,sh.y|0))){
       o.dhp=(o.dhp??bridgeMax(o))-sh.st.dmg*(1-sv(o,'walls'));if(o.dhp<=0)setBridge(o,true,sh.side);}
@@ -575,7 +577,7 @@ function newGame({faction,difficulty,seed,template,campaign=1,carry,fog,phases:p
     stats:{kills:zero(),lost:zero(),made:zero(),built:zero(),taken:zero(),cap:[{},{},{}]},
     bases:m.bases.map((p,i)=>({id:-1-i,base:true,side:i,x:p.x+.5,y:p.y+.5,hp:C.baseHp,max:C.baseHp,cd:0})),
     outposts:m.spots.map((p,i)=>({deck:p.deck,kind:p.kind,capital:p.capital,a:p.a,x:p.x+.5,y:p.y+.5,name:p.capital?'Ясногорск':NAMES[p.kind][m.spots.slice(0,i).filter(q=>q.kind===p.kind&&!q.capital).length%NAMES[p.kind].length],owner:-1,cap:0,capSide:-1,lv:1,hp:0,cd:0})),
-    nodes:[], blds:[], units:[], shells:[], trenches:[], phases:ph||{...C.phases}, pact:null, offer:null, dipCool:0, dipT:5, fog:fog!==false,
+    nodes:[], blds:[], units:[], shells:[], trenches:[], mines:[], wires:[], pontoons:[], phases:ph||{...C.phases}, pact:null, offer:null, dipCool:0, dipT:5, fog:fog!==false,
     weather:{next:C.weather.first,left:0,x:0,y:0,vx:0,vy:0}, ai:SIDES.map(()=>({wave:0,last:0,why:{},job:{},op:null,cool:0,said:{}}))};
   if(carry){G.sides[0].levels=carry.levels;G.sides[0].research=carry.research;}
   if(m.duel){G.out[2]=true;G.bases[2].hp=0;G.bases[2].unused=true;}

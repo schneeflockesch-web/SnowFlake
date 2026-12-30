@@ -188,6 +188,7 @@ function aiForces(s){
     const g=goals[(G.ai[s].wave+s)%Math.max(1,goals.length)];
     if(g){const p=snapSea(g.x,g.y);if(Math.hypot(p.x-g.x,p.y-g.y)<12)order(idle,p.x,p.y);}
   }
+  aiSabotage(s);
   const ruin=G.blds.find(b=>b.side!==s&&b.ruined&&!canClaim(s,b));
   if(ruin&&G.sides[s].money>claimCost(ruin)+200)claimBld(s,ruin);
 }

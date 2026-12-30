@@ -42,6 +42,15 @@ const BALANCE_CONFIG = {
     ice:{heavy:4,tank:3,light:1,column:8,near:1.8,wear:18,hole:1.6,freeze:150},
     pocket:{every:2,depth:3,surrender:60,hp:.6,near:14,ransom:.5}
   },
+  /* инженерная война, десант и поезда (цены и время работ — в war.cost и war.time) */
+  sab:{
+    mine:{max:30,trigger:.85,splash:1.4,veh:280,inf:90,detect:2.6},
+    wire:{max:30,r:1.3,slow:.3},
+    pontoon:{max:14,hp:400},
+    sabRange:8,sabReach:6,
+    drop:{cost:450,cool:180,aa:9,chute:4,units:['rifle','rifle','mg','partisan','engineer']},
+    train:{near:9,hp:4,cargo:2.5,speed:1.5}
+  },
   /* тактика */
   tactics:{
     cover:{ruin:.35,rock:.25,building:.25,homes:3.5},
@@ -50,7 +59,7 @@ const BALANCE_CONFIG = {
     art:{spotters:['recon','ski','partisan','sniper'],sight:2,range:1.5,scatter:1.1}
   },
   war:{nightSight:0.65, convoyEvery:45, maxTrucks:6, cargo:{mine:150,factory:90,plant:70},
-    cost:{dig:60,blow:120,fix:180}, time:{dig:6,blow:7,fix:11}, bridgeReach:7.5, maxTrenches:40, bridgeHp:1500, dry:{dmg:0.75,speed:0.85},
+    cost:{dig:60,blow:120,fix:180,mine:50,wire:40,pontoon:250,sab:120}, time:{dig:6,blow:7,fix:11,mine:4,wire:5,pontoon:14,sab:6}, bridgeReach:7.5, maxTrenches:40, bridgeHp:1500, dry:{dmg:0.75,speed:0.85},
     dipStart:150, dipPause:180, pactTime:200, trade:300},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */

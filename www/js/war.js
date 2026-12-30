@@ -74,14 +74,14 @@ function convoys(dt){
     u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
     u.cargo$=Math.round(src.cargo*(s?diff().income:1)*tm(s,'truckCargo'));u.born=G.time;
     o.n=(o.n||0)+1;u.dest=o.n%2?-1:frontPoint(s);
-    const to=destOf(u);order([u],to.x,to.y);
+    const to=destOf(u);order([u],to.x,to.y);makeTrain(u,o,to);
   }
   for(let i=G.units.length-1;i>=0;i--){
     const u=G.units[i];if(u.role!=='truck'||u.hp<=0)continue;
     if(u.dest>=0&&G.outposts[u.dest].owner!==u.side){u.dest=-1;u.tx=null;}
     const to=destOf(u);
     if(Math.hypot(u.x-to.x,u.y-to.y)<(u.dest>=0?5:9)){
-      if(u.dest>=0){to.stock=Math.min(C.front.max*tm(u.side,'delivery'),(to.stock||0)+C.front.delivery*tm(u.side,'delivery'));G.sides[u.side].money+=u.cargo$*.5;}
+      if(u.dest>=0){to.stock=Math.min(C.front.max*tm(u.side,'delivery'),(to.stock||0)+C.front.delivery*tm(u.side,'delivery')*(u.train?SAB.train.cargo:1));G.sides[u.side].money+=u.cargo$*.5;}
       else G.sides[u.side].money+=u.cargo$;
       G.stats.convoys[u.side]++;G.units.splice(i,1);EV.changed();
     }
@@ -123,18 +123,21 @@ function canWork(u,k,o){
   if(k==='dig'&&phaseNo()<2)return 'окопы — с фазы «Оборона и логистика»';
   if(k==='blow'&&!warOn())return 'взрывать можно только во время войны';
   if(G.sides[u.side].money<engCost(k,u.side))return 'не хватает припасов';
+  if(SABO[k])return canSabo(u,k);
   if(k==='dig'){if(G.trenches.length>=WAR.maxTrenches+tv(u.side,'trenchMax'))return 'окопов слишком много';if(G.trenches.some(t=>Math.hypot(t.x-u.x,t.y-u.y)<2.5))return 'здесь уже есть окоп';}
   else if(!o||o.kind!=='bridge'||(k==='blow'?!!o.down:!o.down&&!(o.dhp<bridgeMax(o))))return 'нечего делать';
   return '';
 }
 function assignWork(u,k,o){
   if(canWork(u,k,o))return false;
-  if(k==='dig'){order([u],u.x,u.y);u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;u.job={k,t:0};}
+  if(k==='sab'){const b=sabTarget(u);order([u],b.x,b.y);u.job={k,t:0,b:b.side+':'+b.tx+':'+b.ty};}
+  else if(k==='dig'||SABO[k]){order([u],u.x,u.y);u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;u.job={k,t:0};}
   else{order([u],o.x,o.y);u.job={k,t:0,i:G.outposts.indexOf(o)};}
   return true;
 }
 function engineerStep(u,dt){
   const j=u.job;
+  if(SABO[j.k])return saboStep(u,dt);
   if(j.k==='dig'){
     if((j.t+=dt)<workTime(u,'dig'))return;
     if(!canWork(u,'dig')){G.sides[u.side].money-=engCost('dig',u.side);G.trenches.push({x:u.x,y:u.y});EV.changed();}
