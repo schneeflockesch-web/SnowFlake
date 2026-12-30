@@ -13,6 +13,8 @@ function coverOf(o){
     else if(MAP.occ[i])take(TAC.cover.building,'за постройкой');
   }
   if(G.outposts.some(s=>(s.kind==='village'||s.kind==='town')&&Math.abs(s.x-o.x)<TAC.cover.homes&&Math.abs(s.y-o.y)<TAC.cover.homes))take(TAC.cover.building,'между домами');
+  const bag=C.buildings.tbag;
+  if(G.blds.some(b=>b.type==='tbag'&&!b.ruined&&b.build<=0&&Math.abs(b.x-o.x)<bag.radius&&Math.abs(b.y-o.y)<bag.radius&&(b.side===o.side||allied(o.side,b.side))))take(bag.cover,'мешки с песком');
   return {k,name};
 }
 /* откуда прилетело относительно носа машины */

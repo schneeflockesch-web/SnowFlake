@@ -109,7 +109,7 @@ function buildRoads(){
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){if(!inMap(x+dx,y+dy))continue;const j=idx(x+dx,y+dy);if(near[j]<0){near[j]=near[i];dist[j]=dist[i]+1;q.push(j);}}}
   MAP.road=near;MAP.roadDist=dist;
 }
-const isRoad=i=>{const t=MAP.tiles[i];return t===T.ROAD||t===T.BRIDGE||t===T.RAIL||t===T.ICEROAD;};
+const isRoad=i=>{const t=MAP.tiles[i];return t===T.ROAD||t===T.BRIDGE||t===T.RAIL||t===T.ICEROAD||t===T.TRACK;};
 const roadbound=role=>C.units[role].type!=='air'&&!C.units[role].offroad&&C.units[role].cat!=='sea';
 function snapRoad(x,y){const i=MAP.road[idx(Math.max(0,Math.min(MW-1,x|0)),Math.max(0,Math.min(MH-1,y|0)))];return i<0?{x,y}:{x:i%MW+.5,y:((i/MW)|0)+.5};}
 /* n мест на дороге вокруг точки приказа, чтобы колонна не стояла в одной клетке */
@@ -125,7 +125,7 @@ function canPlace(s,type,tx,ty){
   if(type==='checkpoint')return canPlacePost(s,tx,ty);
   const n=C.buildings[type].size;
   const lk=locked(s,'bld:'+type);if(lk)return lockText(lk);
-  if(G.phases&&phaseNo()<2&&(C.buildings[type].tower||type==='airfield'||type==='port'))return 'откроется в фазе «Оборона и логистика»';
+  if(G.phases&&phaseNo()<2&&(C.buildings[type].tower||C.buildings[type].group==='tower'||type==='airfield'||type==='port'))return 'откроется в фазе «Оборона и логистика»';
   if(!inMap(tx,ty)||!inMap(tx+n-1,ty+n-1))return 'за краем карты';
   for(let y=ty;y<ty+n;y++)for(let x=tx;x<tx+n;x++){
     const t=MAP.tiles[idx(x,y)];
@@ -133,7 +133,6 @@ function canPlace(s,type,tx,ty){
     if(MAP.occ[idx(x,y)])return 'место занято';
   }
   if([...G.outposts,...G.bases].some(o=>Math.hypot(o.x-tx-n/2,o.y-ty-n/2)<(o.kind==='town'?6:o.kind==='factory'?5:3)))return 'слишком близко к опорному пункту';
-  if(type!=='port'&&MAP.roadDist[idx(tx,ty)]>3)return 'слишком далеко от дороги';
   const own=sectorOwner(tx,ty)===s||G.blds.some(b=>b.side===s&&b.type==='warehouse'&&b.build<=0&&Math.hypot(b.tx-tx,b.ty-ty)<C.buildings.warehouse.radius&&sectorOwner(tx,ty)===-1);
   if(!own)return 'это не ваша территория';
   if(type==='port'){
@@ -153,7 +152,34 @@ function build(s,type,tx,ty){
   if(canPlace(s,type,tx,ty)||!hasRes(s,need)||!pay(s,c))return null;
   takeRes(s,need);
   const b={id:++G.uid,side:s,type,tx,ty,x:tx+C.buildings[type].size/2,y:ty+C.buildings[type].size/2,lv:1,build:C.buildings[type].build,spent:c,cd:0,ruined:false,rally:null};
-  b.hp=bldStats(b).hp; G.blds.push(b); G.stats.built[s]++; note(s,'build',`Построено: ${bldName(b)}.`); rebuildOcc(); EV.changed(); return b;
+  b.hp=bldStats(b).hp; G.blds.push(b); G.stats.built[s]++; note(s,'build',`Построено: ${bldName(b)}.`); rebuildOcc(); layTrack(b); EV.changed(); return b;
+}
+/* колея сама тянется от новой постройки до ближайшей дороги, в обход других построек */
+function layTrack(b){
+  const n=C.buildings[b.type].size,free=(x,y)=>inMap(x,y)&&passable(x,y)&&!MAP.occ[idx(x,y)];
+  let x,y,bd=1e9;
+  for(let cy=b.ty-1;cy<=b.ty+n;cy++)for(let cx=b.tx-1;cx<=b.tx+n;cx++){
+    if(cx>=b.tx&&cx<b.tx+n&&cy>=b.ty&&cy<b.ty+n||!free(cx,cy))continue;
+    const i=idx(cx,cy);if(isRoad(i))return 0;
+    if(MAP.roadDist[i]<bd){bd=MAP.roadDist[i];x=cx;y=cy;}
+  }
+  if(x===undefined||MAP.road[idx(x,y)]<0)return 0;
+  const goal=MAP.road[idx(x,y)],f=flowField(MAP.tiles,goal%MW,(goal/MW)|0,false,false,idx(x,y),i=>MAP.occ[i]&&i!==goal);
+  if(f[idx(x,y)]>=1e9)return 0;
+  let laid=0;const path=[];
+  const lay=(px,py)=>{const i=idx(px,py);if(!isRoad(i)){MAP.tiles[i]=T.TRACK;laid++;}};
+  for(let k=0;k<400;k++){
+    path.push([x+.5,y+.5]);
+    if(isRoad(idx(x,y))&&MAP.tiles[idx(x,y)]!==T.TRACK)break;
+    lay(x,y);
+    let bx=x,by=y,best=f[idx(x,y)];
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<best){best=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}
+    if(bx===x&&by===y)break;
+    if(bx!==x&&by!==y){if(free(bx,y))lay(bx,y);else if(free(x,by))lay(x,by);}
+    x=bx;y=by;
+  }
+  if(laid){(G.tracks??=[]).push([[b.x,b.y],...path]);MAP.fields.clear();buildRoads();EV.terrain();}
+  return laid;
 }
 function upgradeBld(b){
   if(b.ruined||b.build>0||!pay(b.side,bldUpCost(b)))return false;

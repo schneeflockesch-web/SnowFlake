@@ -9,7 +9,7 @@ const bldRes=(s,type)=>{const d=C.buildings[type];return d.noWood?{}:{wood:Math.
 const resOf=s=>G.sides[s].res||(G.sides[s].res={...C.res.start});
 const lacks=(s,need)=>R_KEYS.filter(k=>(need[k]||0)>resOf(s)[k]);
 const hasRes=(s,need)=>!lacks(s,need).length;
-function takeRes(s,need,mul=-1){const r=resOf(s);for(const k in need)r[k]=Math.min(C.res.cap,r[k]+need[k]*mul);}
+function takeRes(s,need,mul=-1){const r=resOf(s);for(const k in need)r[k]+=need[k]*mul;}
 const nearForest=(tx,ty)=>{for(let y=ty-6;y<=ty+7;y++)for(let x=tx-6;x<=tx+7;x++)if(inMap(x,y)&&MAP.tiles[idx(x,y)]===T.FOREST)return true;return false;};
 /* выпуск одной постройки в секунду */
 function bldMake(b){
@@ -33,7 +33,7 @@ function ecoStep(dt){
     const side=G.sides[s];
     if(tick){
       const r=resOf(s),{make,use}=resRates(s),mine=ready(s);
-      for(const k of R_KEYS)r[k]=Math.max(0,Math.min(C.res.cap,r[k]+(make[k]-use[k])*.5));
+      for(const k of R_KEYS)r[k]=Math.max(0,r[k]+(make[k]-use[k])*.5);
       const hungry=r.food<=0&&use.food>make.food,dry=r.fuel<=0&&use.fuel>make.fuel;
       if(s===0){if(hungry&&!side.hungry)EV.toast('Еда кончилась: пехота бьёт слабее. Стройте фермы');if(dry&&!side.noFuel)EV.toast('Топливо кончилось: техника еле ползёт. Стройте нефтебазы');}
       side.hungry=hungry;side.noFuel=dry;

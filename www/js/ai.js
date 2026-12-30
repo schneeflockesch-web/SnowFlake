@@ -18,7 +18,7 @@ function aiThink(s){
   const units=G.units.filter(u=>u.side===s&&!['truck','engineer','recon','gunboat','sub','lander','destroyer'].includes(u.role));
   const ruined=mine.find(b=>b.ruined); if(ruined)repairBld(ruined);
   /* 1. постройки по порядку; закрытые технологиями пропускаем */
-  const plan=['barracks','farm','sawmill','house','plant','lab','oil','factory','market','warehouse','plant','tmg','ammo','farm','airfield','barracks','lab','oil','port','tat','house','repair','hospital','factory','school','tart','plant','sawmill','taa','lab','warehouse','tfl','house'];
+  const plan=['barracks','farm','sawmill','house','plant','lab','oil','factory','market','warehouse','plant','tmg','ammo','farm','airfield','barracks','lab','oil','port','tat','tbag','tmor','ttank','house','repair','hospital','factory','school','tart','plant','sawmill','taa','lab','warehouse','tfl','house'];
   const want={}; let next=null;
   for(const t of plan){if(locked(s,'bld:'+t))continue;want[t]=(want[t]||0)+1;if(count(t)<want[t]){next=t;break;}}
   if(e.use>e.prod-4&&count('plant')<6)next='plant';
@@ -63,7 +63,7 @@ function aiThink(s){
 /* долгая партия: ИИ строит линию обороны, а не только копит армию для удара */
 function aiFortify(s,count,saving,mem){
   if(!warOn()&&phaseNo()<2||G.time<(mem.fortT||0))return;
-  const types=['tmg','tat','tart','tfl','taa'].filter(t=>!locked(s,'bld:'+t));
+  const types=['tmg','tat','tart','tfl','taa','tmor','ttank'].filter(t=>!locked(s,'bld:'+t));
   const have=types.reduce((a,t)=>a+count(t),0);
   if(have>=2+2*Math.max(1,stageNo())||!types.length)return;
   const type=types[(have+s)%types.length];

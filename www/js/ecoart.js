@@ -3,6 +3,11 @@
 const snowCap=(x,y,w,h)=>{rect(x,y,w,h,'#f7fbff');rect(x,y+h-.04,w,.04,'#c3d9ee');};
 const gable=(x,y,w,h,c,lit)=>{tri(x-.08,y+h,x+w/2,y,x+w+.08,y+h,c);tri(x-.08,y+h,x+w/2,y,x+w/2,y+h,lit);tri(x+w*.18,y+h*.55,x+w/2,y,x+w*.82,y+h*.55,'#f7fbff');};
 const PAINT={
+  tbag(x,y,col){
+    for(let row=0;row<2;row++)for(let i=0;i<8-row;i++){const a=.5+(i+row*.5)*.74,px=x+.5+Math.cos(a)*(.44-row*.03),py=y+.55+Math.sin(a)*(.34-row*.03)-row*.14;
+      oval(ctx,px,py,.17,.11,'#6f6550');oval(ctx,px,py-.035,.155,.095,row?'#cdbd97':'#b5a47e');}
+    oval(ctx,x+.5,y+.55,.2,.13,'#7c6b52');rect(x+.44,y-.02,.04,.34,'#5a4330');rect(x+.48,y-.02,.24,.15,col);
+  },
   checkpoint(x,y,col){
     for(let i=0;i<4;i++){const bx=x+.05+i*.28;oval2(bx,y+.92,.19,.13,'#9a8c66');oval2(bx,y+.88,.13,.07,'#f4f9fc');}
     rect(x+.05,y-.05,.62,.62,'#8a6342');rect(x+.24,y+.2,.2,.37,'#2b231c');gable(x+.05,y-.38,.62,.34,'#4a5a66','#617484');

@@ -9,7 +9,7 @@ const BALANCE_CONFIG = {
   upgrade:{costGrowth:1.15,growthPerLevel:0.10,growthPower:0.85,softK:0.06,rateMax:1.0,rangeMax:0.35},
   /* Рост противника по дням и кампаниям: экспонента с потолком */
   enemy:{hpPerDay:1.077,hpCap:2.2,dmgPerDay:1.046,dmgCap:1.6,perCampaign:1.2},
-  res:{start:{food:300,fuel:200,wood:350},cap:1500,base:{food:1,fuel:.8,wood:1},
+  res:{start:{food:300,fuel:200,wood:350},base:{food:1,fuel:.8,wood:1},
     sites:{village:{food:.45},town:{food:.45},mine:{fuel:.45},factory:{fuel:.45},post:{wood:.3}},
     eat:.07,burn:.16,unitFood:.4,unitFuel:.3,airFuel:.35,bldWood:.45,forestBonus:1.7,armsMax:.24},
   checkpoint:{stop:1.7,armor:.5,max:6,hp:700,range:5,dmg:9,rate:2,siege:.55,toll:2,capture:6,fromSite:6,apart:9,carts:6,cartSpeed:1.1,trade:6,aid:100,volunteer:240},
@@ -63,7 +63,7 @@ const BALANCE_CONFIG = {
     dipStart:150, dipPause:180, pactTime:200, trade:300},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
-    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95},
+    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},
     marchSpeed:1.6,
     forestCover:0.3
   },
@@ -156,7 +156,10 @@ const BALANCE_CONFIG = {
     tart:     {name:'Батарея', tower:true, desc:'Дальняя артиллерия.',  cost:260,build:11,hp:450,size:1,supply:3,w:'art',dmg:48,rate:0.3,range:11,splash:1.6},
     lab:      {name:'НИИ',             desc:'Даёт науку для дерева технологий (считаются до 3).', cost:200,build:10,hp:450,size:2,supply:3},
     tfl:      {name:'Огнемётная вышка',tower:true,desc:'Жжёт пехоту вблизи.',cost:200,build:8,hp:800,size:1,supply:2,w:'flame',dmg:10,rate:5,range:3.8,splash:0.8},
-    taa:      {name:'Зенитка', tower:true, desc:'Против авиации.',      cost:170,build:8, hp:450, size:1,supply:2,w:'aa', dmg:16,rate:3,  range:8}
+    taa:      {name:'Зенитка', tower:true, desc:'Против авиации.',      cost:170,build:8, hp:450, size:1,supply:2,w:'aa', dmg:16,rate:3,  range:8},
+    tbag:     {name:'Позиция из мешков',group:'tower',desc:'Укрытие: пехота рядом получает на 45% меньше урона. Сама не стреляет.',cost:60,build:3,hp:500,size:1,supply:0,cover:.45,radius:3},
+    tmor:     {name:'Миномётное гнездо',tower:true,desc:'Навесной огонь по пехоте, средняя дальность.',cost:190,build:7,hp:420,size:1,supply:2,w:'art',dmg:30,rate:0.4,range:8,splash:1.4},
+    ttank:    {name:'Вкопанный танк',tower:true,desc:'Крепкая универсальная точка: бьёт технику и пехоту.',cost:320,build:12,hp:1100,size:1,supply:3,w:'gun',dmg:48,rate:0.6,range:5.5,splash:0.6}
   },
   /* Фракции: имена и множители. special — чем миномёт заменён у фракции. */
   factions:{
@@ -164,22 +167,22 @@ const BALANCE_CONFIG = {
       plus:'Дешёвая пехота (−20%), крепкие танки (+15% HP), сильная артиллерия (+20%)', minus:'Темп огня −5%, дальность −4%',
       mods:{infCost:.8,tankHp:1.15,artDmg:1.2,rate:.95,range:.96},
       units:{smg:'Автоматчик ППШ',dog:'Боец с овчаркой',medic:'Санинструктор',officer:'Комиссар',mechanic:'Техник-ремонтник',flametank:'ОТ-34',aacar:'ЗСУ-37',rocket:'БМ-13 «Катюша»',rifle:'Стрелок РККА',engineer:'Сапёр',fighter:'Як-9',recon:'Пе-2Р',gunboat:'БКА-1125',sub:'М-200',lander:'Тендер',sniper:'СВТ-снайпер',spg:'СУ-122',bomber:'Пе-8',destroyer:'Эсминец «Гневный»',truck:'ЗиС-5',ski:'Лыжник-разведчик',mg:'Расчёт «Максима»',partisan:'Партизан',at:'Расчёт ПТРД',spec:'Миномёт 82-мм',apc:'Аэросани НКЛ-26',tank:'Т-34-76',heavy:'ИС-2',air:'Ил-2'},
-      towers:{tfl:'РОКС-3',tmg:'Снежный ДЗОТ',tat:'ЗиС-3 в засаде',tart:'Батарея «Катюш»',taa:'37-мм 61-К'}},
+      towers:{tfl:'РОКС-3',tmg:'Снежный ДЗОТ',tat:'ЗиС-3 в засаде',tart:'Батарея «Катюш»',taa:'37-мм 61-К',tmor:'120-мм полковой миномёт',ttank:'Вкопанный КВ-1'}},
     de:{name:'Немцы',color:'#8d96a0',flag:['#e8eef2','#4b5560'],
       plus:'Точность (дальность +6%), ПТ-урон +20%, тяжёлые танки +20% HP', minus:'Всё на 12% дороже',
       mods:{cost:1.12,range:1.06,atDmg:1.2,heavyHp:1.2},
       units:{smg:'Стрелок MP 40',dog:'Проводник с собакой',medic:'Санитетер',officer:'Лейтенант',mechanic:'Механик',flametank:'Flammpanzer III',aacar:'Wirbelwind',rocket:'Panzerwerfer 42',rifle:'Гренадер',engineer:'Пионер',fighter:'Bf 109',recon:'Fw 189',gunboat:'R-Boot',sub:'U-Boot VII',lander:'Marinefährprahm',sniper:'Шарфшютце',spg:'Hummel',bomber:'He 111',destroyer:'Zerstörer Z',truck:'Opel Blitz',ski:'Горный егерь на лыжах',mg:'Расчёт MG 42',partisan:'Егерь-диверсант',at:'Расчёт Panzerschreck',spec:'Миномёт 8 cm',apc:'Sd.Kfz. 251',tank:'Panzer IV',heavy:'Tiger I',air:'Ju 87'},
-      towers:{tfl:'Flammenturm',tmg:'Ледяной бункер',tat:'Pak 40',tart:'Небельверфер',taa:'Flak 36'}},
+      towers:{tfl:'Flammenturm',tmg:'Ледяной бункер',tat:'Pak 40',tart:'Небельверфер',taa:'Flak 36',tmor:'Позиция 8-см миномёта',ttank:'Вкопанная «Пантера»'}},
     fr:{name:'Французы',color:'#5d8fc9',flag:['#5d8fc9','#e8eef2'],
       plus:'Башни и постройки: HP +35%, урон башен +20%; тяжёлые танки +15% HP', minus:'Войска медленнее на 10%',
       mods:{bldHp:1.35,towerDmg:1.2,heavyHp:1.15,speed:.9},
       units:{smg:'Стрелок MAS-38',dog:'Связной с собакой',medic:'Бранкардье',officer:'Капитан',mechanic:'Механик',flametank:'B1 Flamme',aacar:'Зенитный Somua',rocket:'Реактивный Laffly',rifle:'Пуалю',engineer:'Сапёр-понтонёр',fighter:'D.520',recon:'Potez 637',gunboat:'Vedette VTB',sub:'Минерва',lander:'Chaland',sniper:'Тирайёр-снайпер',spg:'AMX AC',bomber:'LeO 451',destroyer:'Le Fantasque',truck:'Citroën T45',ski:'Альпийский стрелок',mg:'Расчёт Hotchkiss',partisan:'Боец маки',at:'Расчёт 25-мм SA 34',spec:'Миномёт Брандта',apc:'Laffly S20',tank:'SOMUA S35',heavy:'Char B1 bis',air:'Br.693'},
-      towers:{tfl:'Башня Шильта',tmg:'ДОТ линии Мажино',tat:'47-мм SA 37',tart:'155-мм GPF',taa:'25-мм Hotchkiss'}},
+      towers:{tfl:'Башня Шильта',tmg:'ДОТ линии Мажино',tat:'47-мм SA 37',tart:'155-мм GPF',taa:'25-мм Hotchkiss',tmor:'Миномёт Брандта',ttank:'Вкопанный B1 bis'}},
     us:{name:'Американцы',color:'#b09a55',flag:['#e8eef2','#46618f'],
       plus:'Производство +20%, снабжение +20%, скорость войск +8%', minus:'HP войск −8%',
       mods:{prod:1.2,supply:1.2,speed:1.08,hp:.92},
       units:{smg:'Боец с «Томми-ганом»',dog:'Кинолог K-9',medic:'Медик',officer:'Сержант-взводный',mechanic:'Техник',flametank:'M4 «Zippo»',aacar:'M16 MGMC',rocket:'T34 «Calliope»',rifle:'Боец GI',engineer:'Военный инженер',fighter:'P-51',recon:'F-6',gunboat:'PT Boat',sub:'Gato',lander:'LCVP',sniper:'Рейнджер-снайпер',spg:'M7 Priest',bomber:'B-25',destroyer:'Fletcher',truck:'GMC CCKW',ski:'Лыжник 10-й горной',mg:'Расчёт M1919',partisan:'Рейнджер-диверсант',at:'Расчёт «Базуки»',spec:'Огнемётчик',apc:'M3 Half-track',tank:'M4 Sherman',heavy:'M26 Pershing',air:'P-47'},
-      towers:{tfl:'M2-огнемёт',tmg:'Пулемётное гнездо',tat:'57-мм M1',tart:'105-мм M2',taa:'40-мм Bofors'},
+      towers:{tfl:'M2-огнемёт',tmg:'Пулемётное гнездо',tat:'57-мм M1',tart:'105-мм M2',taa:'40-мм Bofors',tmor:'Гнездо миномёта M1',ttank:'Вкопанный «Шерман»'},
       special:{role:'Огнемётчик',w:'flame',dmg:9,rate:4,range:2.5,splash:.8,speed:1.5,hp:130}}
   },
   /* пассивные исследования штаба, без потолка уровня */

@@ -294,7 +294,7 @@ function extraDetails(){
     }
     if(r.ruined||r.build>0)return '';
     let h=branch('Ветки улучшений',bupKeys(r).map(([k,u])=>upBtn(`data-act="bbr" data-k="${k}"`,`${u.name} · ур. ${bup(r,k)}`,gain(bup(r,k),u.max),bupCost(r,k),m)));
-    if(d.tower)h+=branch('Переделать башню',['tmg','tat','tart','tfl','taa'].filter(t=>t!==r.type&&!locked(0,'bld:'+t)).map(t=>upBtn(`data-act="reprofile" data-type="${t}"`,fac(0).towers[t],C.buildings[t].name,reprofileCost(r,t),m)));
+    if(d.tower)h+=branch('Переделать башню',['tmg','tat','tart','tfl','taa','tmor','ttank'].filter(t=>t!==r.type&&!locked(0,'bld:'+t)).map(t=>upBtn(`data-act="reprofile" data-type="${t}"`,fac(0).towers[t],C.buildings[t].name,reprofileCost(r,t),m)));
     return h;
   }
   if(o.kind==='outpost'&&r.owner===0){
