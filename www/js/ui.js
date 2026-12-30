@@ -111,7 +111,7 @@ function details(){
     h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr>${hqShield()<1?`<tr><td>Прикрытие</td><td>урон ×${hqShield()} до решающей стадии</td></tr>`:''}</table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
     if(r.side)btns+=`<button data-act="opendip"><span>🤝 Переговоры</span></button>`;
   } else {
-    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
+    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
   }
   return h+'</div>'+btns+'</div>'+extraDetails();
 }
@@ -420,6 +420,10 @@ function guide(){
   <tr><td>Фланги</td><td>Танк спереди получает ×0,8, в борт ×1,25, в корму ×1,6. Свяжите его боем с одной стороны и бейте с другой.</td></tr>
   <tr><td>Подавление</td><td>Под огнём пехота залегает (две оранжевые галочки): медленнее идёт и стреляет. Лучше всех прижимают пулемёты и артиллерия. Тяжело раненые отходят. Комиссар и окоп помогают держаться.</td></tr>
   <tr><td>Артиллерия</td><td>Если цель видит самолёт-разведчик, лыжник, партизан или снайпер, миномёты, САУ и батареи бьют в 1,5 раза дальше и точно. Без разведки снаряды ложатся с разбросом.</td></tr></table>
+  <h3>Зима и снабжение</h3><table>
+  <tr><td>Мороз</td><td>Ночью и в метель пехота на марше замерзает (❄): медленнее, слабее, теряет здоровье. Греют штаб, постройки, свои объекты и окопы. Стоящие бойцы сами разводят костры, тратя дерево.</td></tr>
+  <tr><td>Тонкий лёд</td><td>Ледовые переправы проламываются под плотной колонной техники (например, три танка рядом), от частых проездов и взрывов. Ведите технику по одной. Прорубь замерзает примерно через 2,5 минуты.</td></tr>
+  <tr><td>Котлы</td><td>Если все дороги от штаба к объекту идут по чужим сотам, он отрезан (✂): нет дохода и подвоза. Войска там без снабжения, а раненая пехота через минуту может сдаться в плен.</td></tr></table>
   <h3>Объекты захвата</h3><table>${Object.entries(C.sites).map(([k,s])=>`<tr><td>${ICONS[k]} ${s.name}</td><td>${s.desc}</td></tr>`).join('')}</table>
   <h3>Ваши войска</h3><table>${units}</table><h3>Постройки</h3><table>${Object.entries(C.buildings).map(([k,d])=>`<tr><td>${d.tower?fac(0).towers[k]:d.name}</td><td>${d.desc}</td></tr>`).join('')}</table><button class="primary" data-act="back">Понятно</button>`);
 }

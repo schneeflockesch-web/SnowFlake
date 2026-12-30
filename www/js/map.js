@@ -1,6 +1,6 @@
 'use strict';
 /* Генерация зимней карты и поля потоков (Дейкстра) для движения. */
-const T={SNOW:0,ROAD:1,ICE:2,WATER:3,ROCK:4,FOREST:5,DRIFT:6,BRIDGE:7,RUIN:8,SWAMP:9,RAIL:10};
+const T={SNOW:0,ROAD:1,ICE:2,WATER:3,ROCK:4,FOREST:5,DRIFT:6,BRIDGE:7,RUIN:8,SWAMP:9,RAIL:10,ICEROAD:11};
 /* размер карты задаётся при старте боя: старые сохранения открываются в своём размере */
 let MW=0,MH=0,N=0,MAPK=1,CENTRE={x:0,y:0},BASE_R=94;
 const onSize=[];
@@ -14,7 +14,7 @@ const TEMPLATES={
   taiga:{name:'Тайга и болота'}, rail:{name:'Железнодорожный узел'}
 };
 const SPEEDS=BALANCE_CONFIG.terrain.speed;
-const TSPEED=[SPEEDS.snow,SPEEDS.road,SPEEDS.ice,0,0,SPEEDS.forest,SPEEDS.drift,SPEEDS.bridge,0,SPEEDS.swamp,SPEEDS.rail];
+const TSPEED=[SPEEDS.snow,SPEEDS.road,SPEEDS.ice,0,0,SPEEDS.forest,SPEEDS.drift,SPEEDS.bridge,0,SPEEDS.swamp,SPEEDS.rail,SPEEDS.iceroad];
 function rng(a){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const idx=(x,y)=>y*MW+x, inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
 
@@ -83,7 +83,7 @@ function generateMap(seed,template){
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<bd){bd=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}}
       if(bx===x&&by===y)break; x=bx;y=by;
       for(const [ox,oy] of [[0,0],[1,0],[0,1]]){if(!inMap(x+ox,y+oy))continue;const t=get(x+ox,y+oy);
-        if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE)set(x+ox,y+oy,T.ROAD);}
+        if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE)set(x+ox,y+oy,t===T.ICE||t===T.ICEROAD?T.ICEROAD:T.ROAD);}
     }
   };
   const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -169,7 +169,7 @@ function generateIslands(seed,R){
       let bx=x,by=y,bd=f[idx(x,y)];
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<bd){bd=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}
       if(bx===x&&by===y)break;x=bx;y=by;
-      for(const [ox,oy] of [[0,0],[1,0],[0,1]]){if(!inMap(x+ox,y+oy))continue;const t=get(x+ox,y+oy);if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE)set(x+ox,y+oy,T.ROAD);}
+      for(const [ox,oy] of [[0,0],[1,0],[0,1]]){if(!inMap(x+ox,y+oy))continue;const t=get(x+ox,y+oy);if(t===T.WATER)set(x+ox,y+oy,T.BRIDGE);else if(t!==T.BRIDGE)set(x+ox,y+oy,t===T.ICE||t===T.ICEROAD?T.ICEROAD:T.ROAD);}
     }
   };
   const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),nodes=[[bases[0]],[bases[1]],[]];
@@ -188,7 +188,7 @@ function flowField(tiles,tx,ty,soft,road,stopAt,deny){
   const dist=new Float64Array(N).fill(1e9), heap=[], hd=[];
   const push=(i,d)=>{let c=heap.length;heap.push(i);hd.push(d);while(c){const p=(c-1)>>1;if(hd[p]<=d)break;heap[c]=heap[p];hd[c]=hd[p];c=p;}heap[c]=i;hd[c]=d;};
   const pop=()=>{const top=heap[0],li=heap.pop(),ld=hd.pop();if(heap.length){let c=0;const n=heap.length;for(;;){let k=2*c+1;if(k>=n)break;if(k+1<n&&hd[k+1]<hd[k])k++;if(hd[k]>=ld)break;heap[c]=heap[k];hd[c]=hd[k];c=k;}heap[c]=li;hd[c]=ld;}return top;};
-  const cost=i=>{if(deny&&deny(i))return 0;const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE&&t!==T.RAIL)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?80:soft===true?9:soft):0;};
+  const cost=i=>{if(deny&&deny(i))return 0;const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE&&t!==T.RAIL&&t!==T.ICEROAD)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?80:soft===true?9:soft):0;};
   const start=idx(tx,ty);dist[start]=0;push(start,0);
   while(heap.length){
     const d0=hd[0], i=pop(); if(d0>dist[i])continue; if(i===stopAt)break;

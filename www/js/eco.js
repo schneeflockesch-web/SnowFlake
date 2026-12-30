@@ -21,7 +21,7 @@ function bldMake(b){
 function resRates(s){
   const E=C.res,make={...E.base},use={food:0,fuel:0,wood:0};
   for(const b of ready(s)){const m=bldMake(b);if(m)for(const k in m)make[k]+=m[k];}
-  for(const o of G.outposts)if(o.owner===s){const m=E.sites[o.kind];if(m)for(const k in m)make[k]+=m[k];}
+  for(const o of G.outposts)if(o.owner===s&&!o.cut){const m=E.sites[o.kind];if(m)for(const k in m)make[k]+=m[k];}
   if(s>0)for(const k in make)make[k]*=diff().income;
   for(const u of units_of(s)){if(u.role==='truck')continue;C.units[u.role].type==='inf'?use.food+=E.eat:use.fuel+=E.burn;}
   return {make,use};

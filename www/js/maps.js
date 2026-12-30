@@ -12,7 +12,7 @@ function generateSpecial(seed,R,template){
   /* переправа поперёк радиуса с углом a на расстоянии r */
   const crossing=(a,r,half,v,site)=>{
     const c=polar(r,a),n={x:-Math.sin(a*Math.PI/180),y:Math.cos(a*Math.PI/180)},end=s=>({x:Math.round(c.x+n.x*s),y:Math.round(c.y+n.y*s)});
-    for(let s=-half;s<=half;s+=.5){const x=c.x+n.x*s,y=c.y+n.y*s;for(const [ox,oy] of [[0,0],[1,0],[0,1]]){const t=get(x+ox,y+oy);set(x+ox,y+oy,v===T.BRIDGE&&(t===T.WATER||t===T.ICE||t===T.BRIDGE)?T.BRIDGE:T.ROAD);}}
+    for(let s=-half;s<=half;s+=.5){const x=c.x+n.x*s,y=c.y+n.y*s;for(const [ox,oy] of [[0,0],[1,0],[0,1]]){const t=get(x+ox,y+oy);const wet=t===T.WATER||t===T.ICE||t===T.ICEROAD||t===T.BRIDGE;set(x+ox,y+oy,t===T.BRIDGE||(v===T.BRIDGE&&wet)?T.BRIDGE:wet?T.ICEROAD:T.ROAD);}}
     const ends=[end(-half),end(half)];
     if(site)bridges.push({x:c.x,y:c.y,a,ends});else fixed.push({x:c.x,y:c.y,ends});
     return ends;
@@ -39,7 +39,7 @@ function generateSpecial(seed,R,template){
   /* дороги */
   const road=(a,b)=>{
     let x=a.x,y=a.y;const f=flowField(tiles,b.x,b.y,spec.rockCost||true,false,idx(a.x,a.y));
-    const lay=(px,py)=>{if(!inMap(px,py))return;const t=tiles[idx(px,py)];if(t===T.WATER)tiles[idx(px,py)]=T.BRIDGE;else if(t!==T.BRIDGE&&t!==T.RAIL)tiles[idx(px,py)]=T.ROAD;};
+    const lay=(px,py)=>{if(!inMap(px,py))return;const t=tiles[idx(px,py)];if(t===T.WATER)tiles[idx(px,py)]=T.BRIDGE;else if(t!==T.BRIDGE&&t!==T.RAIL)tiles[idx(px,py)]=t===T.ICE||t===T.ICEROAD?T.ICEROAD:T.ROAD;};
     lay(x,y);
     for(let i=0;i<1600&&(x!==b.x||y!==b.y);i++){
       let bx=x,by=y,bd=f[idx(x,y)];

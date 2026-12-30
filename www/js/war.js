@@ -52,7 +52,7 @@ const RANKS=['новобранец','опытный','ветеран','элит�
 const inTrench=o=>G.trenches.some(t=>Math.abs(t.x-o.x)<1.8&&Math.abs(t.y-o.y)<1.8);
 
 /* ---------- конвои: рудники и заводы снабжения отправляют грузовики ---------- */
-const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)})),
+const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&!o.cut&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)})),
   ...G.blds.filter(b=>b.type==='plant'&&!b.ruined&&b.build<=0).map(b=>({ref:b,s:b.side,cargo:WAR.cargo.plant*growth(b.lv-1)*(1+bv(b,'eff'))}))];
 /* куда везти припасы на фронт: выбранный игроком объект или самый голодный передовой */
 function frontPoint(s){

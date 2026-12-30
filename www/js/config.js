@@ -36,6 +36,12 @@ const BALANCE_CONFIG = {
       cap:{name:'Вместимость (лимит войск)',max:2,only:['house']}},
     site:{garrison:{name:'Гарнизон: урон и прочность',max:1.5},reach:{name:'Радиус охраны',max:.6},walls:{name:'Укрепления: броня',max:.6}}
   },
+  /* зима: мороз (ночью и в метель), лёд под техникой, котлы */
+  winter:{
+    cold:{freeze:40,thaw:8,hurt:.004,floor:.35,wood:.015,warm:7,hq:14,speed:.75,dmg:.85},
+    ice:{heavy:4,tank:3,light:1,column:8,near:1.8,wear:18,hole:1.6,freeze:150},
+    pocket:{every:2,depth:3,surrender:60,hp:.6,near:14,ransom:.5}
+  },
   /* тактика */
   tactics:{
     cover:{ruin:.35,rock:.25,building:.25,homes:3.5},
@@ -48,7 +54,7 @@ const BALANCE_CONFIG = {
     dipStart:150, dipPause:180, pactTime:200, trade:300},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
-    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45},
+    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95},
     marchSpeed:1.6,
     forestCover:0.3
   },

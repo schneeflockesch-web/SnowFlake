@@ -153,14 +153,14 @@ function isSupplied(u){
   const h=G.bases[u.side];
   const wide=tm(u.side,'frontRange');
   if(Math.hypot(u.x-h.x,u.y-h.y)<C.front.base*wide)return true;
-  if(G.blds.some(b=>b.side===u.side&&b.type==='warehouse'&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<whRadius(b)))return true;
-  return G.outposts.some(o=>o.owner===u.side&&o.stock>0&&Math.hypot(o.x-u.x,o.y-u.y)<C.front.point*wide);
+  if(G.blds.some(b=>b.side===u.side&&b.type==='warehouse'&&!b.ruined&&b.build<=0&&!isCut(b.side,b.x,b.y)&&Math.hypot(b.x-u.x,b.y-u.y)<whRadius(b)))return true;
+  return G.outposts.some(o=>o.owner===u.side&&!o.cut&&o.stock>0&&Math.hypot(o.x-u.x,o.y-u.y)<C.front.point*wide);
 }
 function supplyTick(dt){
   for(const o of G.outposts)if(o.stock>0)o.stock=Math.max(0,o.stock-dt);
   if(G.time<(MAP.supT||0))return;
   MAP.supT=G.time+1;
-  for(const u of G.units)u.dry=warOn()&&u.role!=='truck'&&!naval(u.role)&&C.units[u.role].type!=='air'&&!isSupplied(u);
+  for(const u of G.units)u.dry=warOn()&&u.role!=='truck'&&!naval(u.role)&&C.units[u.role].type!=='air'&&(u.pocket>0||!isSupplied(u));
 }
 /* назначить охрану грузовику: эти юниты держатся рядом с ним */
 function guardTruck(truck,units){
