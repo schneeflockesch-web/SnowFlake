@@ -1,18 +1,23 @@
 'use strict';
 /* Генерация зимней карты и поля потоков (Дейкстра) для движения. */
-const T={SNOW:0,ROAD:1,ICE:2,WATER:3,ROCK:4,FOREST:5,DRIFT:6,BRIDGE:7};
-const MW=BALANCE_CONFIG.map.w, MH=BALANCE_CONFIG.map.h, N=MW*MH;
+const T={SNOW:0,ROAD:1,ICE:2,WATER:3,ROCK:4,FOREST:5,DRIFT:6,BRIDGE:7,RUIN:8,SWAMP:9,RAIL:10};
+/* размер карты задаётся при старте боя: старые сохранения открываются в своём размере */
+let MW=0,MH=0,N=0,MAPK=1,CENTRE={x:0,y:0},BASE_R=94;
+const onSize=[];
+function setSize(w,h){MW=w;MH=h;N=w*h;MAPK=w/240;CENTRE={x:w>>1,y:h>>1};BASE_R=94*MAPK;for(const f of onSize)f();}
+setSize(BALANCE_CONFIG.map.w,BALANCE_CONFIG.map.h);
 const TEMPLATES={
   river:{name:'Три реки'}, pass:{name:'Горный край'}, isles:{name:'Озёрный край'},
   plain:{name:'Снежная равнина'}, mixed:{name:'Лесной край'},
-  trio:{name:'Три острова (дуэль с одним ИИ)'}
+  trio:{name:'Три острова (дуэль с одним ИИ)'},
+  floe:{name:'Ледяная река'}, mountains:{name:'Горный перевал'}, city:{name:'Разрушенный город'},
+  taiga:{name:'Тайга и болота'}, rail:{name:'Железнодорожный узел'}
 };
 const SPEEDS=BALANCE_CONFIG.terrain.speed;
-const TSPEED=[SPEEDS.snow,SPEEDS.road,SPEEDS.ice,0,0,SPEEDS.forest,SPEEDS.drift,SPEEDS.bridge];
+const TSPEED=[SPEEDS.snow,SPEEDS.road,SPEEDS.ice,0,0,SPEEDS.forest,SPEEDS.drift,SPEEDS.bridge,0,SPEEDS.swamp,SPEEDS.rail];
 function rng(a){return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const idx=(x,y)=>y*MW+x, inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
 
-const CENTRE={x:120,y:108}, BASE_R=94;
 const BASE_ANGLES=[90,210,330], RIVER_ANGLES=[30,150,270];      // градусы на экране: 90 — вниз
 const polar=(r,a)=>({x:Math.round(CENTRE.x+r*Math.cos(a*Math.PI/180)),y:Math.round(CENTRE.y+r*Math.sin(a*Math.PI/180))});
 function generateMap(seed,template){
@@ -20,6 +25,7 @@ function generateMap(seed,template){
   const keys=Object.keys(TEMPLATES);
   if(!TEMPLATES[template]) template=keys[Math.floor(R()*keys.length)];
   if(template==='trio')return generateIslands(seed,R);
+  if(SPECIAL[template])return generateSpecial(seed,R,template);
   const set=(x,y,v)=>{x|=0;y|=0;if(inMap(x,y))tiles[idx(x,y)]=v;};
   const get=(x,y)=>inMap(x|0,y|0)?tiles[idx(x|0,y|0)]:T.ROCK;
   const rot=(p,k)=>{const a=k*2*Math.PI/3,dx=p.x-CENTRE.x,dy=p.y-CENTRE.y;return {x:Math.round(CENTRE.x+dx*Math.cos(a)-dy*Math.sin(a)),y:Math.round(CENTRE.y+dx*Math.sin(a)+dy*Math.cos(a))};};
@@ -27,25 +33,25 @@ function generateMap(seed,template){
     const a=Math.atan2(y,x);if(Math.hypot(x,y)<=r*(1+.22*Math.sin(a*3+k1)+.14*Math.sin(a*5+k2)))set(cx+x,cy+y,v);}};
   /* местность: три одинаково «густые» части */
   const scatter=(n,r0,r1,v)=>{for(let i=0;i<n;i++){const p={x:R()*MW,y:R()*MH},r=r0+R()*(r1-r0);for(let k=0;k<3;k++){const q=rot(p,k);blob(q.x,q.y,r,v);}}};
-  const look={river:[50,55,12,6],pass:[30,45,55,4],isles:[35,30,8,28],plain:[70,35,8,6],mixed:[35,95,14,8]}[template];
+  const look={river:[50,55,12,6],pass:[30,45,55,4],isles:[35,30,8,28],plain:[70,35,8,6],mixed:[35,95,14,8]}[template].map(n=>Math.round(n*MAPK*MAPK));
   scatter(look[0],2,5,T.DRIFT);scatter(look[1],1.5,5,T.FOREST);scatter(look[2],1,3.5,T.ROCK);scatter(look[3],2,6,T.ICE);
   const bases=BASE_ANGLES.map(a=>polar(BASE_R,a));
   /* реки расходятся от центра к краям и делят карту на три части */
   const riverAt=(r,a)=>{const w=Math.sin(r/13)*4+Math.sin(r/6)*1.5,c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180);return {x:CENTRE.x+c*r-s*w,y:CENTRE.y+s*r+c*w};};
-  for(const a of RIVER_ANGLES)for(let r=20;r<175;r+=.7){
+  for(const a of RIVER_ANGLES)for(let r=20;r<175*MAPK;r+=.7){
     const p=riverAt(r,a),rad=r<26?1.5:3;
     for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++)if(Math.hypot(dx,dy)<=rad)set(p.x+dx,p.y+dy,T.WATER);
   }
   /* мосты: там, где большая дорога пересекает реку, — по два на реку (ближний и дальний тракт) */
   const bridges=[];
-  for(const a of RIVER_ANGLES)for(const r of [40,78]){
+  for(const a of RIVER_ANGLES)for(const r of [40*MAPK,78*MAPK]){
     const p=riverAt(r,a),n={x:-Math.sin(a*Math.PI/180),y:Math.cos(a*Math.PI/180)};
     for(let s=-11;s<=11;s+=.5)for(let w=-1;w<=1;w+=.5){const x=Math.round(p.x+n.x*s+Math.cos(a*Math.PI/180)*w),y=Math.round(p.y+n.y*s+Math.sin(a*Math.PI/180)*w);if(get(x,y)===T.WATER||get(x,y)===T.BRIDGE)set(x,y,T.BRIDGE);else set(x,y,T.ROAD);}
     bridges.push({x:Math.round(p.x),y:Math.round(p.y),a,r,ends:[-10,10].map(s=>({x:Math.round(p.x+n.x*s),y:Math.round(p.y+n.y*s)}))});
   }
   /* объекты: подбираются в одной части и поворачиваются в две другие */
   const sites=[];
-  const riverGap=p=>Math.min(...RIVER_ANGLES.map(a=>{let m=1e9;for(let r=20;r<120;r+=3){const q=riverAt(r,a);m=Math.min(m,Math.hypot(q.x-p.x,q.y-p.y));}return m;}));
+  const riverGap=p=>Math.min(...RIVER_ANGLES.map(a=>{let m=1e9;for(let r=20;r<120*MAPK;r+=3){const q=riverAt(r,a);m=Math.min(m,Math.hypot(q.x-p.x,q.y-p.y));}return m;}));
   const fits=(p,gap)=>[0,1,2].every(k=>{const q=rot(p,k);return q.x>7&&q.y>7&&q.x<MW-8&&q.y<MH-8&&riverGap(q)>9&&bases.every(b=>Math.hypot(b.x-q.x,b.y-q.y)>19)
     &&sites.every(s=>Math.hypot(s.x-q.x,s.y-q.y)>gap)&&bridges.every(b=>Math.hypot(b.x-q.x,b.y-q.y)>13)&&Math.hypot(q.x-CENTRE.x,q.y-CENTRE.y)>17;});
   const add=(kind,p)=>{for(let k=0;k<3;k++)sites.push({kind,...rot(p,k),sector:k});};
@@ -55,7 +61,7 @@ function generateMap(seed,template){
     for(let gap=23;!ok&&gap>=11;gap-=3)for(let i=0;i<250&&!ok;i++){
       /* первая деревня и аванпост — рядом со штабом */
       const near=!sites.some(s=>s.kind===kind)&&(kind==='village'||kind==='post');
-      const p=near?polar(BASE_R-22-R()*12,90+(R()-.5)*44):polar(18+Math.sqrt(R())*88,90+(R()-.5)*104);
+      const p=near?polar(BASE_R-22-R()*12,90+(R()-.5)*44):polar(18+Math.sqrt(R())*88*MAPK,90+(R()-.5)*104);
       if(fits(p,gap)){add(kind,p);ok=true;}
     }
   }
@@ -116,7 +122,7 @@ function generateIslands(seed,R){
   const tiles=new Uint8Array(N).fill(T.WATER);
   const set=(x,y,v)=>{x|=0;y|=0;if(inMap(x,y))tiles[idx(x,y)]=v;};
   const get=(x,y)=>inMap(x|0,y|0)?tiles[idx(x|0,y|0)]:T.WATER;
-  const isles=[{x:74,y:150,r:58},{x:168,y:60,r:54},{x:181,y:170,r:38}];
+  const isles=[{x:74,y:150,r:58},{x:168,y:60,r:54},{x:181,y:170,r:38}].map(s=>({x:s.x*MAPK,y:s.y*MAPK,r:s.r*MAPK}));
   const k=[R()*6,R()*6,R()*6];
   const inIsle=(x,y,i,grow=0)=>{const s=isles[i],a=Math.atan2(y-s.y,x-s.x);return Math.hypot(x-s.x,y-s.y)<=s.r*(1+.035*Math.sin(a*5+k[i])+.025*Math.sin(a*11+k[i]*2))+grow;};
   for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++)if(isles.some((s,i)=>inIsle(x,y,i)))set(x,y,T.SNOW);
@@ -124,7 +130,7 @@ function generateIslands(seed,R){
   /* льдины в проливах, леса, сугробы и скалы на суше */
   for(let i=0;i<60;i++){const x=R()*MW,y=R()*MH;if(get(x,y)===T.WATER&&!isles.some((s,j)=>inIsle(x,y,j,5)))blob(x|0,y|0,1.5+R()*2.5,T.ICE);}
   for(let i=0;i<200;i++){const x=R()*MW|0,y=R()*MH|0;if(get(x,y)!==T.WATER)blob(x,y,1.5+R()*3,i%3?T.FOREST:i%2?T.DRIFT:T.ROCK,true);}
-  const bases=[{x:62,y:170},{x:178,y:42},{x:6,y:6}];
+  const bases=[{x:62,y:170},{x:178,y:42},{x:5,y:5}].map((p,i)=>i<2?{x:Math.round(p.x*MAPK),y:Math.round(p.y*MAPK)}:p);
   /* мосты: прямой настил от берега до берега */
   const bridges=[];
   const bridge=(i,j,off)=>{
@@ -182,7 +188,7 @@ function flowField(tiles,tx,ty,soft,road,stopAt,deny){
   const dist=new Float64Array(N).fill(1e9), heap=[], hd=[];
   const push=(i,d)=>{let c=heap.length;heap.push(i);hd.push(d);while(c){const p=(c-1)>>1;if(hd[p]<=d)break;heap[c]=heap[p];hd[c]=hd[p];c=p;}heap[c]=i;hd[c]=d;};
   const pop=()=>{const top=heap[0],li=heap.pop(),ld=hd.pop();if(heap.length){let c=0;const n=heap.length;for(;;){let k=2*c+1;if(k>=n)break;if(k+1<n&&hd[k+1]<hd[k])k++;if(hd[k]>=ld)break;heap[c]=heap[k];hd[c]=hd[k];c=k;}heap[c]=li;hd[c]=ld;}return top;};
-  const cost=i=>{if(deny&&deny(i))return 0;const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?80:9):0;};
+  const cost=i=>{if(deny&&deny(i))return 0;const t=tiles[i];if(road&&t!==T.ROAD&&t!==T.BRIDGE&&t!==T.RAIL)return 0;if(TSPEED[t])return 1/TSPEED[t];return soft?(t===T.WATER?80:soft===true?9:soft):0;};
   const start=idx(tx,ty);dist[start]=0;push(start,0);
   while(heap.length){
     const d0=hd[0], i=pop(); if(d0>dist[i])continue; if(i===stopAt)break;
@@ -199,4 +205,4 @@ function flowField(tiles,tx,ty,soft,road,stopAt,deny){
 }
 /* RLE для компактного сохранения тайлов */
 function packTiles(t){let s='',n=1;for(let i=1;i<=t.length;i++){if(i<t.length&&t[i]===t[i-1])n++;else{s+=n.toString(36)+String.fromCharCode(65+t[i-1]);n=1;}}return s;}
-function unpackTiles(s){const t=new Uint8Array(N);let p=0;for(const m of s.matchAll(/([0-9a-z]+)([A-Z])/g)){const n=parseInt(m[1],36),v=m[2].charCodeAt(0)-65;if(p+n>N)throw new Error('bad map');t.fill(v,p,p+n);p+=n;}if(p!==N)throw new Error('bad map');return t;}
+function unpackTiles(s,len=N){const t=new Uint8Array(len),N=len;let p=0;for(const m of s.matchAll(/([0-9a-z]+)([A-Z])/g)){const n=parseInt(m[1],36),v=m[2].charCodeAt(0)-65;if(p+n>N)throw new Error('bad map');t.fill(v,p,p+n);p+=n;}if(p!==N)throw new Error('bad map');return t;}

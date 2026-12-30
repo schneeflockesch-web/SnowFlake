@@ -1,7 +1,7 @@
 'use strict';
 /* Все числа игры собраны здесь. Единицы расстояния — тайлы, времени — секунды. */
 const BALANCE_CONFIG = {
-  map:{w:240,h:216,tile:32,hex:4},
+  map:{w:304,h:272,tile:32,hex:4},
   limits:{unitsPerSide:60,projectiles:140,effects:260,footprints:200,snowflakes:110,chunks:64,fieldsPerStep:1},
   sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:180},
   start:{money:900},
@@ -41,17 +41,17 @@ const BALANCE_CONFIG = {
     dipStart:150, dipPause:180, pactTime:200, trade:300},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
-    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2},
+    speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45},
     marchSpeed:1.6,
     forestCover:0.3
   },
   /* объекты захвата: n — сколько в каждой из трёх частей карты; value — важность для ИИ */
   sites:{
-    post:   {name:'Аванпост', n:3, value:3, income:2, supply:8,  gun:true,  hp:1,   desc:'Припасы и снабжение.', why:'контроль местности и снабжение'},
-    village:{name:'Деревня',  n:4, value:2, income:2, supply:2,  gun:false, hp:.6,  pop:2, desc:'Немного припасов и +2 к лимиту войск. Можно нанимать пехоту.', why:'больше людей в армию'},
+    post:   {name:'Аванпост', n:4, value:3, income:2, supply:8,  gun:true,  hp:1,   desc:'Припасы и снабжение.', why:'контроль местности и снабжение'},
+    village:{name:'Деревня',  n:5, value:2, income:2, supply:2,  gun:false, hp:.6,  pop:2, desc:'Немного припасов и +2 к лимиту войск. Можно нанимать пехоту.', why:'больше людей в армию'},
     town:   {name:'Город',    n:2, value:5, income:5, supply:4,  gun:true,  hp:1.4, pop:4, desc:'Припасы и +4 к лимиту войск. Можно нанимать пехоту.', why:'деньги и пополнение'},
-    factory:{name:'Завод',    n:2, value:5, income:1, supply:18, gun:true,  hp:1.6, prod:0.08, desc:'Много снабжения и +8% к производству. Здесь выходит техника. Шлёт грузовики с припасами в штаб.', why:'снабжение и техника'},
-    mine:   {name:'Рудник',   n:3, value:4, income:3, supply:3,  gun:true,  hp:1,   desc:'Самый большой доход: часть сразу, часть везут грузовики в штаб.', why:'припасы на армию'},
+    factory:{name:'Завод',    n:3, value:5, income:1, supply:18, gun:true,  hp:1.6, prod:0.08, desc:'Много снабжения и +8% к производству. Здесь выходит техника. Шлёт грузовики с припасами в штаб.', why:'снабжение и техника'},
+    mine:   {name:'Рудник',   n:4, value:4, income:3, supply:3,  gun:true,  hp:1,   desc:'Самый большой доход: часть сразу, часть везут грузовики в штаб.', why:'припасы на армию'},
     spring: {name:'Родник',   n:2, value:2, income:1, supply:2,  gun:false, hp:1,   regen:0.0025, heal:9, desc:'Лечит войска рядом и понемногу всю вашу пехоту.', why:'лечение пехоты'},
     bridge: {name:'Мост',     n:0, value:5, income:1, supply:2,  gun:true,  hp:1.8, range:7, desc:'Переправа через реку. Охрана моста обстреливает чужих.', why:'контроль переправы'}
   },

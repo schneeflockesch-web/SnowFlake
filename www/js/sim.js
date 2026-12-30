@@ -109,7 +109,7 @@ function buildRoads(){
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){if(!inMap(x+dx,y+dy))continue;const j=idx(x+dx,y+dy);if(near[j]<0){near[j]=near[i];dist[j]=dist[i]+1;q.push(j);}}}
   MAP.road=near;MAP.roadDist=dist;
 }
-const isRoad=i=>MAP.tiles[i]===T.ROAD||MAP.tiles[i]===T.BRIDGE;
+const isRoad=i=>{const t=MAP.tiles[i];return t===T.ROAD||t===T.BRIDGE||t===T.RAIL;};
 const roadbound=role=>C.units[role].type!=='air'&&!C.units[role].offroad&&C.units[role].cat!=='sea';
 function snapRoad(x,y){const i=MAP.road[idx(Math.max(0,Math.min(MW-1,x|0)),Math.max(0,Math.min(MH-1,y|0)))];return i<0?{x,y}:{x:i%MW+.5,y:((i/MW)|0)+.5};}
 /* n мест на дороге вокруг точки приказа, чтобы колонна не стояла в одной клетке */
@@ -129,7 +129,7 @@ function canPlace(s,type,tx,ty){
   if(!inMap(tx,ty)||!inMap(tx+n-1,ty+n-1))return 'за краем карты';
   for(let y=ty;y<ty+n;y++)for(let x=tx;x<tx+n;x++){
     const t=MAP.tiles[idx(x,y)];
-    if(t===T.WATER||t===T.ROCK||t===T.ICE||t===T.BRIDGE)return 'здесь нельзя строить';
+    if(t===T.WATER||t===T.ROCK||t===T.ICE||t===T.BRIDGE||t===T.RUIN||t===T.SWAMP||t===T.RAIL)return 'здесь нельзя строить';
     if(MAP.occ[idx(x,y)])return 'место занято';
   }
   if([...G.outposts,...G.bases].some(o=>Math.hypot(o.x-tx-n/2,o.y-ty-n/2)<(o.kind==='town'?6:o.kind==='factory'?5:3)))return 'слишком близко к опорному пункту';
@@ -224,7 +224,7 @@ function field(tx,ty,road,side){
   fieldBudget--;
   const deny=side===undefined?null:i=>{const o=sectorSide(MAP.sector[i]);return o>=0&&o!==side&&!allied(side,o);};
   f=flowField(MAP.tiles,tx,ty,false,road,undefined,deny);MAP.fields.set(key,f);
-  if(MAP.fields.size>96)MAP.fields.delete(MAP.fields.keys().next().value);
+  if(MAP.fields.size>64)MAP.fields.delete(MAP.fields.keys().next().value);
   return f;
 }
 const passable=(x,y)=>inMap(x|0,y|0)&&TSPEED[MAP.tiles[idx(x|0,y|0)]]>0;
@@ -305,7 +305,8 @@ function moveRoad(u,st,x,y,dt,speedMul,gx0,gy0,sea){
 const inBlizzard=(x,y)=>{const w=G.weather;return w.left>0&&Math.hypot(x-w.x,y-w.y)<C.weather.radius;};
 
 /* ---------- бой ---------- */
-const CELL=8, grid=new Map(), GW=Math.ceil(MW/CELL);
+const CELL=8, grid=new Map();let GW=0;
+onSize.push(()=>{GW=Math.ceil(MW/CELL);});GW=Math.ceil(MW/CELL);
 function buildGrid(){
   for(const a of grid.values())a.length=0;
   const add=o=>{const k=((o.y/CELL)|0)*GW+((o.x/CELL)|0);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(o);};
@@ -555,13 +556,14 @@ const NAMES={
   spring:['Хрустальный','Тёплый','Серебряный','Живой','Лесной','Звонкий'],
   bridge:['Северный','Каменный','Горбатый','Дальний','Старый','Ледяной']};
 function newGame({faction,difficulty,seed,template,campaign=1,carry,fog,phases:ph,pace}){
+  setSize(C.map.w,C.map.h);
   const m=generateMap(seed,template);
   const others=Object.keys(C.factions).filter(f=>f!==faction);
   others.splice(seed%others.length,1);                       // двое противников из трёх оставшихся
   const styles=seed%2?['assault','holder']:['holder','assault'];
   const side=(f,style)=>({faction:f,style,money:C.start.money,res:{...C.res.start},queue:[],levels:{},research:{},sci:C.tech.science.start,tech:[],quests:[],sciSpent:0});
   const zero=()=>[0,0,0];
-  G={seed,pace:pace||'long',stage:0,template:m.template,difficulty,campaign,time:0,day:1,uid:0,aiT:1,over:null,winner:null,why:'',dom:null,log:[],out:[false,false,false],
+  G={seed,w:MW,h:MH,pace:pace||'long',stage:0,template:m.template,difficulty,campaign,time:0,day:1,uid:0,aiT:1,over:null,winner:null,why:'',dom:null,log:[],out:[false,false,false],
     sides:[side(faction,'assault'),side(others[0],styles[0]),side(others[1],styles[1])],
     stats:{kills:zero(),lost:zero(),made:zero(),built:zero(),taken:zero(),cap:[{},{},{}]},
     bases:m.bases.map((p,i)=>({id:-1-i,base:true,side:i,x:p.x+.5,y:p.y+.5,hp:C.baseHp,max:C.baseHp,cd:0})),

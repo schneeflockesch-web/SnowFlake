@@ -9,7 +9,8 @@ const hostile=(a,b)=>a!==b&&a>=0&&b>=0&&warOn()&&!allied(a,b);
 /* дальность обзора юнита; k — ночной множитель этой стороны */
 const sightOf=(u,k)=>{const s=u.side,d=C.units[u.role];
   return (d.sight+2)*(1+tv(s,'sight')+tv(s,d.cat+'Sight')+(u.role==='recon'?tv(s,'reconSight'):0))*(d.type==='air'?Math.max(.85,k):k)*(inBlizzard(u.x,u.y)?.7:1);};
-const VC=4, VW=Math.ceil(MW/VC), VH=Math.ceil(MH/VC);
+const VC=4;let VW=0,VH=0;
+const sizeVision=()=>{VW=Math.ceil(MW/VC);VH=Math.ceil(MH/VC);};onSize.push(sizeVision);sizeVision();
 function updateVision(){
   MAP.vis??=SIDES.map(()=>new Uint8Array(VW*VH));
   const night=isNight();
