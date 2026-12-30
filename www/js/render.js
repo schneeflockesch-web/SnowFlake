@@ -12,7 +12,7 @@ R.fx=pool(BALANCE_CONFIG.limits.effects); R.feet=pool(BALANCE_CONFIG.limits.foot
 const shellsFx=pool(BALANCE_CONFIG.limits.projectiles);
 for(let i=0;i<BALANCE_CONFIG.limits.snowflakes;i++)R.flakes.push({x:Math.random(),y:Math.random(),s:1+Math.random()*1.6,v:.03+Math.random()*.05});
 
-EV.fx=(k,x,y,r,x2,y2)=>{if(k==='boom')addDecal(x,y,r);if(!onScreen(x,y,6))return;const p=R.fx.get();p.k=k;p.x=x;p.y=y;p.r=r;p.x2=x2;p.y2=y2;p.t=p.m=k==='boom'?.45:.12;};
+EV.fx=(k,x,y,r,x2,y2)=>{if(k==='boom')addDecal(x,y,r);if(!onScreen(x,y,6))return;const p=R.fx.get();p.k=k;p.x=x;p.y=y;p.r=r;p.x2=x2;p.y2=y2;p.t=p.m=k==='boom'?.45:k==='flank'?.8:.12;};
 EV.shell=(x,y,x2,y2)=>{const p=shellsFx.get();p.x=x;p.y=y;p.x2=x2;p.y2=y2;p.t=p.m=.6;};
 EV.territory=()=>{};                    // цвета границ берутся заново каждый кадр
 
@@ -435,6 +435,7 @@ function drawUnit(u,alpha){
   if(u.hold&&u.side===0&&cam.z>=18){ctx.strokeStyle='#a8ddf8';ctx.lineWidth=.09;ctx.beginPath();ctx.arc(x,y,inf?.6:1.05,-2.3,-.85);ctx.stroke();}
   const top=y-(inf?.68:1.05);
   if(u.hp<u.max)bar(x,top,inf?.8:1.4,u.hp/u.max,HPBAR[u.side]);
+  if(pinned(u)&&cam.z>=15){seg(x-.2,top-.34,x,top-.18,'#ff9a4d',.09);seg(x,top-.18,x+.2,top-.34,'#ff9a4d',.09);seg(x-.2,top-.52,x,top-.36,'#ff9a4d',.09);seg(x,top-.36,x+.2,top-.52,'#ff9a4d',.09);}
   const rank=rankOf(u);
   for(let i=0;i<rank;i++){const cy=top-.12-i*.13;seg(x+.22,cy,x+.36,cy+.1,'#ffd34d',.07);seg(x+.36,cy+.1,x+.5,cy,'#ffd34d',.07);}
   if(u.sq&&u.side===0&&cam.z>=18){circle(x-.4,top-.14,.19,'#101c28');text(String(u.sq),x-.4,top-.03,.32,'#ffd978');}
@@ -779,6 +780,7 @@ function drawWorld(dt,alpha){
     p.t-=dt;const q=Math.max(0,p.t/p.m);
     if(p.k==='shot'){ctx.globalAlpha=q;seg(p.x,p.y,p.x2,p.y2,'#ffd978',.07);circle(p.x2,p.y2,.14,'#fff3c4');}
     else if(p.k==='flame'){ctx.globalAlpha=q*.85;seg(p.x,p.y,p.x2,p.y2,'#f08a3c',.35);circle(p.x2,p.y2,.45,'#ffb35c');}
+    else if(p.k==='flank'){ctx.globalAlpha=Math.min(1,q*2);if(cam.z>=15)text(p.r>1.4?'в корму!':'в борт!',p.x,p.y-1.1-(1-q),.6,p.r>1.4?'#ff8a66':'#ffd34d');}
     else if(p.k==='hit'){ctx.globalAlpha=q*.5;circle(p.x,p.y,p.r,'#f4f8fa');}
     else{ctx.globalAlpha=q;circle(p.x,p.y,(p.r||1)*(1.2-q*.6),'#f2b56b');circle(p.x,p.y,(p.r||1)*(1.5-q),'#7d7a72aa');}
     ctx.globalAlpha=1;

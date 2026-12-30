@@ -111,7 +111,7 @@ function details(){
     h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr>${hqShield()<1?`<tr><td>Прикрытие</td><td>урон ×${hqShield()} до решающей стадии</td></tr>`:''}</table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
     if(r.side)btns+=`<button data-act="opendip"><span>🤝 Переговоры</span></button>`;
   } else {
-    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}`}</span>`;
+    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
   }
   return h+'</div>'+btns+'</div>'+extraDetails();
 }
@@ -415,6 +415,11 @@ function guide(){
   paused=true;
   const units=Object.keys(C.units).filter(r=>r!=='truck').map(r=>`<tr><td>${unitName(0,r)}</td><td>${weapon(unitStats(0,r).w)}<br>${vsText(unitStats(0,r).w,unitStats(0,r).splash).replace('</small>','</small><br>')}</td></tr>`).join('');
   dialog(`<h2>Справочник</h2><h3>Урон по типам целей</h3><table><tr><td></td>${Object.values(TARGETS).map(t=>`<td>${t}</td>`).join('')}</tr>${Object.values(C.matrix).map(m=>`<tr><td>${m.icon} ${m.name}</td>${Object.keys(TARGETS).map(k=>`<td class="${m[k]>=1.2?'good':m[k]<=.6?'bad':''}">×${m[k]}</td>`).join('')}</tr>`).join('')}</table>
+  <h3>Тактика</h3><table>
+  <tr><td>Укрытия</td><td>Пехота получает меньше урона в лесу, развалинах, у скал, построек и домов деревень. Окоп складывается с укрытием.</td></tr>
+  <tr><td>Фланги</td><td>Танк спереди получает ×0,8, в борт ×1,25, в корму ×1,6. Свяжите его боем с одной стороны и бейте с другой.</td></tr>
+  <tr><td>Подавление</td><td>Под огнём пехота залегает (две оранжевые галочки): медленнее идёт и стреляет. Лучше всех прижимают пулемёты и артиллерия. Тяжело раненые отходят. Комиссар и окоп помогают держаться.</td></tr>
+  <tr><td>Артиллерия</td><td>Если цель видит самолёт-разведчик, лыжник, партизан или снайпер, миномёты, САУ и батареи бьют в 1,5 раза дальше и точно. Без разведки снаряды ложатся с разбросом.</td></tr></table>
   <h3>Объекты захвата</h3><table>${Object.entries(C.sites).map(([k,s])=>`<tr><td>${ICONS[k]} ${s.name}</td><td>${s.desc}</td></tr>`).join('')}</table>
   <h3>Ваши войска</h3><table>${units}</table><h3>Постройки</h3><table>${Object.entries(C.buildings).map(([k,d])=>`<tr><td>${d.tower?fac(0).towers[k]:d.name}</td><td>${d.desc}</td></tr>`).join('')}</table><button class="primary" data-act="back">Понятно</button>`);
 }

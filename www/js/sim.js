@@ -320,12 +320,13 @@ function near(x,y,r,fn){
 const sideOf=o=>o.side??o.owner;
 const typeOf=o=>o.role?C.units[o.role].type:'struct';
 function alive(o){return o&&o.hp>0&&!o.ruined;}
-function findTarget(src,side,w,range){
+function findTarget(src,side,w,range,sure=range){
   const m=C.matrix[w]; let best=null,bs=-1;
   near(src.x,src.y,range,(o,d)=>{
     const s=sideOf(o); if(!hostile(side,s)||!alive(o)||!canSee(side,o.x,o.y))return;
     if(o.role&&C.units[o.role].stealth&&d>(src.role==='gunboat'?8:3.5)*(tv(side,'detect')?2:1))return;
     const k=m[typeOf(o)]; if(!k)return;
+    if(d>sure&&!spotted(side,o))return; // дальше обычного — только по разведке
     const score=k*10-d*.5-(o.role?0:3);
     if(score>bs){bs=score;best=o;}
   });
@@ -334,7 +335,7 @@ function findTarget(src,side,w,range){
 function damage(o,amount,bySide,by){
   if(!alive(o))return;
   if(o.role){
-    if(C.units[o.role].type==='inf'){if(MAP.tiles[idx(o.x|0,o.y|0)]===T.FOREST)amount*=1-C.terrain.forestCover;const t=inTrench(o);if(t)amount*=.5-(rmul(o.side,'trench')-1)-tv(o.side,'trenchDef');}
+    if(C.units[o.role].type==='inf'){amount*=1-coverOf(o).k;if(pinned(o))amount*=1-TAC.sup.armor;const t=inTrench(o);if(t)amount*=.5-(rmul(o.side,'trench')-1)-tv(o.side,'trenchDef');}
     amount*=1-Math.min(.5,tv(o.side,C.units[o.role].cat+'Armor'));
     if(o.role==='truck'&&tv(o.side,'escort'))amount*=.65;
     if(o.hold)amount*=.85;
@@ -355,11 +356,14 @@ function damage(o,amount,bySide,by){
   }
 }
 function shoot(src,side,st,tg,dmgMul){
-  const hit=(o,k)=>damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k,side,src);
-  if(st.w==='art'){EV.shell(src.x,src.y,tg.x,tg.y);G.shells.push({x:tg.x,y:tg.y,t:.6,side,by:src.role?src.id:0,st:{dmg:st.dmg*dmgMul,splash:st.splash,w:st.w}});return;}
+  const hit=(o,k)=>{suppress(o,supOf(src,st.w)*k,src);damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k*flankMul(o,src,st.w),side,src);};
+  if(st.w==='art'){
+    const blind=isGunner(src)&&!spotted(side,tg),miss=()=>blind?(Math.random()-.5)*2*TAC.art.scatter:0,x=tg.x+miss(),y=tg.y+miss();
+    EV.shell(src.x,src.y,x,y);G.shells.push({x,y,t:.6,side,by:src.role?src.id:0,st:{dmg:st.dmg*dmgMul,splash:st.splash,w:st.w}});return;}
   EV.fx(st.w==='flame'?'flame':'shot',src.x,src.y,st.w==='gun'||st.w==='at'?2:1,tg.x,tg.y);
   if(src.type&&C.buildings[src.type].tower&&tg.role){const fx=bv(src,'fx')+tv(side,'twFx');if(fx){if(st.w==='mg')tg.slow=G.time+1+2*fx;else if(st.w!=='art'){tg.burn=G.time+3;tg.burnDps=st.dmg*.4*fx;tg.burnBy=side;}}}
   if(st.splash){const list=[];near(tg.x,tg.y,st.splash,o=>{if(hostile(side,sideOf(o))&&o!==tg&&typeOf(o)!=='air'&&C.matrix[st.w][typeOf(o)])list.push(o);});list.forEach(o=>hit(o,.5));EV.fx('hit',tg.x,tg.y,st.splash);}
+  const k=flankMul(tg,src,st.w);if(k>1&&(side===0||tg.side===0))EV.fx('flank',tg.x,tg.y,k);
   hit(tg,1);
 }
 
@@ -408,7 +412,8 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35));
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1);
+    if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
       const cat=C.units[u.role].cat;
@@ -428,13 +433,14 @@ function step(dt){
     let focus=null;
     if(u.focus){focus=G.blds.find(b=>b.id===u.focus);if(!focus||focus.ruined||!hostile(u.side,focus.side)){delete u.focus;u.off=false;focus=null;}}
     if(!st.dmg)tg=u.tgRef=null;
-    else if((u.think-=dt)<=0){u.think=.35;tg=focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<=range?focus:findTarget(u,u.side,st.w,range);
+    else if((u.think-=dt)<=0){u.think=.35;const max=st.w==='art'&&isGunner(u)?range*TAC.art.range:range;tg=focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<=range?focus:findTarget(u,u.side,st.w,max,range);
+      u.far=!!tg&&Math.hypot(tg.x-u.x,tg.y-u.y)>range;
       if(!tg&&u.tx===null){const t=u.job?null:findTarget(u,u.side,st.w,st.sight);if(t&&Math.hypot(t.x-u.ax,t.y-u.ay)<st.sight+2)u.chase=t;else u.chase=null;}
       u.tgRef=tg;}
     u.cd-=dt;
-    if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range+.5){
+    if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range*(u.far?TAC.art.range:1)+.5){
       u.a=Math.atan2(tg.y-u.y,tg.x-u.x);
-      if(u.cd<=0){u.cd=1/st.rate;u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(lead?1.2:1));}
+      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(lead?1.2:1));}
     } else if(focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<9&&!naval(u.role)){u.off=true;moveToward(u,st,focus.x,focus.y,dt,sm);
     } else if(u.tx!==null){
       if(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4){u.ax=u.x;u.ay=u.y;u.tx=u.ty=null;}
@@ -453,7 +459,7 @@ function step(dt){
     else if(bup(b,'regen'))b.hp=Math.min(st.hp,b.hp+st.hp*bv(b,'regen')*.4*dt);
     if(d.heal)near(b.x,b.y,d.radius*(1+bv(b,'radius')),o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*tm(b.side,'healMul')*dt);});
     if(d.tower&&(b.cd-=dt)<=0){
-      const tg=findTarget(b,b.side,st.w,st.range*(inBlizzard(b.x,b.y)?C.weather.range:1));
+      const reach=st.range*(inBlizzard(b.x,b.y)?C.weather.range:1),tg=findTarget(b,b.side,st.w,st.w==='art'?reach*TAC.art.range:reach,reach);
       if(tg){b.cd=1/st.rate;b.a=Math.atan2(tg.y-b.y,tg.x-b.x);const k=.5+.5*eco[b.side].factor;shoot(b,b.side,st,tg,k);if(Math.random()<bv(b,'barrel')+tv(b.side,'twBarrel'))shoot(b,b.side,st,tg,k);}else b.cd=.3;
     }
   }
@@ -497,7 +503,7 @@ function step(dt){
     if((sh.t-=dt)>0)continue;
     const list=[];near(sh.x,sh.y,Math.max(.6,sh.st.splash),o=>{if(hostile(sh.side,sideOf(o))&&typeOf(o)!=='air')list.push(o);});
     const by=sh.by?G.units.find(u=>u.id===sh.by):null;
-    for(const o of list)damage(o,sh.st.dmg*C.matrix.art[typeOf(o)],sh.side,by);
+    for(const o of list){suppress(o,TAC.sup.art,{x:sh.x,y:sh.y});damage(o,sh.st.dmg*C.matrix.art[typeOf(o)],sh.side,by);}
     for(const o of G.outposts)if(o.kind==='bridge'&&!o.down&&Math.hypot(o.x-sh.x,o.y-sh.y)<4&&inMap(sh.x|0,sh.y|0)&&o.deck.includes(idx(sh.x|0,sh.y|0))){
       o.dhp=(o.dhp??bridgeMax(o))-sh.st.dmg*(1-sv(o,'walls'));if(o.dhp<=0)setBridge(o,true,sh.side);}
     EV.fx('boom',sh.x,sh.y,sh.st.splash); G.shells.splice(i,1);

@@ -36,6 +36,13 @@ const BALANCE_CONFIG = {
       cap:{name:'Вместимость (лимит войск)',max:2,only:['house']}},
     site:{garrison:{name:'Гарнизон: урон и прочность',max:1.5},reach:{name:'Радиус охраны',max:.6},walls:{name:'Укрепления: броня',max:.6}}
   },
+  /* тактика */
+  tactics:{
+    cover:{ruin:.35,rock:.25,building:.25,homes:3.5},
+    flank:{front:1.05,rear:2.3,frontMul:.8,sideMul:1.25,rearMul:1.6},
+    sup:{bullet:.07,mg:.22,gun:.25,flame:.04,art:.5,decay:.12,pin:.6,speed:.5,rate:.65,armor:.15,panic:.9,panicHp:.3,panicCool:30,fall:7,aa:.05,at:.1},
+    art:{spotters:['recon','ski','partisan','sniper'],sight:2,range:1.5,scatter:1.1}
+  },
   war:{nightSight:0.65, convoyEvery:45, maxTrucks:6, cargo:{mine:150,factory:90,plant:70},
     cost:{dig:60,blow:120,fix:180}, time:{dig:6,blow:7,fix:11}, bridgeReach:7.5, maxTrenches:40, bridgeHp:1500, dry:{dmg:0.75,speed:0.85},
     dipStart:150, dipPause:180, pactTime:200, trade:300},
