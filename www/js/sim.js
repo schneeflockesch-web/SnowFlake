@@ -20,7 +20,13 @@ const aiDmg=s=>s>0?enemyScale(C.enemy.dmgPerDay,C.enemy.dmgCap)*diff().power:1;
 
 function unitBase(s,role){const u=C.units[role],f=fac(s);return role==='spec'&&f.special?{...u,...f.special}:u;}
 const ulv=(s,role,k)=>G.sides[s].levels[role]?.[k]||0;
+/* внутри одного шага симуляции характеристики считаются один раз на сторону и род войск */
+let statsMemo=null;
 function unitStats(s,role){
+  if(!statsMemo)return calcStats(s,role);
+  const k=s+role;let v=statsMemo.get(k);if(!v)statsMemo.set(k,v=calcStats(s,role));return v;
+}
+function calcStats(s,role){
   const b=unitBase(s,role), inf=b.type==='inf', cat=b.cat;
   const t=k=>tm(s,cat+k);                    /* бонусы дерева технологий для этого рода войск */
   const side=G.sides[s];
@@ -358,6 +364,7 @@ function shoot(src,side,st,tg,dmgMul){
 
 /* ---------- шаг симуляции ---------- */
 function step(dt){
+  statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
   warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
@@ -367,6 +374,7 @@ function step(dt){
   else if((w.next-=dt)<=0){w.next=C.weather.every;w.left=C.weather.duration;w.x=Math.random()*MW;w.y=Math.random()*MH;w.vx=Math.random()*2-1;w.vy=Math.random()*2-1;EV.toast('Надвигается метель: войска в ней медленнее и стреляют ближе');}
   const eco=SIDES.map(economy);
   buildGrid();
+  statsMemo=new Map();
   for(const s of SIDES){
     if(G.out[s])continue;
     const side=G.sides[s], e=eco[s];
@@ -496,6 +504,7 @@ function step(dt){
   for(let i=G.units.length-1;i>=0;i--)if(G.units[i].hp<=0){G.stats.lost[G.units[i].side]+=G.units[i].cargo?.length||0;G.units.splice(i,1);EV.changed();}
   if((G.aiT-=dt)<=0){G.aiT=C.sim.aiEvery;for(const s of [1,2])if(!G.out[s])aiThink(s);}
   if(!G.over)checkEnd(dt);
+  statsMemo=null;
 }
 
 /* ---------- летопись боя ---------- */
