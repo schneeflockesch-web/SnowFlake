@@ -152,7 +152,7 @@ function tutor(){
   let step=G.hintStep||0;
   while(step<TUTOR.length-1&&TUTOR[step][1]())step++;
   G.hintStep=step;
-  const show=settings.hints&&!settings.tutorDone&&!sel.place&&!menuOpen();
+  const show=settings.hints&&!settings.tutorDone&&!(G.mission?.n>0)&&!sel.place&&!menuOpen();
   if(step===TUTOR.length-1&&G.time>(G.tutorEnd??=G.time+40)){settings.tutorDone=true;saveSettings();}
   el.style.display=show?'flex':'none';
   for(const e of document.querySelectorAll('.pulse'))e.classList.remove('pulse');

@@ -235,3 +235,4 @@ body.desk #actions [data-act="nade"]::after{content:"N"}
 body.desk #actions [data-act="spread"]::after{content:"R"}
 body.desk #actions{flex-wrap:wrap;overflow:visible}
 body.desk .key{position:absolute;left:6px;top:6px;min-width:18px;border-radius:5px;background:#0a1826e6;color:var(--gold);font:700 11px/18px system-ui;text-align:center;z-index:1}
+#mission{display:none;min-height:34px;padding:4px 12px;border-radius:20px;background:var(--glass);border:1px solid #ffd24a;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:left;max-width:100%}

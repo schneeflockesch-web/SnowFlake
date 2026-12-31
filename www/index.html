@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SnowWar</title>
+<meta name="claude:search" content="SnowWar: зимняя тактическая стратегия против ИИ, версия 7.0: кампания из 6 миссий и именные герои">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -23,7 +24,7 @@
  <main id="view">
   <canvas id="cv"></canvas><div id="frost"></div>
   <div id="quick"><button data-act="tech" id="bTech2" title="Технологии" data-ico="flask"></button><button data-act="army" title="Вся армия (Q)" data-ico="army"></button><button data-act="box" id="bBox" title="Рамка" data-ico="box"></button><button data-act="recon" id="bRecon" title="Показать разведку" data-ico="eye"></button><button data-act="map" id="bMap" title="Вся карта" data-ico="map"></button><button data-act="home" title="К штабу" data-ico="home"></button><button data-act="full" id="bFull" title="Спрятать меню" data-ico="full"></button><button data-act="pause" id="bPause2" data-ico="pause"></button><button data-zoom="1.3" data-ico="plus"></button><button data-zoom="0.77" data-ico="minus"></button></div>
-  <div id="notes"><button id="phase" data-act="phase"></button><div id="fullinfo"></div><div id="hint"><span></span><button data-act="nohint">✕</button></div><div id="offer"></div><button id="alert" data-act="alert"></button><div id="toast"></div></div>
+  <div id="notes"><button id="mission" data-act="missioninfo"></button><button id="phase" data-act="phase"></button><div id="fullinfo"></div><div id="hint"><span></span><button data-act="nohint">✕</button></div><div id="offer"></div><button id="alert" data-act="alert"></button><div id="toast"></div></div>
   <div id="actions"></div>
   <div id="squads"><button data-act="squad" data-n="1" data-sq="1">1</button><button data-act="squad" data-n="2" data-sq="2">2</button><button data-act="squad" data-n="3" data-sq="3">3</button></div>
   <div id="box"></div>
@@ -54,6 +55,7 @@
 <script src="js/sabotage.js"></script>
 <script src="js/forces.js"></script>
 <script src="js/tech.js"></script>
+<script src="js/campaign.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/save.js"></script>
 <script src="js/icons.js"></script>
@@ -71,5 +73,6 @@
 <script src="js/yields.js"></script>
 <script src="js/techui.js"></script>
 <script src="js/desktop.js"></script>
+<script src="js/campaignui.js"></script>
 </body>
 </html>

@@ -1,11 +1,13 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=8;                        // 8 — топливо, еда, дерево                        // 7 — дерево технологий, наука, темп партии
+const SAVE_VERSION=9;                        // 9 — кампания и герои
+                                             //                        // 8 — топливо, еда, дерево                        // 7 — дерево технологий, наука, темп партии
 const MIGRATIONS={
   4:data=>{data.saveVersion=5;return data;},       // новые поля добавит warState() при загрузке
   5:data=>{data.saveVersion=6;data.game.phases={recon:0,prepare:0};return data;}, // идущий бой продолжается без подготовки
   6:data=>{data.saveVersion=7;data.game.pace='normal';return data;}, // науку и открытия выдаст techState()
-  7:data=>{data.saveVersion=8;for(const s of data.game.sides)s.res={...BALANCE_CONFIG.res.start};return data;}
+  7:data=>{data.saveVersion=8;for(const s of data.game.sides)s.res={...BALANCE_CONFIG.res.start};return data;},
+  8:data=>{data.saveVersion=9;return data;}   // обычный бой: G.mission и u.hero просто отсутствуют
 };
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={
@@ -45,7 +47,7 @@ const Save={
   },
   info(slot){
     const t=this.read(this.key(slot)); if(!t)return null;
-    try{const d=this.parse(t),g=d.game;return {at:d.savedAt,text:`${BALANCE_CONFIG.factions[g.sides[0].faction].name} · день ${g.day} · кампания ${g.campaign} · ${BALANCE_CONFIG.difficulty[g.difficulty].name.toLowerCase()}`};}
+    try{const d=this.parse(t),g=d.game;return {at:d.savedAt,text:`${BALANCE_CONFIG.factions[g.sides[0].faction].name} · день ${g.day} · ${g.mission?'миссия «'+g.mission.name+'»':'кампания '+g.campaign} · ${BALANCE_CONFIG.difficulty[g.difficulty].name.toLowerCase()}`};}
     catch(e){return {bad:e.message,carry:e.carry};}
   },
   load(text){const d=this.parse(text);G=d.game;G.mines??=[];G.wires??=[];G.pontoons??=[];setSize(G.w||240,G.h||216);setMap({tiles:d.tiles});warState();techState();ensureDecks();updateVision();return true;},

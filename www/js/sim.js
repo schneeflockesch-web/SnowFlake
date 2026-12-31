@@ -188,7 +188,7 @@ function upgradeBld(b){
 }
 function repairBld(b){const c=Math.round(b.spent*.4);if(!b.ruined||!pay(b.side,c))return false;b.ruined=false;b.build=C.buildings[b.type].build;b.hp=bldStats(b).hp;EV.changed();return true;}
 function sellBld(b){if(!b.ruined&&!C.buildings[b.type].noWood)takeRes(b.side,{wood:Math.floor(C.buildings[b.type].cost*C.res.bldWood*.5)},1);G.sides[b.side].money+=Math.floor(b.spent*C.sellRefund*(b.ruined?.3:1));G.blds.splice(G.blds.indexOf(b),1);rebuildOcc();EV.changed();}
-function sellUnit(u){G.sides[u.side].money+=Math.floor(unitStats(u.side,u.role).cost*C.sellRefund*u.hp/u.max);G.units.splice(G.units.indexOf(u),1);EV.changed();}
+function sellUnit(u){if(u.hero)return;G.sides[u.side].money+=Math.floor(unitStats(u.side,u.role).cost*C.sellRefund*u.hp/u.max);G.units.splice(G.units.indexOf(u),1);EV.changed();}
 function upgradeUnit(s,role,k){
   if(!pay(s,unitUpCost(s,role,k)))return false;
   const l=G.sides[s].levels[role]||(G.sides[s].levels[role]={}); l[k]=(l[k]||0)+1; rescale(s); EV.changed(); return true;
@@ -365,6 +365,7 @@ function damage(o,amount,bySide,by){
     amount*=1-Math.min(.5,tv(o.side,C.units[o.role].cat+'Armor'));
     if(o.role==='truck'&&tv(o.side,'escort'))amount*=.65;
     if(o.hold)amount*=.85;
+    if(o.hero)amount*=heroMul(o,'armor');
     amount*=(1-.08*rankOf(o))*(2-rmul(o.side,'armor'))*(1-upV(ulv(o.side,o.role,'armor'),.4));
   } else if(o.type)amount*=1-bv(o,'armor');
   else if(!o.base)amount*=(1-sv(o,'walls'))*(1-tv(o.owner,'siteArmor'));
@@ -397,7 +398,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -438,7 +439,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1);
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
@@ -446,7 +447,7 @@ function step(dt){
       const fix=cat==='veh'?(rmul(u.side,'special')-1)*.01+upV(ulv(u.side,u.role,'special'),.02)+tv(u.side,'vehRegen'):cat==='sea'?tv(u.side,'seaRegen'):cat==='sup'&&tv(u.side,'escort')?.02:0;
       u.hp=Math.min(u.max,u.hp+u.max*fix*dt);}
     if(st.type==='inf'&&transports.some(t=>t.side===u.side&&Math.hypot(t.x-u.x,t.y-u.y)<3))sm*=1.6;
-    const range=st.range*(storm?C.weather.range:1)*(isNight()?.9:1);
+    const range=st.range*heroMul(u,'range')*(storm?C.weather.range:1)*(isNight()?.9:1);
     if(u.chute){if(u.chute>G.time)continue;delete u.chute;}
     if(u.job)engineerStep(u,dt);
     if(u.board){boardStep(u,st,dt,sm);continue;}
@@ -467,7 +468,7 @@ function step(dt){
     u.cd-=dt;
     if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range*(u.far?TAC.art.range:1)+.5){
       u.a=Math.atan2(tg.y-u.y,tg.x-u.x);
-      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1));}
+      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg'));}
     } else if(focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<9&&!naval(u.role)){u.off=true;moveToward(u,st,focus.x,focus.y,dt,sm);
     } else if(u.tx!==null){
       if(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4){u.ax=u.x;u.ay=u.y;u.tx=u.ty=null;}
@@ -568,6 +569,7 @@ function finish(win,winner,why){G.over=win?'win':'lose';G.winner=winner;G.why=wh
 function checkEnd(dt){
   for(const s of SIDES)if(!G.out[s]&&G.bases[s].hp<=0)eliminate(s,G.bases[s].by??-1);
   const left=SIDES.filter(s=>!G.out[s]);
+  if(G.mission)return missionCheck(dt,left);
   if(G.out[0])return finish(false,left[0]??-1,'Ваш штаб разрушен.');
   if(left.length===1)return finish(true,0,'Уничтожены штабы обоих противников.');
   /* удержание большинства объектов */

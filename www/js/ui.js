@@ -111,7 +111,7 @@ function details(){
     h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr>${hqShield()<1?`<tr><td>Прикрытие</td><td>урон ×${hqShield()} до решающей стадии</td></tr>`:''}</table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
     if(r.side)btns+=`<button data-act="opendip"><span>🤝 Переговоры</span></button>`;
   } else {
-    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
+    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.hero?`<b>★ ${heroOf(r)?.name}</b> · ${heroTrait(r).name}: ${heroTrait(r).desc}<br>`:''}${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
   }
   return h+'</div>'+btns+'</div>'+extraDetails();
 }
@@ -351,6 +351,7 @@ function mainMenu(){
   dialog(`${a&&!a.bad?big('continue','play','Продолжить',a.text,'primary'):''}
   ${a?.bad?`<p class="bad">Автосохранение: ${esc(a.bad)}.</p>`:''}
   ${a?.carry?big('carry','up','Новая карта с моими улучшениями','','primary','data-slot="auto"'):''}
+  ${big('campaign','book','Кампания','6 миссий и ваши герои')}
   ${big('newgame','army','Новая игра','Выбрать страну, карту и сложность',a&&!a.bad?'':'primary')}
   ${big('loadmenu','load','Загрузить / удалить','')}${big('settings','gear','Настройки','')}`);
   $('over').className='home';
@@ -409,7 +410,7 @@ function settingsMenu(){
 }
 function pauseMenu(){
   paused=true;autosave();
-  dialog(`<h2>Пауза</h2><p class="mute">Карта «${TEMPLATES[G.template].name}» · сид ${G.seed} · кампания ${G.campaign}<br>Победа: уничтожить штабы обоих противников или удержать ${Math.round(PACE().domShare*100)}% объектов ${PACE().domTime} с.<br>${PACE().name}.</p>
+  dialog(`<h2>Пауза</h2><p class="mute">Карта «${TEMPLATES[G.template].name}» · сид ${G.seed} · ${G.mission?'миссия «'+G.mission.name+'»':'кампания '+G.campaign}<br>${G.mission?'Задача: '+goalText(G.mission.goal)+'.':`Победа: уничтожить штабы обоих противников или удержать ${Math.round(PACE().domShare*100)}% объектов ${PACE().domTime} с.`}<br>${PACE().name}.</p>
   ${big('resume','play','Вернуться в бой','','primary')}${big('report','report','Сводка боя','')}${big('loadmenu','save','Сохранить / загрузить','')}${big('guide','book','Справочник','')}${big('settings','gear','Настройки','')}${big('main','home','Главное меню','')}`);
 }
 function guide(){
@@ -437,6 +438,7 @@ function guide(){
 EV.over=()=>{
   $('offer').style.display='none';paused=true;const win=G.over==='win';
   Save.remove(Save.key('auto'));
+  if(G.mission)return missionOver(win);
   dialog(`<h1>${win?'Победа!':'Поражение'}</h1><p style="text-align:center">${esc(G.why)}${G.winner>0?'<br>Победили: '+fac(G.winner).name:''}<br>День ${G.day} · уничтожено врагов: ${G.stats.kills[0]} · кампания ${G.campaign}</p>
   <button data-act="report">${ico('report')}Сводка боя</button>
   ${win?'<button class="primary" data-act="again">Следующая кампания<br><small>улучшения сохраняются, враг сильнее на 20%</small></button>':''}<button data-act="main">Главное меню</button>`);
