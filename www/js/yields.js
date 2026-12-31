@@ -1,7 +1,7 @@
 /* Что и сколько добывает: подписи, значки на карте и окно «Доходы». */
 const RES_LABEL={food:'Пшено (еда)',fuel:'Топливо',wood:'Древесина'},RES_GEN={food:'еды (пшено)',fuel:'топлива',wood:'древесины'},RES_EMOJI={money:'💰',food:'🌾',fuel:'🛢',wood:'🪵'};
 const signed=d=>(d<0?'−':'+')+num(Math.abs(d))+'/с';
-const marketIncome=s=>ready(s).filter(b=>b.type==='market').length*C.buildings.market.income*(s>0?diff().income:1);
+const marketIncome=s=>marketSum(s);
 function yieldLine(type){
   const d=C.buildings[type],a=[];
   if(d.make)for(const k in d.make)a.push(`${RES_EMOJI[k]} +${d.make[k]} ${RES_GEN[k]}/с`);
@@ -21,8 +21,8 @@ function drawYields(over){
     if(a.length)pill(o.x,o.y,over?15:Math.max(20,siteR(o)*z*.55),a.join(' '));
   }
   if(!over)for(const b of G.blds){
-    if(b.side!==0||b.ruined||b.build>0)continue;const m=bldMake(b),d=C.buildings[b.type];
-    const t=m?Object.entries(m).map(([k,v])=>RES_EMOJI[k]+num(v)).join(' '):d.income?RES_EMOJI.money+d.income:'';
+    if(b.side!==0||b.ruined||b.build>0)continue;const m=bldMake(b),d=C.buildings[b.type],tax=chainStep(b)?.tax;
+    const t=m?Object.entries(m).map(([k,v])=>RES_EMOJI[k]+num(v)).join(' '):d.income?RES_EMOJI.money+num(d.income*(chainStep(b)?.inc||1)):tax?RES_EMOJI.money+num(tax*growth(b.lv-1)):'';
     if(t)pill(b.tx+d.size/2,b.ty+d.size,8,t);
   }
   ctx.restore();
@@ -36,8 +36,9 @@ function incomeHtml(){
   let money=row('Штаб',E.baseIncome),known=E.baseIncome;
   for(const [kind,a] of Object.entries(own)){const v=a.reduce((s,o)=>s+C.sites[kind].income*growth(o.lv-1),0);if(v){money+=row(`${C.sites[kind].name} ×${a.length}`,v);known+=v;}}
   for(const [type,inc] of [['port',E.portIncome],['plant',C.buildings.plant.income]])if(blds[type]){const v=blds[type].reduce((s,b)=>s+inc*growth(b.lv-1),0);money+=row(`${C.buildings[type].name} ×${blds[type].length}`,v);known+=v;}
+  const tax=taxSum(0);if(tax){money+=row('Налоги с кварталов и городов',tax);known+=tax;}
   const bonus=e.inc-known;if(Math.abs(bonus)>.05)money+=row('Бонусы: фракция, технологии, день, доверие',bonus);
-  if(blds.market)money+=row(`Рынок ×${blds.market.length}`,marketIncome(0));
+  for(const [name,a] of Object.entries(group(blds.market||[],bldName)))money+=row(`${name} ×${a.length}`,a.reduce((s,b)=>s+C.buildings.market.income*(chainStep(b)?.inc||1),0));
   let h=`<h2>Доходы</h2><h3>${RES_EMOJI.money} Припасы (деньги): ${signed(e.inc+marketIncome(0))}</h3><table>${money}</table><div class="mute">Блокпост в режиме «Досмотр» даёт ещё сбор, пока рядом ходят обозы.</div>`;
   for(const k of R_KEYS){
     let t=row('Штаб',C.res.base[k]);

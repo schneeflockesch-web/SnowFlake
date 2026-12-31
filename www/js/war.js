@@ -69,8 +69,8 @@ function convoys(dt){
     const o=src.ref;
     if((o.ship=(o.ship??WAR.convoyEvery*.6)-dt)>0)continue;
     const s=src.s;
-    o.ship=WAR.convoyEvery*(1-Math.min(.5,tv(s,'truckFreq')));
-    if(G.units.filter(u=>u.side===s&&u.role==='truck').length>=WAR.maxTrucks+tv(s,'truckMax'))continue;
+    o.ship=WAR.convoyEvery*(1-Math.min(.5,tv(s,'truckFreq')))*(1-chainBest(s,'warehouse','freq'));
+    if(G.units.filter(u=>u.side===s&&u.role==='truck').length>=WAR.maxTrucks+tv(s,'truckMax')+chainBest(s,'warehouse','trucks'))continue;
     const p=snapRoad(o.x,o.y),u=spawnUnit(s,'truck',p.x,p.y);
     u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
     u.cargo$=Math.round(src.cargo*(s?diff().income:1)*tm(s,'truckCargo'));u.born=G.time;
@@ -180,7 +180,7 @@ function strength(s){
   return G.outposts.filter(o=>o.owner===s).length+G.units.filter(u=>u.side===s&&u.role!=='truck').reduce((a,u)=>a+unitStats(s,u.role).cost,0)/400;
 }
 const whoName=s=>s?fac(s).name:'Вы';
-const tradeCost=()=>Math.round(WAR.trade*(1-Math.min(.6,tv(0,'tradeCut'))));
+const tradeCost=()=>Math.round(WAR.trade*(1-Math.min(.6,tv(0,'tradeCut')))*(1-chainBest(0,'market','deal')));
 const pactTime=()=>Math.round(WAR.pactTime*tm(0,'pactTime'));
 const relate=(s,d)=>{if(s>0)G.rel[s]=Math.max(-100,Math.min(100,G.rel[s]+d));};
 const relWord=r=>r>40?'дружеские':r>10?'тёплые':r>-20?'нейтральные':r>-55?'плохие':'враждебные';

@@ -37,7 +37,23 @@ const BALANCE_CONFIG = {
   enemy:{hpPerDay:1.077,hpCap:2.2,dmgPerDay:1.046,dmgCap:1.6,perCampaign:1.2},
   /* цепочки развития: ступень 2 и 3. cost — множитель базовой цены, wood — дерево, time — секунды перестройки,
      tech — нужное открытие, eng — для начала нужен сапёр рядом, make — множитель добычи, hp — множитель прочности */
+  exchange:{lot:100,rates:[null,{buy:150,sell:70},{buy:115,sell:95}]},
   chains:{
+    warehouse:[
+      {name:'Снежный склад',hp:1,gives:'снабжение и зона стройки'},
+      {name:'Логистический центр',hp:1.25,cost:2,wood:100,time:25,tech:'log1',stock:1.5,reach:1.3,trucks:2,gives:'запас снабжения в 1,5 раза больше, радиус +30%, ещё 2 грузовика'},
+      {name:'Логистический хаб',hp:1.5,cost:3.5,wood:220,time:40,tech:'log4',eng:true,stock:2.2,reach:1.6,trucks:4,truckSpeed:.25,freq:.2,gives:'запас в 2,2 раза больше, радиус +60%, ещё 4 грузовика, конвои быстрее на 25% и выходят на 20% чаще'}
+    ],
+    market:[
+      {name:'Рынок',hp:1,inc:1,gives:'припасы'},
+      {name:'Торговый центр',hp:1.25,cost:2,wood:80,time:25,tech:'eco1',inc:1.7,xch:1,gives:'припасов в 1,7 раза больше, обмен ресурсов'},
+      {name:'Биржа',hp:1.5,cost:4,wood:180,time:40,tech:'eco4',eng:true,inc:2.5,xch:2,deal:.3,gives:'припасов в 2,5 раза больше, выгодный курс обмена, сделки с командирами дешевле на 30%'}
+    ],
+    house:[
+      {name:'Тёплый дом',hp:1,popx:1,gives:'+5 к лимиту войск, производство быстрее'},
+      {name:'Жилой квартал',hp:1.25,cost:2,wood:90,time:25,tech:'eco2b',popx:1.6,tax:1,gives:'+8 к лимиту войск, налоги +1 припас/с'},
+      {name:'Город',hp:1.5,cost:4,wood:200,time:45,tech:'eco3',eng:true,popx:2.4,tax:2.5,speed:.15,gives:'+12 к лимиту, налоги +2,5 припаса/с, строители: стройка быстрее на 15%'}
+    ],
     farm:[
       {name:'Ферма',make:1,hp:1,gives:'еда для пехоты'},
       {name:'Агрокомплекс',make:1.6,hp:1.25,cost:2,wood:90,time:25,tech:'eco1',cap:3,gives:'еды в 1,6 раза больше, лимит войск +3'},

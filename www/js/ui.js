@@ -97,6 +97,7 @@ function details(){
     if(mine){
       if(r.ruined)btns+=upBtn('data-act="repair"','Восстановить','вернёт функцию',Math.round(r.spent*.4),m);
       else if(r.build<=0&&nextStep(r)&&!(r.work>0))btns+=chainBtn(r,m);
+      if(r.type==='market'&&!r.ruined&&r.build<=0&&chainStep(r).xch)btns+=xchBtns();
       if(!r.ruined&&r.build<=0)btns+=upBtn('data-act="bup"','Улучшить',`×${st.eff.toFixed(2)} → ×${growth(r.lv).toFixed(2)}`,bldUpCost(r),m);
       if(d.size===2&&(r.type==='barracks'||r.type==='factory'))btns+=`<button data-act="rally"><span>⚑ Точка сбора<i>куда идти новым войскам</i></span></button>`;
       btns+=`<button data-act="sell"><span>Продать</span><em>+${fmt(r.spent*C.sellRefund*(r.ruined?.3:1))}</em></button>`;
@@ -128,6 +129,10 @@ function chainRows(b){
 function chainBtn(b){
   const why=chainLock(b),n=nextStep(b);
   return `<button data-act="chain" ${why?'disabled':''}><span>⬆ Перестроить: ${n.name}<i>${why||`${n.time} с, постройка продолжает работать`}</i></span><em>${chainCost(b)} + 🪵${n.wood}</em></button>`;
+}
+function xchBtns(){
+  const r=xchRate(0),n=C.exchange.lot,have=resOf(0),m=G.sides[0].money;
+  return R_KEYS.map(k=>`<button data-act="xbuy" data-k="${k}" ${m<r.buy?'disabled':''}><span>Купить ${n}: ${RES[k].name}<i>обмен на бирже</i></span><em>−${r.buy}</em></button><button data-act="xsell" data-k="${k}" ${have[k]<n?'disabled':''}><span>Продать ${n}: ${RES[k].name}<i>в запасе ${fmt(have[k])}</i></span><em>+${r.sell}</em></button>`).join('');
 }
 function renderPanel(){
   if(!G)return;dirty=false;renderTabs();
@@ -218,6 +223,8 @@ const ACTIONS={
   confirm(){const p=sel.place;if(p&&build(0,p.type,p.tx,p.ty)){sel.clear();autosave();}refresh();},
   upclose(){upRole=null;refresh();},
   bup(){if(upgradeBld(sel.obj.ref))autosave();refresh();},
+  xbuy(d){if(exchange(0,d.k,1))autosave();refresh();},
+  xsell(d){if(exchange(0,d.k,-1))autosave();refresh();},
   chain(){const b=sel.obj.ref,why=chainLock(b);if(why)EV.toast(why[0].toUpperCase()+why.slice(1));else if(startChain(b))autosave();refresh();},
   repair(){if(repairBld(sel.obj.ref))autosave();refresh();},
   sell(){sellBld(sel.obj.ref);sel.clear();autosave();refresh();},

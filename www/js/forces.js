@@ -148,7 +148,7 @@ function airStep(u,st,dt){
 }
 
 /* ---------- снабжение фронта ---------- */
-const whRadius=b=>C.front.warehouse*(1+bv(b,'radius'))*tm(b.side,'whRange')*tm(b.side,'frontRange');
+const whRadius=b=>C.front.warehouse*(1+bv(b,'radius'))*tm(b.side,'whRange')*tm(b.side,'frontRange')*(chainStep(b)?.reach||1);
 function isSupplied(u){
   const h=G.bases[u.side];
   const wide=tm(u.side,'frontRange');

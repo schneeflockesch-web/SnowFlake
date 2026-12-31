@@ -38,6 +38,18 @@ function startChain(b){
 }
 /* лучшее значение поля среди работающих построек цепочки (бонусы не складываются) */
 const chainBest=(s,type,key)=>G.blds.reduce((m,b)=>b.side===s&&b.type===type&&!b.ruined&&b.build<=0?Math.max(m,chainStep(b)?.[key]||0):m,0);
+const buildRate=s=>1+chainBest(s,'sawmill','speed')+chainBest(s,'house','speed');
+/* деньги с рынков и налоги с жилья (в секунду) */
+const marketSum=s=>ready(s).filter(b=>b.type==='market').reduce((a,b)=>a+C.buildings.market.income*(chainStep(b)?.inc||1),0)*(s>0?diff().income:1);
+const taxSum=s=>ready(s).reduce((a,b)=>a+(b.type==='house'?(chainStep(b)?.tax||0)*growth(b.lv-1):0),0);
+/* обмен ресурсов: курс даёт лучший из своих торговых центров */
+const xchRate=s=>BALANCE_CONFIG.exchange.rates[chainBest(s,'market','xch')];
+function exchange(s,k,dir){
+  const r=xchRate(s),n=BALANCE_CONFIG.exchange.lot;if(!r||!R_KEYS.includes(k))return false;
+  if(dir>0){if(!pay(s,r.buy))return false;resOf(s)[k]+=n;}
+  else{if(resOf(s)[k]<n)return false;resOf(s)[k]-=n;G.sides[s].money+=r.sell;}
+  EV.changed();return true;
+}
 const chainCap=s=>ready(s).reduce((a,b)=>a+(chainStep(b)?.cap||0),0);
 function chainStepUp(b){
   const before=bldStats(b).hp;b.tier=tierOf(b)+1;b.work=0;b.hp+=bldStats(b).hp-before;
@@ -94,7 +106,7 @@ function ecoStep(dt){
       const arms=mine.filter(b=>b.type==='ammo').reduce((a,b)=>a+C.buildings.ammo.arms*growth(b.lv-1),0);
       side.arms=1+Math.min(C.res.armsMax,arms);
       const count=t=>mine.filter(b=>b.type===t).length;
-      side.money+=count('market')*C.buildings.market.income*.5*(s>0?diff().income:1);
+      side.money+=marketSum(s)*.5;
       side.sci+=Math.min(3,count('school'))*C.buildings.school.sci*.5;
       /* мастерские чинят технику рядом */
       for(const b of mine)if(b.type==='repair'){const d=C.buildings.repair;
