@@ -11,10 +11,64 @@ const lacks=(s,need)=>R_KEYS.filter(k=>(need[k]||0)>resOf(s)[k]);
 const hasRes=(s,need)=>!lacks(s,need).length;
 function takeRes(s,need,mul=-1){const r=resOf(s);for(const k in need)r[k]+=need[k]*mul;}
 const nearForest=(tx,ty)=>{for(let y=ty-6;y<=ty+7;y++)for(let x=tx-6;x<=tx+7;x++)if(inMap(x,y)&&MAP.tiles[idx(x,y)]===T.FOREST)return true;return false;};
+/* ---------- цепочки развития: ферма, нефтебаза, лесопилка ---------- */
+const CHAIN=BALANCE_CONFIG.chain;
+const tierOf=b=>b.tier||0;
+const chainStep=b=>BALANCE_CONFIG.chains[b.type]?.[tierOf(b)];
+const nextStep=b=>BALANCE_CONFIG.chains[b.type]?.[tierOf(b)+1];
+const chainCost=b=>{const n=nextStep(b);return Math.round(C.buildings[b.type].cost*mod(b.side,'cost')*n.cost);};
+const engNear=b=>G.units.some(u=>u.side===b.side&&u.hp>0&&u.role==='engineer'&&Math.hypot(u.x-b.x,u.y-b.y)<CHAIN.engRange);
+/* почему нельзя начать перестройку ('' — можно). ИИ не водит сапёра к стройке, ему это условие не нужно */
+function chainLock(b){
+  const n=nextStep(b);if(!n)return 'высшая ступень';
+  if(b.ruined)return 'сначала восстановите';
+  if(b.build>0)return 'ещё строится';
+  if(b.work>0)return 'идёт перестройка';
+  if(!hasTech(b.side,n.tech))return `нужно открытие «${NODES[n.tech].name}»`;
+  if(n.eng&&b.side===0&&!engNear(b))return 'подведите сапёра к постройке';
+  if(G.sides[b.side].money<chainCost(b))return 'не хватает припасов';
+  if(resOf(b.side).wood<n.wood)return 'не хватает дерева';
+  return '';
+}
+function startChain(b){
+  if(chainLock(b))return false;
+  const n=nextStep(b),c=chainCost(b);
+  if(!pay(b.side,c))return false;
+  takeRes(b.side,{wood:n.wood});b.spent+=c;b.work=b.workAll=n.time;EV.changed();return true;
+}
+/* лучшее значение поля среди работающих построек цепочки (бонусы не складываются) */
+const chainBest=(s,type,key)=>G.blds.reduce((m,b)=>b.side===s&&b.type===type&&!b.ruined&&b.build<=0?Math.max(m,chainStep(b)?.[key]||0):m,0);
+const chainCap=s=>ready(s).reduce((a,b)=>a+(chainStep(b)?.cap||0),0);
+function chainStepUp(b){
+  const before=bldStats(b).hp;b.tier=tierOf(b)+1;b.work=0;b.hp+=bldStats(b).hp-before;
+  note(b.side,'build',`Перестроено: ${bldName(b)}.`);
+  if(b.side===0)EV.toast(`Готово: ${bldName(b)}`);
+  EV.changed(true);
+}
+/* каждый шаг боя: перестройка идёт (старая ступень продолжает работать), хабы кормят и заправляют */
+function chainTick(dt,factor){
+  for(const b of G.blds){
+    if(!(b.work>0)||b.ruined||b.build>0)continue;
+    b.work-=dt*factor(b.side)*(engNear(b)?2:1)*tm(b.side,'buildSpeed');
+    if(b.work<=0)chainStepUp(b);
+  }
+}
+function chainAura(){
+  for(const b of G.blds){
+    const st=chainStep(b);if(!st?.radius||b.ruined||b.build>0)continue;
+    for(const u of G.units){
+      if(u.side!==b.side||u.hp<=0||Math.hypot(u.x-b.x,u.y-b.y)>st.radius)continue;
+      const d=C.units[u.role];
+      if(b.type==='farm'){if(d.type==='inf')u.ration=G.time+CHAIN.ration;}
+      else if(d.type==='air'){const tank=C.air.fuel*tm(u.side,'airFuel');if(u.fuel!==undefined){u.fuel=Math.min(tank,u.fuel+tank/C.air.refuel*.5);if(u.fuel>=tank*.9)u.rtb=false;}}
+      else if(d.type!=='inf'&&d.cat!=='sea')u.fueled=G.time+CHAIN.fueled;
+    }
+  }
+}
 /* выпуск одной постройки в секунду */
 function bldMake(b){
   const d=C.buildings[b.type];if(!d.make)return null;
-  const g=growth(b.lv-1)*(1+bv(b,'eff'))*(b.type==='sawmill'&&(b.forest??=nearForest(b.tx,b.ty))?C.res.forestBonus:1),o={};
+  const g=(chainStep(b)?.make||1)*growth(b.lv-1)*(1+bv(b,'eff'))*(b.type==='sawmill'&&(b.forest??=nearForest(b.tx,b.ty))?C.res.forestBonus:1),o={};
   for(const k in d.make)o[k]=d.make[k]*g;return o;
 }
 /* приход и расход в секунду */
@@ -27,7 +81,7 @@ function resRates(s){
   return {make,use};
 }
 function ecoStep(dt){
-  const tick=(G.ecoT=(G.ecoT||0)-dt)<=0;if(tick)G.ecoT=.5;
+  const tick=(G.ecoT=(G.ecoT||0)-dt)<=0;if(tick){G.ecoT=.5;chainAura();}
   for(const s of SIDES){
     if(G.out[s])continue;
     const side=G.sides[s];

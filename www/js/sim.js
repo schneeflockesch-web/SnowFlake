@@ -42,10 +42,10 @@ function calcStats(s,role){
 }
 function bldStats(b){
   const d=C.buildings[b.type], s=b.side, g=growth(b.lv-1), tw=d.tower;
-  return {hp:d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg')*(G.sides[s].arms||1):1),
+  return {hp:(chainStep(b)?.hp||1)*d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg')*(G.sides[s].arms||1):1),
     rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0)),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
 }
-const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:C.buildings[b.type].name;
+const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:chainStep(b)?.name||C.buildings[b.type].name;
 const bldCost=(s,type)=>type==='checkpoint'?cpCost(s):Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
 const bldUpCost=b=>Math.round(C.buildings[b.type].cost*mod(b.side,'cost')*.7*Math.pow(C.upgrade.costGrowth,b.lv));
 const unitUpCost=(s,role,k)=>Math.round(unitBase(s,role).cost*.9*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,ulv(s,role,k)));
@@ -72,7 +72,7 @@ function economy(s){
   inc*=Math.min(E.incomeCap,Math.pow(E.incomeGrowth,G.day-1));
   inc+=C.research.income.per*Math.pow(rlv(s,'income'),C.upgrade.growthPower);
   if(s>0)inc*=diff().income;
-  return {inc,prod,use,pop:Math.min(C.pop.max+tv(s,'unitCap'),pop+tv(s,'popCap')),factor:use>prod?Math.max(sup.minFactor,prod/use):1};
+  return {inc,prod,use,pop:Math.min(C.pop.max+tv(s,'unitCap'),pop+chainCap(s)+tv(s,'popCap')),factor:use>prod?Math.max(sup.minFactor,prod/use):1};
 }
 
 /* ---------- карта и территории: соты, каждая принадлежит ближайшему объекту ---------- */
@@ -439,7 +439,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
@@ -468,7 +468,7 @@ function step(dt){
     u.cd-=dt;
     if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range*(u.far?TAC.art.range:1)+.5){
       u.a=Math.atan2(tg.y-u.y,tg.x-u.x);
-      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg'));}
+      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(u.ration>G.time?C.chain.rationDmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg'));}
     } else if(focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<9&&!naval(u.role)){u.off=true;moveToward(u,st,focus.x,focus.y,dt,sm);
     } else if(u.tx!==null){
       if(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4){u.ax=u.x;u.ay=u.y;u.tx=u.ty=null;}
@@ -478,11 +478,12 @@ function step(dt){
   /* лёгкое расталкивание */
   for(const u of G.units)if(C.units[u.role].type!=='air')near(u.x,u.y,.6,(o,d)=>{
     if(o!==u&&o.role&&d>.01){const k=(.6-d)*.15/d,nx=u.x+(u.x-o.x)*k,ny=u.y+(u.y-o.y)*k;if(naval(u.role)?inMap(nx|0,ny|0)&&isSea(idx(nx|0,ny|0)):passable(nx,ny)&&!barred(u,nx,ny)&&(!roadbound(u.role)||u.off||isRoad(idx(nx|0,ny|0)))){u.x=nx;u.y=ny;}}});
+  chainTick(dt,s=>eco[s].factor*(1+chainBest(s,'sawmill','speed')));
   /* башни, госпитали, строительство */
   for(const b of G.blds){
     if(b.ruined)continue;
     const d=C.buildings[b.type], st=bldStats(b);
-    if(b.build>0){const eng=G.units.some(u=>u.side===b.side&&u.role==='engineer'&&Math.hypot(u.x-b.x,u.y-b.y)<5);b.build-=dt*eco[b.side].factor*(eng?2*rmul(b.side,'works'):1)*tm(b.side,'buildSpeed');if(b.build<=0){b.build=0;EV.changed(true);}continue;}
+    if(b.build>0){const eng=G.units.some(u=>u.side===b.side&&u.role==='engineer'&&Math.hypot(u.x-b.x,u.y-b.y)<5);b.build-=dt*eco[b.side].factor*(eng?2*rmul(b.side,'works'):1)*tm(b.side,'buildSpeed')*(1+chainBest(b.side,'sawmill','speed'));if(b.build<=0){b.build=0;EV.changed(true);}continue;}
     if(G.time-(b.hit||0)>6)b.hp=Math.min(st.hp,b.hp+st.hp*(.01+bv(b,'regen')+tv(b.side,'bldRegen'))*dt);
     else if(bup(b,'regen'))b.hp=Math.min(st.hp,b.hp+st.hp*bv(b,'regen')*.4*dt);
     if(d.heal)near(b.x,b.y,d.radius*(1+bv(b,'radius')),o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*tm(b.side,'healMul')*dt);});

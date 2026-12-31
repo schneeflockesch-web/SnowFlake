@@ -32,7 +32,7 @@ function incomeHtml(){
   const E=C.economy,e=economy(0),mine=ready(0),rates=resRates(0),diffK=1;
   const row=(a,v)=>`<tr><td>${a}</td><td class="${v<0?'bad':'good'}" style="text-align:right;white-space:nowrap">${signed(v)}</td></tr>`;
   const group=(list,key)=>list.reduce((m,x)=>((m[key(x)]??=[]).push(x),m),{});
-  const own=group(G.outposts.filter(o=>o.owner===0),o=>o.kind),blds=group(mine,b=>b.type);
+  const own=group(G.outposts.filter(o=>o.owner===0),o=>o.kind),blds=group(mine,b=>b.type),named=group(mine,bldName);
   let money=row('Штаб',E.baseIncome),known=E.baseIncome;
   for(const [kind,a] of Object.entries(own)){const v=a.reduce((s,o)=>s+C.sites[kind].income*growth(o.lv-1),0);if(v){money+=row(`${C.sites[kind].name} ×${a.length}`,v);known+=v;}}
   for(const [type,inc] of [['port',E.portIncome],['plant',C.buildings.plant.income]])if(blds[type]){const v=blds[type].reduce((s,b)=>s+inc*growth(b.lv-1),0);money+=row(`${C.buildings[type].name} ×${blds[type].length}`,v);known+=v;}
@@ -41,7 +41,7 @@ function incomeHtml(){
   let h=`<h2>Доходы</h2><h3>${RES_EMOJI.money} Припасы (деньги): ${signed(e.inc+marketIncome(0))}</h3><table>${money}</table><div class="mute">Блокпост в режиме «Досмотр» даёт ещё сбор, пока рядом ходят обозы.</div>`;
   for(const k of R_KEYS){
     let t=row('Штаб',C.res.base[k]);
-    for(const [type,a] of Object.entries(blds)){const v=a.reduce((s,b)=>s+(bldMake(b)?.[k]||0),0);if(v)t+=row(`${C.buildings[type].name} ×${a.length}`,v);}
+    for(const [name,a] of Object.entries(named)){const v=a.reduce((s,b)=>s+(bldMake(b)?.[k]||0),0);if(v)t+=row(`${name} ×${a.length}`,v);}
     for(const [kind,a] of Object.entries(own)){const v=C.res.sites[kind]?.[k];if(v)t+=row(`${C.sites[kind].name} ×${a.length}`,v*a.length);}
     if(rates.use[k])t+=row(k==='food'?'Расход: пехота ест':'Расход: техника, флот, авиация',-rates.use[k]);
     h+=`<h3>${RES_EMOJI[k]} ${RES_LABEL[k]}: ${signed(rates.make[k]-rates.use[k])}</h3><table>${t}</table>`;

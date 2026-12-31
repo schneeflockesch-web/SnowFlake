@@ -35,6 +35,26 @@ const BALANCE_CONFIG = {
   upgrade:{costGrowth:1.15,growthPerLevel:0.10,growthPower:0.85,softK:0.06,rateMax:1.0,rangeMax:0.35},
   /* Рост противника по дням и кампаниям: экспонента с потолком */
   enemy:{hpPerDay:1.077,hpCap:2.2,dmgPerDay:1.046,dmgCap:1.6,perCampaign:1.2},
+  /* цепочки развития: ступень 2 и 3. cost — множитель базовой цены, wood — дерево, time — секунды перестройки,
+     tech — нужное открытие, eng — для начала нужен сапёр рядом, make — множитель добычи, hp — множитель прочности */
+  chains:{
+    farm:[
+      {name:'Ферма',make:1,hp:1,gives:'еда для пехоты'},
+      {name:'Агрокомплекс',make:1.6,hp:1.25,cost:2,wood:90,time:25,tech:'eco1',cap:3,gives:'еды в 1,6 раза больше, лимит войск +3'},
+      {name:'Продовольственная база',make:2.4,hp:1.5,cost:4,wood:200,time:40,tech:'eco3',eng:true,cap:5,radius:10,gives:'еды в 2,4 раза больше, лимит +5, паёк пехоте рядом: урон +10% и мёрзнет вдвое медленнее (держится 40 с)'}
+    ],
+    oil:[
+      {name:'Нефтебаза',make:1,hp:1,gives:'топливо для техники'},
+      {name:'НПЗ',make:1.8,hp:1.25,cost:2,wood:110,time:30,tech:'eco2',gives:'переработка: топлива в 1,8 раза больше'},
+      {name:'Топливный хаб',make:2.5,hp:1.5,cost:3.5,wood:220,time:45,tech:'log3',eng:true,radius:10,gives:'топлива в 2,5 раза больше, заправка рядом: техника 45 с не остаётся без топлива и быстрее на 10%, авиация дозаправляется в воздухе'}
+    ],
+    sawmill:[
+      {name:'Лесоповал',make:1,hp:1,gives:'дерево для стройки'},
+      {name:'Лесокомбинат',make:1.6,hp:1.25,cost:2,wood:80,time:25,tech:'eco2b',speed:.15,gives:'дерева в 1,6 раза больше, стройка быстрее на 15%'},
+      {name:'Деревокомплекс',make:2.4,hp:1.5,cost:4,wood:180,time:40,tech:'eco3',eng:true,speed:.25,engCut:.4,gives:'дерева в 2,4 раза больше, стройка быстрее на 25%, понтоны и ремонт мостов дешевле на 40%'}
+    ]
+  },
+  chain:{engRange:5,ration:40,fueled:45,fuelSpeed:1.1,rationDmg:1.1},
   res:{start:{food:300,fuel:200,wood:350},base:{food:1,fuel:.8,wood:1},
     sites:{village:{food:.45},town:{food:.45},mine:{fuel:.45},factory:{fuel:.45},post:{wood:.3}},
     eat:.07,burn:.16,unitFood:.4,unitFuel:.3,airFuel:.35,bldWood:.45,forestBonus:1.7,armsMax:.24},
@@ -171,7 +191,7 @@ const BALANCE_CONFIG = {
     port:     {name:'Ледовый порт',    desc:'Только у открытой воды. Строит флот (ур. 2: подлодки), даёт припасы и снабжение.', cost:250,build:12,hp:600,size:2,supply:0},
     checkpoint:{name:'Блокпост',        desc:'Ставится на дорогу. Тормозит и обстреливает врага, берёт сбор с обозов.', cost:110,build:5,hp:700,size:1,supply:1},
     farm:     {name:'Ферма',            desc:'Даёт еду для пехоты.', cost:120,build:8, hp:350, size:2,supply:0,group:'eco',noWood:true,make:{food:2}},
-    sawmill:  {name:'Лесопилка',        desc:'Даёт дерево для стройки. У леса — в 1,7 раза больше.', cost:120,build:8, hp:400, size:2,supply:1,group:'eco',noWood:true,make:{wood:1.8}},
+    sawmill:  {name:'Лесоповал',        desc:'Даёт дерево для стройки. У леса — в 1,7 раза больше.', cost:120,build:8, hp:400, size:2,supply:1,group:'eco',noWood:true,make:{wood:1.8}},
     oil:      {name:'Нефтебаза',        desc:'Топливо для техники, флота и авиации. При разрушении взрывается!', cost:180,build:9, hp:450, size:2,supply:1,group:'eco',noWood:true,make:{fuel:1.8},blast:120},
     ammo:     {name:'Оружейный завод',  desc:'ВПК: +8% урона пехоте и башням (до +24%).', cost:260,build:12,hp:550, size:2,supply:3,group:'eco',arms:.08},
     repair:   {name:'Ремонтная мастерская',desc:'ВПК: чинит технику рядом.', cost:220,build:10,hp:550, size:2,supply:2,group:'eco',fix:.02,radius:7},

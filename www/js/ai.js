@@ -34,6 +34,8 @@ function aiThink(s){
   }
   const up=mine.find(b=>!b.ruined&&b.build<=0&&((b.type==='factory'&&b.lv<3)||(b.type==='barracks'&&b.lv<2)));
   if(up&&units.length>=5){if(side.money>=bldUpCost(up))upgradeBld(up);else saving=Math.max(saving,bldUpCost(up));}
+  const grow=mine.filter(b=>nextStep(b)&&b.build<=0&&!b.ruined&&!(b.work>0)).sort((a,b)=>tierOf(a)-tierOf(b))[0];
+  if(grow&&units.length>=6&&side.money>=chainCost(grow)*1.3)startChain(grow);
   aiEngineers(s);
   /* 2. производство: подбор под состав противника */
   const enemy=G.units.filter(u=>hostile(s,u.side)&&canSee(s,u.x,u.y));

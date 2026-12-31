@@ -115,7 +115,7 @@ function setBridge(o,down,by){
   if(by!==0)alertAt(o.x,o.y,`${down?'Взорван':'Восстановлен'} мост «${o.name}»`);
   EV.terrain();EV.changed(true);
 }
-const engCost=(k,s=0)=>Math.round(WAR.cost[k]*(1-Math.min(.5,tv(s,'engCut'))));
+const engCost=(k,s=0)=>Math.round(WAR.cost[k]*(1-Math.min(.5,tv(s,'engCut')))*(k==='pontoon'||k==='fix'?1-chainBest(s,'sawmill','engCut'):1));
 const workTime=(u,k)=>WAR.time[k]/(rmul(u.side,'works')*tm(u.side,'engSpeed'));
 const bridgeMax=o=>C.war.bridgeHp*tm(o.owner,'bridgeHp');
 /* что мешает дать сапёру работу: пустая строка — можно */

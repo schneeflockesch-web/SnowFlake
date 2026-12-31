@@ -1,6 +1,6 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=10;                       // 10 — дружба, переписка и память командиров
+const SAVE_VERSION=11;                       // 11 — ступени построек (b.tier, b.work)
                                              //                         // 9 — кампания и герои
                                              //                        // 8 — топливо, еда, дерево                        // 7 — дерево технологий, наука, темп партии
 const MIGRATIONS={
@@ -10,6 +10,7 @@ const MIGRATIONS={
   7:data=>{data.saveVersion=8;for(const s of data.game.sides)s.res={...BALANCE_CONFIG.res.start};return data;},
   8:data=>{data.saveVersion=9;return data;}   // обычный бой: G.mission и u.hero просто отсутствуют
   ,9:data=>{data.saveVersion=10;return data;} // G.friend и переписку добавит warState()/talkOf()
+  ,10:data=>{data.saveVersion=11;return data;} // постройки без b.tier — первая ступень
 };
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={

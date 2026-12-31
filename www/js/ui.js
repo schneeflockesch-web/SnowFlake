@@ -89,13 +89,15 @@ function details(){
   if(o.kind==='bld'){
     const d=C.buildings[r.type],st=bldStats(r),mine=r.side===0;
     h+=`${art('bld',r.type)}<h3>${bldName(r)} · ур. ${r.lv}</h3><div class="mute">${mine?'':'Противник · '}${r.ruined?'РАЗРУШЕНА':r.build>0?`строится ещё ${Math.ceil(r.build)} с`:d.desc}</div><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(st.hp)}</td></tr><tr><td>Эффект уровня</td><td>×${st.eff.toFixed(2)}</td></tr>`;
+    if(mine&&C.chains[r.type])h+=chainRows(r);
     if(r.type==='lab'&&mine)h+=`<tr><td>Наука всех НИИ</td><td>+${Math.round(labRate(0)*10)/10}/с (до ${TECH.science.maxLabs} НИИ)</td></tr>`;
     const mk=mine&&bldMake(r);if(mk)h+=`<tr><td>Выпуск</td><td>${Object.entries(mk).map(([k,v])=>`${ico(RES[k].ico)} +${num(v)}/с`).join(' ')}${r.forest?' · лес рядом':''}</td></tr>`;
     if(d.tower)h+=`<tr><td>Оружие</td><td>${weapon(d.w)}${d.splash?', по площади':''}</td></tr><tr><td>Урон</td><td>${num(st.dmg)} × ${num(st.rate)}/с</td></tr><tr><td>Дальность</td><td>${num(st.range)}</td></tr>${matrixRow(d.w)}`;
     h+='</table>';
     if(mine){
       if(r.ruined)btns+=upBtn('data-act="repair"','Восстановить','вернёт функцию',Math.round(r.spent*.4),m);
-      else if(r.build<=0)btns+=upBtn('data-act="bup"','Улучшить',`×${st.eff.toFixed(2)} → ×${growth(r.lv).toFixed(2)}`,bldUpCost(r),m);
+      else if(r.build<=0&&nextStep(r)&&!(r.work>0))btns+=chainBtn(r,m);
+      if(!r.ruined&&r.build<=0)btns+=upBtn('data-act="bup"','Улучшить',`×${st.eff.toFixed(2)} → ×${growth(r.lv).toFixed(2)}`,bldUpCost(r),m);
       if(d.size===2&&(r.type==='barracks'||r.type==='factory'))btns+=`<button data-act="rally"><span>⚑ Точка сбора<i>куда идти новым войскам</i></span></button>`;
       btns+=`<button data-act="sell"><span>Продать</span><em>+${fmt(r.spent*C.sellRefund*(r.ruined?.3:1))}</em></button>`;
     }
@@ -114,6 +116,18 @@ function details(){
     h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.hero?`<b>★ ${heroOf(r)?.name}</b> · ${heroTrait(r).name}: ${heroTrait(r).desc}<br>`:''}${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
   }
   return h+'</div>'+btns+'</div>'+extraDetails();
+}
+/* три ступени цепочки прямо в карточке постройки */
+function chainRows(b){
+  return C.chains[b.type].map((st,i)=>{
+    const cur=tierOf(b),mark=i<cur?'✓':i===cur?'●':i===cur+1&&b.work>0?`⏳ ${Math.ceil(b.work)} с`:'○';
+    const need=i>cur?`<br><span class="mute">${C.buildings[b.type].cost*st.cost?Math.round(C.buildings[b.type].cost*mod(0,'cost')*st.cost):0} припасов · ${st.wood} дерева · ${st.time} с · открытие «${NODES[st.tech].name}»${st.eng?' · сапёр рядом':''}</span>`:'';
+    return `<tr><td colspan="2"><b class="${i===cur?'good':''}">${mark} ${i+1}. ${st.name}</b><br>${st.gives}${need}</td></tr>`;
+  }).join('');
+}
+function chainBtn(b){
+  const why=chainLock(b),n=nextStep(b);
+  return `<button data-act="chain" ${why?'disabled':''}><span>⬆ Перестроить: ${n.name}<i>${why||`${n.time} с, постройка продолжает работать`}</i></span><em>${chainCost(b)} + 🪵${n.wood}</em></button>`;
 }
 function renderPanel(){
   if(!G)return;dirty=false;renderTabs();
@@ -204,6 +218,7 @@ const ACTIONS={
   confirm(){const p=sel.place;if(p&&build(0,p.type,p.tx,p.ty)){sel.clear();autosave();}refresh();},
   upclose(){upRole=null;refresh();},
   bup(){if(upgradeBld(sel.obj.ref))autosave();refresh();},
+  chain(){const b=sel.obj.ref,why=chainLock(b);if(why)EV.toast(why[0].toUpperCase()+why.slice(1));else if(startChain(b))autosave();refresh();},
   repair(){if(repairBld(sel.obj.ref))autosave();refresh();},
   sell(){sellBld(sel.obj.ref);sel.clear();autosave();refresh();},
   rally(){sel.rally=sel.obj.ref;sel.obj=null;refresh();},
