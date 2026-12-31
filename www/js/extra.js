@@ -245,7 +245,11 @@ function dipHtml(){
     if(G.out[s])continue;
     const pact=G.pact&&!G.pact.a&&G.pact.b===s,r=Math.round(G.rel[s]);
     const k=strength(s)/Math.max(1,strength(0)),c=cmdOf(s);
-    h+=`<div class="col"><small><b style="color:${LIGHT[s]}">${cmdName(s)}</b> · ${temperOf(s).name}, ${moodText(c.anger[0])}<br><span class="mute">${temperOf(s).hint}</span><br>${fac(s).name} · отношения ${r>0?'+':''}${r} (${relWord(r)})<br><span class="mute">${k>1.25?'сильнее вас':k<.8?'слабее вас':'равны вам по силе'}${pact?` · договор ещё ${clockLeft(G.pact.until-G.time)}`:''}</span></small>`;
+    const fr=friends(s);
+    h+=`<div class="col"><small><b style="color:${LIGHT[s]}">${cmdName(s)}</b> · ${temperOf(s).name}, ${moodText(c.anger[0])}<br><span class="mute">${temperOf(s).hint}</span><br>${fac(s).name} · отношения ${r>0?'+':''}${r} (${fr?'друзья':relWord(r)})<br><span class="mute">${k>1.25?'сильнее вас':k<.8?'слабее вас':'равны вам по силе'}${pact?` · договор ещё ${clockLeft(G.pact.until-G.time)}`:''}</span></small>`;
+    h+=`<button data-act="parley" data-n="${s}"><span>💬 Написать<i>своими словами</i></span></button>`;
+    if(!fr)h+=`<button data-act="friend" data-n="${s}" ${r>=PAR().friendAt?'':'disabled'}><span>Дружба<i>${r>=PAR().friendAt?'без стрельбы и захватов':'нужны отношения +'+PAR().friendAt}</i></span></button>`;
+    else h+=`<button data-act="unfriend" data-n="${s}"><span>Разорвать дружбу<i>отношения сильно испортятся</i></span></button>`;
     if(pact)h+=`<button data-act="breakpact"><span>Нарушить договор<i>отношения сильно испортятся</i></span></button>`;
     for(const [kind,name,hint] of [['truce','Перемирие',`${pactTime()} с без боёв`],['ally','Союз против лидера','вместе против третьей стороны'],['trade','Обмен','вы получаете технологию']]){
       const why=cantPropose(s,kind);
@@ -256,6 +260,8 @@ function dipHtml(){
   return h||'<div class="info">Договариваться не с кем.</div>';
 }
 ACTIONS.propose=ds=>{propose(+ds.n,ds.kind);autosave();refresh();};
+ACTIONS.friend=ds=>{const s=+ds.n;if(decide(s,'friend'))makeFriend(s);autosave();refresh();};
+ACTIONS.unfriend=ds=>{endFriend(+ds.n,'вы её разорвали',true);autosave();refresh();};
 ACTIONS.breakpact=()=>{breakPact();autosave();refresh();};
 
 /* ---------- конвои ---------- */

@@ -236,3 +236,9 @@ body.desk #actions [data-act="spread"]::after{content:"R"}
 body.desk #actions{flex-wrap:wrap;overflow:visible}
 body.desk .key{position:absolute;left:6px;top:6px;min-width:18px;border-radius:5px;background:#0a1826e6;color:var(--gold);font:700 11px/18px system-ui;text-align:center;z-index:1}
 #mission{display:none;min-height:34px;padding:4px 12px;border-radius:20px;background:var(--glass);border:1px solid #ffd24a;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:left;max-width:100%}
+#chat{display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow-y:auto}
+#chat p{margin:0;padding:6px 11px;border-radius:14px;max-width:85%;user-select:text;-webkit-user-select:text}
+#chat p.me{align-self:flex-end;background:#2b6297}
+#chat p.them{align-self:flex-start;background:#ffffff14}
+#chat small{display:block;opacity:.7;font-size:11px}
+#say{flex:3;min-width:0;min-height:40px;user-select:text;-webkit-user-select:text}

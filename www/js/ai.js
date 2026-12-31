@@ -86,7 +86,7 @@ function aiRaid(s,units,enemy,mem,free,take){
   grp=free().filter(u=>['ski','partisan','apc','rifle'].includes(u.role)).sort((a,b)=>C.units[b.role].speed-C.units[a.role].speed).slice(0,cfg.size);
   if(grp.length<2)return;
   const home=G.bases[s];
-  const prey=G.outposts.filter(o=>hostile(s,o.owner)&&['mine','factory','village','post'].includes(o.kind))
+  const prey=G.outposts.filter(o=>hostile(s,o.owner)&&!spares(s,o.owner)&&['mine','factory','village','post'].includes(o.kind))
     .sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y))[mem.wave%3]||null;
   if(!prey)return;
   take(grp);for(const u of grp)mem.job[u.id]='raid';
@@ -101,7 +101,7 @@ function command(s,units,enemy,mem){
   const d=s?diff():C.difficulty.medium, st=C.styles[G.sides[s].style], home=G.bases[s];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const mine=G.outposts.filter(o=>o.owner===s), sites=G.outposts;
-  const foes=SIDES.filter(i=>!G.out[i]&&hostile(s,i));
+  const foes=SIDES.filter(i=>!G.out[i]&&hostile(s,i)&&!spares(s,i));
   const value=o=>o.base?10:o.capital?8:C.sites[o.kind].value;
   const alive=new Set(units.map(u=>u.id));
   for(const id in mem.job)if(!alive.has(+id))delete mem.job[id];
@@ -166,7 +166,7 @@ function command(s,units,enemy,mem){
     if(!warOn()||G.time<warStart()+d.firstAttack/5||G.time<mem.cool||units.length<least)return rest(s,units,free(),holds,front,send);
     const score=i=>sites.filter(o=>o.owner===i).length;
     const leader=[...foes].sort((a,b)=>score(b)-score(a))[0];
-    const targets=sites.filter(o=>hostile(s,o.owner));
+    const targets=sites.filter(o=>hostile(s,o.owner)&&!spares(s,o.owner));
     if(!foes.length)return rest(s,units,free(),holds,front,send);
     for(const i of foes)if(long?stage>=3&&(score(i)<=14||G.time>warStart()+C.pace.long.stage3+300||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500):score(i)<=10||G.time>warStart()+900||power(units)>1.6*power(G.units.filter(u=>u.side===i))+500)targets.push(G.bases[i]);
     let best=null,bs=0;

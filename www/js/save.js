@@ -1,6 +1,7 @@
 'use strict';
 /* Сохранения: автослот + 3 ручных, версия формата, миграции, экспорт/импорт. */
-const SAVE_VERSION=9;                        // 9 — кампания и герои
+const SAVE_VERSION=10;                       // 10 — дружба, переписка и память командиров
+                                             //                         // 9 — кампания и герои
                                              //                        // 8 — топливо, еда, дерево                        // 7 — дерево технологий, наука, темп партии
 const MIGRATIONS={
   4:data=>{data.saveVersion=5;return data;},       // новые поля добавит warState() при загрузке
@@ -8,6 +9,7 @@ const MIGRATIONS={
   6:data=>{data.saveVersion=7;data.game.pace='normal';return data;}, // науку и открытия выдаст techState()
   7:data=>{data.saveVersion=8;for(const s of data.game.sides)s.res={...BALANCE_CONFIG.res.start};return data;},
   8:data=>{data.saveVersion=9;return data;}   // обычный бой: G.mission и u.hero просто отсутствуют
+  ,9:data=>{data.saveVersion=10;return data;} // G.friend и переписку добавит warState()/talkOf()
 };
 const SLOTS=['auto','slot1','slot2','slot3'];
 const Save={

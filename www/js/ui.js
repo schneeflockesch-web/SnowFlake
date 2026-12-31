@@ -136,6 +136,7 @@ function renderStats(){
     +chip('people',`<b>${pop}/${e.pop}</b>`,'','Войска')
     +chip('hq',`<b>${fmt(G.bases[0].hp)}</b>`,'','Прочность штаба')
     +chip('flag',`<b style="color:${LIGHT[0]}">${n[0]}</b>·<b style="color:${LIGHT[1]}">${n[1]}</b>·<b style="color:${LIGHT[2]}">${n[2]}</b><span class="mute">/${need}</span>`,'','Объекты: вы и противники')
+    +[1,2].filter(friends).map(s=>chip('dip',`друг: ${fac(s).name}`)).join('')
     +(G.pact&&!G.pact.a?chip('dip',`${fac(G.pact.b).name} ${Math.ceil(G.pact.until-G.time)}с`):'')
     +(G.dom?chip('clock',`<b>${G.dom.s?fac(G.dom.s).name:'Вы'} ${Math.max(0,Math.ceil(PACE().domTime-G.dom.t))}с</b>`,'warn'):'')
     +chip(night?'moon':'sun',`<b>${G.day}</b>`,'','День'));

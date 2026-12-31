@@ -6,6 +6,8 @@ const BALANCE_CONFIG = {
   sim:{step:0.05,aiEvery:1.5,autosave:10,dayLength:180},
   start:{money:900},
   sellRefund:0.6,
+  /* переговоры и дружба */
+  parley:{friendAt:50,breakAt:30,gainMax:8,lossMax:12,gainCool:30,holdTime:180,pledgeTime:180,peaceWin:180},
   /* кампания: шесть миссий подряд и именные герои, которые переходят из боя в бой */
   campaign:{
     hero:{max:6,start:[['rifle','sharp'],['ski','swift']],hp:1.6,dmg:1.2,perRank:.06,promoteXp:2,winXp:2,leadRadius:4,

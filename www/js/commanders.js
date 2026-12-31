@@ -54,7 +54,7 @@ function commandersStep(dt){
   const w=G.seen;
   G.outposts.forEach((o,i)=>{
     const was=w.owners[i];if(was===o.owner)return;w.owners[i]=o.owner;
-    if(was>0&&o.owner>=0&&!G.out[was]){grudge(was,o.owner,siteValue(o)+2);cmdOf(was).lost={i,by:o.owner};if(o.owner===0)cmdSay(was,'lost',false,o.name);}
+    if(was>0&&o.owner>=0&&!G.out[was]){grudge(was,o.owner,siteValue(o)+2);cmdOf(was).lost={i,by:o.owner};if(o.owner===0){remember(was,`игрок отнял объект ${o.name}`);cmdSay(was,'lost',false,o.name);playerHarmed(was,'захватили '+o.name);}}
     if(was===0&&o.owner>0)cmdSay(o.owner,'took',false,o.name);
   });
   const now={};
@@ -62,7 +62,7 @@ function commandersStep(dt){
   for(const id in w.blds){
     const b=w.blds[id];if(now[id]||b.s<=0||G.out[b.s]||!warOn())continue;
     const foe=G.units.find(u=>hostile(b.s,u.side)&&Math.hypot(u.x-b.x,u.y-b.y)<9);
-    if(foe){grudge(b.s,foe.side,4);if(foe.side===0)cmdSay(b.s,'raze');}
+    if(foe){grudge(b.s,foe.side,4);if(foe.side===0){cmdSay(b.s,'raze');playerHarmed(b.s,'разрушили постройку');}}
   }
   w.blds=now;
   if(warOn()&&!w.war){w.war=true;const s=ai.find(s=>!G.out[s]);if(s)cmdSay(s,'war',true);}
@@ -83,7 +83,7 @@ function commandersStep(dt){
 /* накопилась обида — отдельная операция за отнятым объектом */
 function cmdRevenge(s,c,mem){
   const t=TEMPER[c.type],l=c.lost;
-  if(!l||!warOn()||G.time<c.revengeT||!hostile(s,l.by)||c.anger[l.by]<t.revenge)return;
+  if(!l||!warOn()||G.time<c.revengeT||!hostile(s,l.by)||spares(s,l.by)||c.anger[l.by]<t.revenge)return;
   const o=G.outposts[l.i];if(o.owner!==l.by){c.lost=null;return;}
   if(mem.op?.revenge||G.units.filter(u=>u.side===s&&!['truck','engineer','recon'].includes(u.role)&&C.units[u.role].cat!=='sea').length<8)return;
   for(const id in mem.job)if(mem.job[id]==='op')delete mem.job[id];
@@ -123,7 +123,7 @@ var showMsg=function(){
   const m=G?.msg;
   if(!m||G.over||G.time>=m.until){el.style.display='none';return;}
   const s=m.from;
-  setHtml(el,`<span><b style="color:${LIGHT[s]}">${cmdName(s)}</b> <small>${fac(s).name} · ${temperOf(s).name}</small></span><p>${esc(m.text)}</p>${m.reply?'<button data-act="msgnice">Уважаю</button><button data-act="msgrude">Угрожать</button>':''}<button data-act="msgclose" title="Закрыть">✕</button>`);
+  setHtml(el,`<span><b style="color:${LIGHT[s]}">${cmdName(s)}</b> <small>${fac(s).name} · ${temperOf(s).name}</small></span><p>${esc(m.text)}</p><button data-act="parley">Ответить</button>${m.reply?'<button data-act="msgnice">Уважаю</button><button data-act="msgrude">Угрожать</button>':''}<button data-act="msgclose" title="Закрыть">✕</button>`);
   el.style.display='flex';
 };
 if(typeof ACTIONS!=='undefined'){

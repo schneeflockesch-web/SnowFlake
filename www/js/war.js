@@ -2,7 +2,7 @@
 /* Механики войны без DOM: разведка и туман, конвои, сапёры и окопы, ветераны, дипломатия, тревоги. */
 const WAR=BALANCE_CONFIG.war;
 const isNight=()=>{const p=(G.time%C.sim.dayLength)/C.sim.dayLength;return p>=.6&&p<.93;};
-const allied=(a,b)=>!!G.pact&&((G.pact.a===a&&G.pact.b===b)||(G.pact.a===b&&G.pact.b===a));
+const allied=(a,b)=>(a===0&&!!G.friend?.[b])||(b===0&&!!G.friend?.[a])||!!G.pact&&((G.pact.a===a&&G.pact.b===b)||(G.pact.a===b&&G.pact.b===a));
 const hostile=(a,b)=>a!==b&&a>=0&&b>=0&&warOn()&&!allied(a,b);
 
 /* ---------- разведка: сетка видимости для каждой стороны ---------- */
@@ -29,6 +29,7 @@ function updateVision(){
   for(const b of G.bases)if(!G.out[b.side])see(b.side,b.x,b.y,17*K[b.side]*wide[b.side]*tm(b.side,'baseSight'));
   for(const s of SIDES)if(!G.out[s]&&tv(s,'reveal'))for(const b of G.bases)if(b.side!==s&&!G.out[b.side])see(s,b.x,b.y,20);
   if(G.pact){const a=MAP.vis[G.pact.a],b=MAP.vis[G.pact.b];for(let i=0;i<a.length;i++)a[i]=b[i]=a[i]|b[i];}
+  for(const s of [1,2])if(G.friend?.[s]){const a=MAP.vis[0],b=MAP.vis[s];for(let i=0;i<a.length;i++)a[i]=b[i]=a[i]|b[i];}
   MAP.visT=G.time+.5;
 }
 const canSee=(s,x,y)=>!G.fog||!MAP.vis||!!MAP.vis[s][Math.min(VH-1,(y/VC)|0)*VW+Math.min(VW-1,(x/VC)|0)];
@@ -198,7 +199,7 @@ function endPact(why,done){
 /* игрок рвёт договор раньше срока — это помнят все */
 function breakPact(){
   if(!G.pact||G.pact.a!==0)return false;
-  const b=G.pact.b;relate(b,-45);relate(b===1?2:1,-15);endPact('вы его нарушили');
+  const b=G.pact.b;relate(b,-45);relate(b===1?2:1,-15);remember(b,'игрок нарушил договор');endPact('вы его нарушили');
   if(typeof cmdSay==='function'){grudge(b,0,10);cmdSay(b,'betray',true);}return true;
 }
 /* обмен: игрок платит припасы, обе стороны получают по уровню исследования */
@@ -225,10 +226,10 @@ function diplomacy(){
     if(sc[lead]>sc[rest[0]]*1.3+2&&sc[lead]>sc[rest[1]]*1.3+2){
       if(!rest.includes(0))return makePact(rest[0],rest[1],'ally');
       const from=rest.find(s=>s);
-      if(G.rel[from]>-50){G.offer={from,kind:'ally',until:G.time+40};EV.offer();return;}
+      if(!friends(from)&&G.rel[from]>-50){G.offer={from,kind:'ally',until:G.time+40};EV.offer();return;}
     }
   }
-  const weak=ai.find(s=>sc[s]<sc[0]*.55&&G.rel[s]>-60);
+  const weak=ai.find(s=>!friends(s)&&sc[s]<sc[0]*.55&&G.rel[s]>-60);
   if(weak){G.offer={from:weak,kind:'truce',until:G.time+40};EV.offer();return;}
   const rich=ai.find(s=>G.rel[s]>=0&&G.sides[0].money>tradeCost()*2);
   if(rich&&G.time>(G.tradeCool||0)){G.tradeCool=G.time+420;G.offer={from:rich,kind:'trade',until:G.time+30};EV.offer();}
@@ -243,6 +244,7 @@ function answerOffer(yes){
 /* пустая строка — можно отправить предложение */
 function cantPropose(s,kind){
   if(G.out[s])return 'эта сторона выбыла';
+  if(kind!=='trade'&&friends(s))return 'вы уже друзья';
   if(kind!=='trade'&&!warOn())return 'во время подготовки боёв и так нет';
   if(kind!=='trade'&&G.pact)return 'договор уже действует';
   if(kind==='ally'&&SIDES.some(i=>G.out[i]))return 'не против кого объединяться';
@@ -250,12 +252,14 @@ function cantPropose(s,kind){
   if(G.time<(G.askCool?.[kind]||0))return 'недавно уже предлагали';
   return '';
 }
+function wouldAccept(s,kind){
+  const third=s===1?2:1,me=strength(0),it=strength(s),other=G.out[third]?0:strength(third),r=G.rel[s];
+  return kind==='trade'?r>-30:kind==='ally'?!G.out[third]&&other>it*1.1&&r>-40:r+(me/Math.max(1,it)-1)*60+(other>Math.max(it,me)?20:0)>=0;
+}
 function propose(s,kind){
   if(cantPropose(s,kind))return false;
   (G.askCool??={})[kind]=G.time+90;
-  const third=s===1?2:1,me=strength(0),it=strength(s),other=G.out[third]?0:strength(third),r=G.rel[s];
-  const yes=kind==='trade'?r>-30:kind==='ally'?!G.out[third]&&other>it*1.1&&r>-40:r+(me/Math.max(1,it)-1)*60+(other>Math.max(it,me)?20:0)>=0;
-  if(!yes){note(s,'plan',`Отклонили ваше предложение: ${OFFERS[kind]}.`);EV.toast(`${fac(s).name} отклонили: ${OFFERS[kind]}`);return false;}
+  if(!wouldAccept(s,kind)){note(s,'plan',`Отклонили ваше предложение: ${OFFERS[kind]}.`);EV.toast(`${fac(s).name} отклонили: ${OFFERS[kind]}`);return false;}
   if(kind==='trade')return trade(s);
   makePact(0,s,kind);relate(s,5);return true;
 }
@@ -263,7 +267,7 @@ function propose(s,kind){
 /* поля, которых нет в новой партии и в старых сохранениях */
 function warState(){
   G.trenches??=[];G.pact??=null;G.offer??=null;G.dipCool??=0;G.dipT??=5;G.fog??=true;
-  G.stats.convoys??=[0,0,0];G.stats.convoyLost??=[0,0,0];G.rel??=[0,0,0];G.phases??={recon:0,prepare:0};G.phaseSeen??=0;
+  G.stats.convoys??=[0,0,0];G.stats.convoyLost??=[0,0,0];G.rel??=[0,0,0];G.friend??=[false,false,false];G.phases??={recon:0,prepare:0};G.phaseSeen??=0;
   G.squadNames??={};for(const s of G.sides)s.priority??=-1;
 }
 function warStep(dt){
