@@ -130,10 +130,10 @@ const dropAA=(s,x,y)=>G.units.filter(u=>hostile(s,u.side)&&u.role==='aacar'&&Mat
   +G.blds.filter(b=>hostile(s,b.side)&&!b.ruined&&C.buildings[b.type].w==='aa'&&Math.hypot(b.x-x,b.y-y)<SAB.drop.aa).length;
 function paradrop(s,x,y){
   if(canDrop(s,x,y))return 0;
-  G.sides[s].money-=SAB.drop.cost;G.sides[s].dropT=G.time+SAB.drop.cool;
-  const roles=SAB.drop.units.slice(),aa=dropAA(s,x,y);
+  G.sides[s].money-=SAB.drop.cost;G.sides[s].dropT=G.time+SAB.drop.cool*(1-chainBest(s,'airfield','dropCool'));
+  const roles=SAB.drop.units.concat(chainBest(s,'airfield','dropPlus')||[]),all=roles.length,aa=dropAA(s,x,y);
   for(let i=0;i<aa&&roles.length>1;i++)if(Math.random()<.6)roles.shift();
-  const lost=SAB.drop.units.length-roles.length;G.stats.lost[s]+=lost;
+  const lost=all-roles.length;G.stats.lost[s]+=lost;
   roles.forEach((role,i)=>{const a=i*2.4,r=.7*Math.sqrt(i),px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
     const u=spawnUnit(s,role,passable(px,py)?px:x,passable(px,py)?py:y);u.chute=G.time+SAB.drop.chute+i*.3;});
   if(s===0)EV.toast(lost?`Десант высажен, зенитки сбили: ${lost}`:'Десант высажен');

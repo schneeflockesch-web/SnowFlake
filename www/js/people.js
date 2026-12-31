@@ -28,15 +28,35 @@ function buildPost(s,tx,ty){
   G.posts.push(p);note(s,'build','Построен блокпост.');EV.changed();return p;
 }
 const postMax=p=>CP().hp*(1+.5*(p.lv-1));
-const postUpCost=p=>Math.round(C.buildings.checkpoint.cost*p.lv*1.2);
+const postStep=p=>C.posts[p.lv-1], nextPost=p=>C.posts[p.lv];
+const postRange=p=>CP().range+postStep(p).range;
+const postCost=p=>Math.round(nextPost(p).cost*mod(p.side,'cost'));
+const postEng=p=>G.units.some(u=>u.side===p.side&&u.hp>0&&u.role==='engineer'&&Math.hypot(u.x-p.x,u.y-p.y)<BALANCE_CONFIG.chain.engRange);
+function postLock(p){
+  const n=nextPost(p);if(!n)return 'высшая ступень';
+  if(p.hp<=0)return 'пост разбит';
+  if(p.build>0)return 'ещё строится';
+  if(p.work>0)return 'идёт перестройка';
+  if(!hasTech(p.side,n.tech))return `нужно открытие «${NODES[n.tech].name}»`;
+  if(n.eng&&p.side===0&&!postEng(p))return 'подведите сапёра к посту';
+  if(G.sides[p.side].money<postCost(p))return 'не хватает припасов';
+  if(resOf(p.side).wood<n.wood)return 'не хватает дерева';
+  return '';
+}
+function startPost(p){
+  if(postLock(p))return false;
+  const n=nextPost(p),c=postCost(p);if(!pay(p.side,c))return false;
+  takeRes(p.side,{wood:n.wood});p.spent+=c;p.work=p.workAll=n.time;EV.changed();return true;
+}
 
 /* ---------- жизнь блокпостов ---------- */
 function postTick(p,dt){
   if(p.build>0){p.build-=dt;return;}
-  const live=p.hp>0,near=[];
+  if(p.work>0&&p.hp>0&&(p.work-=dt*(postEng(p)?2:1)*tm(p.side,'buildSpeed'))<=0){const b=postMax(p);p.work=0;p.lv++;p.hp+=postMax(p)-b;if(p.side===0)EV.toast(`Готово: ${postStep(p).name}`);EV.changed();}
+  const live=p.hp>0,near=[],st=postStep(p);
   for(const u of G.units)if(u.hp>0&&C.units[u.role].type!=='air'&&C.units[u.role].cat!=='sea'&&Math.abs(u.x-p.x)<6&&Math.abs(u.y-p.y)<6)near.push([u,Math.hypot(u.x-p.x,u.y-p.y)]);
   if(live){
-    let target=null,td=CP().range;
+    let target=null,td=postRange(p);
     for(const [u,d] of near){
       if(!hostile(p.side,u.side))continue;
       if(d<td){td=d;target=u;}
@@ -44,7 +64,10 @@ function postTick(p,dt){
       if(d<2.6)u.slow=G.time+(p.mode==='closed'?.8:.25);
       if(d<4){p.hp-=unitStats(u.side,u.role).dmg*unitStats(u.side,u.role).rate*CP().siege*(p.mode==='closed'?CP().armor:1)*dt;p.hit=G.time;}
     }
-    if(target&&(p.cd-=dt)<=0){p.cd=1/CP().rate;EV.fx('shot',p.x,p.y-.4,1,target.x,target.y);damage(target,CP().dmg*(1+.4*(p.lv-1))*(p.mode==='closed'?1.3:1),p.side,null);}
+    if(target&&(p.cd-=dt)<=0){p.cd=1/CP().rate;
+      const foes=st.guns>1?near.filter(([u,d])=>hostile(p.side,u.side)&&d<postRange(p)&&u!==target).sort((a,b)=>a[1]-b[1]).slice(0,st.guns-1).map(a=>a[0]):[];
+      for(const t of [target,...foes]){EV.fx('shot',p.x,p.y-.4,1,t.x,t.y);damage(t,CP().dmg*(1+.4*(p.lv-1))*(p.mode==='closed'?1.3:1),p.side,null);}}
+    if(st.repair)for(const [u,d] of near)if(d<6&&u.side===p.side&&u.hp<u.max)u.hp=Math.min(u.max,u.hp+u.max*st.repair*dt);
     if(p.hp<=0){p.hp=0;p.cap=0;EV.fx('boom',p.x,p.y,1.6);if(p.side===0)EV.alert(p.x,p.y,'Блокпост разбит');}
     else if(G.time-(p.hit??-99)>5)p.hp=Math.min(postMax(p),p.hp+postMax(p)*.01*dt);
     if(p.side===0&&G.time-(p.hit??-99)<.3&&G.time-(p.warned??-99)>25){p.warned=G.time;EV.alert(p.x,p.y,'Атакуют блокпост');}
@@ -118,6 +141,8 @@ function aiPeople(s){
   const bad=G.outposts.find(o=>settled(o)&&o.owner===s&&trustOf(o,s)<40);
   if(bad&&resOf(s).food>300){takeRes(s,{food:CP().aid});addTrust(bad,s,15);}
   const mem=G.ai[s];if(G.time<(mem.cpT??60))return;mem.cpT=G.time+70;
+  const up=posts().find(p=>p.side===s&&nextPost(p)&&!(p.work>0)&&!postLock(p));
+  if(up&&G.sides[s].money>postCost(up)*2){startPost(up);return;}
   if(G.sides[s].money<cpCost(s)+200)return;
   const held=G.outposts.filter(o=>o.owner===s&&o.kind!=='bridge');if(!held.length)return;
   const o=held[Math.floor(Math.random()*held.length)];
@@ -148,17 +173,17 @@ ACTIONS.civtalk=()=>{
   else toast(t<35?'Жители молча закрывают ставни':'Жители: '+TALK[(o.x+G.time/20|0)%TALK.length]);
 };
 ACTIONS.cpmode=ds=>{sel.obj.ref.mode=ds.m;autosave();refresh();};
-ACTIONS.cpup=()=>{const p=sel.obj.ref,c=postUpCost(p);if(p.lv<3&&pay(0,c)){const before=postMax(p);p.lv++;p.hp+=postMax(p)-before;autosave();}refresh();};
+ACTIONS.cpup=()=>{const p=sel.obj.ref,why=postLock(p);if(why)toast(why[0].toUpperCase()+why.slice(1));else if(startPost(p))autosave();refresh();};
 ACTIONS.cpfix=()=>{const p=sel.obj.ref;if(p.hp<postMax(p)&&pay(0,60)){p.hp=Math.min(postMax(p),p.hp+postMax(p)*.5);autosave();}refresh();};
 ACTIONS.cpsell=()=>{const p=sel.obj.ref;G.posts.splice(G.posts.indexOf(p),1);G.sides[0].money+=Math.floor(p.spent*C.sellRefund);sel.clear();autosave();refresh();};
 }
 function postDetails(p){
   const mine=p.side===0,m=G.sides[0].money;
-  let h=`<div class="info">${art('bld','checkpoint')}<h3>Блокпост · ур. ${p.lv}</h3><div class="mute">${mine?'Ваш':'Чужой: '+fac(p.side).name}${p.hp<=0?' · РАЗБИТ: поставьте рядом пехоту, чтобы занять':p.build>0?` · строится ${Math.ceil(p.build)} с`:''}</div>
-  <table><tr><td>Прочность</td><td>${fmt(p.hp)} из ${fmt(postMax(p))}</td></tr><tr><td>Режим</td><td>${p.mode==='closed'?'закрыт: враг не проедет, пока пост цел':'досмотр: берёт сбор, пока рядом ходят обозы'}</td></tr></table></div><div class="col"><button data-act="desel"><span>Закрыть</span></button>`;
+  let h=`<div class="info">${art('bld','checkpoint')}<h3>${postStep(p).name}</h3><div class="mute">${mine?'Ваш':'Чужой: '+fac(p.side).name}${p.hp<=0?' · РАЗБИТ: поставьте рядом пехоту, чтобы занять':p.build>0?` · строится ${Math.ceil(p.build)} с`:''}</div>
+  <table><tr><td>Прочность</td><td>${fmt(p.hp)} из ${fmt(postMax(p))}</td></tr><tr><td>Режим</td><td>${p.mode==='closed'?'закрыт: враг не проедет, пока пост цел':'досмотр: берёт сбор, пока рядом ходят обозы'}</td></tr>${mine?C.posts.map((st,i)=>`<tr><td colspan="2"><b class="${i===p.lv-1?'good':''}">${i<p.lv-1?'✓':i===p.lv-1?'●':i===p.lv&&p.work>0?`⏳ ${Math.ceil(p.work)} с`:'○'} ${i+1}. ${st.name}</b><br>${st.gives}${i>=p.lv?`<br><span class="mute">${Math.round(st.cost*mod(0,'cost'))} припасов · ${st.wood} дерева · ${st.time} с · открытие «${NODES[st.tech].name}»${st.eng?' · сапёр рядом':''}</span>`:''}</td></tr>`).join(''):''}</table></div><div class="col"><button data-act="desel"><span>Закрыть</span></button>`;
   if(mine&&p.hp>0){
     h+=`<button data-act="cpmode" data-m="inspect" class="${p.mode==='inspect'?'on':''}"><span>Досмотр<i>+${CP().toll*p.lv} припаса/с от обозов</i></span></button><button data-act="cpmode" data-m="closed" class="${p.mode==='closed'?'on':''}"><span>Закрыть дорогу<i>враг не проедет, огонь +30%</i></span></button>`;
-    if(p.lv<3)h+=upBtn('data-act="cpup"','Укрепить','прочность и огонь',postUpCost(p),m);
+    if(nextPost(p)&&!(p.work>0)){const why=postLock(p);h+=`<button data-act="cpup" ${why?'disabled':''}><span>⬆ Перестроить: ${nextPost(p).name}<i>${why||nextPost(p).time+' с, пост продолжает работать'}</i></span><em>${postCost(p)} + 🪵${nextPost(p).wood}</em></button>`;}
     if(p.hp<postMax(p))h+=upBtn('data-act="cpfix"','Починить','половина прочности',60,m);
   }
   if(mine)h+='<button data-act="cpsell"><span>Разобрать</span></button>';
@@ -173,6 +198,10 @@ function drawPost(p){
   if(p.hp<=0){for(let i=0;i<9;i++)oval2(Math.sin(i*2.3)*1.1,Math.cos(i*3.1)*.7,.25,.13,i%2?'#4a4038':'#8f8567');rect(-.7,.1,1.1,.1,'#3b2f26');ctx.restore();
     if(R.quality>0)smoke(x,y,.14,1.8);if(p.cap>0)bar(x,y+.9,1.8,p.cap/CP().capture,sideColor(p.capSide));return;}
   ctx.globalAlpha=p.build>0?.55:1;
+  if(p.work>0){bar(x,y-2.1,1.8,1-p.work/p.workAll,'#ffb547');}
+  if(p.lv>=2){oval2(0,.1,2,1.8,'#4d566033');for(let i=0;i<14;i++){const a=i/14*6.283;if(Math.abs(p.across?Math.cos(a):Math.sin(a))<.4)continue;const bx=Math.cos(a)*1.75,by=Math.sin(a)*1.55;
+    if(p.lv>2){rect(bx-.24,by-.24,.48,.44,'#7d858c');rect(bx-.24,by-.24,.48,.1,'#f4f9fc');}else{oval2(bx,by+.05,.25,.16,'#9a8c66');oval2(bx,by,.2,.09,'#f4f9fc');}}}
+  if(p.lv>2){for(const s of [-1,1]){const tx=p.across?s*1.6:1.45,ty=p.across?-1.35:s*1.45;rect(tx-.32,ty-.75,.64,1,'#6f7981');rect(tx-.4,ty-.95,.8,.26,'#4a5a66');rect(tx-.4,ty-1.02,.8,.1,'#f7fbff');rect(tx-.1,ty-.55,.2,.14,'#ffc766');rect(tx+.02,ty-.4,.5,.1,'#1d262b');}rect(.95,-2.3,.06,.9,'#3b332b');rect(1,-2.3,.5,.3,col);}
   /* мешки по обе стороны дороги, будка часового и шлагбаум */
   const v=p.across;if(v){ctx.rotate(Math.PI/2);}
   oval2(.1,.15,1.5,1.35,'#6c5f4c33');

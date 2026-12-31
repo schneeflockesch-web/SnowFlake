@@ -89,7 +89,7 @@ function snapSea(x,y){const i=MAP.sea[idx(Math.max(0,Math.min(MW-1,x|0)),Math.ma
 /* ---------- десант ---------- */
 const weight=u=>C.units[u.role].type==='inf'?1:3;
 const load=l=>(l.cargo||[]).reduce((a,u)=>a+weight(u),0);
-const navyRoom=s=>C.navy.capacity+tv(s,'navyCap');
+const navyRoom=s=>C.navy.capacity+tv(s,'navyCap')+chainBest(s,'port','navy');
 const canBoard=u=>!naval(u.role)&&C.units[u.role].type!=='air'&&u.role!=='truck';
 function boardUnits(units,l){
   let room=navyRoom(l.side)-load(l),n=0;
@@ -130,19 +130,19 @@ function unload(l){
 const fields=s=>G.blds.filter(b=>b.side===s&&b.type==='airfield'&&!b.ruined&&b.build<=0);
 /* true — самолёт занят возвращением и не слушает приказы */
 function airStep(u,st,dt){
-  const tank=C.air.fuel*tm(u.side,'airFuel'),pump=tank/C.air.refuel*tm(u.side,'airRefuel');
+  const tank=C.air.fuel*tm(u.side,'airFuel')*(1+chainBest(u.side,'airfield','fuel')),pump=tank/C.air.refuel*tm(u.side,'airRefuel')*(1+chainBest(u.side,'airfield','pump'));
   u.fuel??=tank;
   const home=fields(u.side).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];
   const over=home&&Math.hypot(home.x-u.x,home.y-u.y)<2.5;
   if(!u.rtb){
     u.fuel=over&&u.tx===null?Math.min(tank,u.fuel+pump*dt):u.fuel-dt;
-    if(over&&u.hp<u.max)u.hp=Math.min(u.max,u.hp+u.max*tv(u.side,'airRepair')*dt);
+    if(over&&u.hp<u.max)u.hp=Math.min(u.max,u.hp+u.max*(tv(u.side,'airRepair')+(chainStep(home)?.airHeal||0))*dt);
     if(u.fuel>0)return false;
     u.rtb=true;u.back=u.tx!==null?{x:u.tx,y:u.ty}:null;
   }
   if(!home){u.hp-=u.max*.02*dt;u.rtb=false;u.fuel=0;return false;}
   if(!over){moveToward(u,st,home.x,home.y,dt,1);return true;}
-  u.fuel+=pump*dt;u.hp=Math.min(u.max,u.hp+u.max*tv(u.side,'airRepair')*dt);
+  u.fuel+=pump*dt;u.hp=Math.min(u.max,u.hp+u.max*(tv(u.side,'airRepair')+(chainStep(home)?.airHeal||0))*dt);
   if(u.fuel>=tank){u.fuel=tank;u.rtb=false;if(u.back){u.tx=u.gx=u.back.x;u.ty=u.gy=u.back.y;}else{u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;}}
   return true;
 }
@@ -154,6 +154,8 @@ function isSupplied(u){
   const wide=tm(u.side,'frontRange');
   if(Math.hypot(u.x-h.x,u.y-h.y)<C.front.base*wide)return true;
   if(G.blds.some(b=>b.side===u.side&&b.type==='warehouse'&&!b.ruined&&b.build<=0&&!isCut(b.side,b.x,b.y)&&Math.hypot(b.x-u.x,b.y-u.y)<whRadius(b)))return true;
+  if(G.blds.some(b=>b.side===u.side&&b.type==='port'&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<(chainStep(b)?.waterR||0)))return true;
+  if((G.posts||[]).some(p=>p.side===u.side&&p.hp>0&&Math.hypot(p.x-u.x,p.y-u.y)<(C.posts[p.lv-1].supply||0)))return true;
   return G.outposts.some(o=>o.owner===u.side&&!o.cut&&o.stock>0&&Math.hypot(o.x-u.x,o.y-u.y)<C.front.point*wide);
 }
 function supplyTick(dt){

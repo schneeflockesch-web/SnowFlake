@@ -622,7 +622,7 @@ function paintBuilding(b){
     ctx.globalAlpha=b.build>0?.55:1;rect(x,y,s,s,'#7d8185');rect(x+.1,b.y-.35,s-.2,.95,'#4b5054');for(let i=0;i<5;i++)rect(x+.3+i*.52,b.y+.09,.28,.07,'#e9ecec');
     ctx.fillStyle='#5f6a55';ctx.beginPath();ctx.arc(x+.7,y+.75,.6,Math.PI,0);ctx.fill();rect(x+.1,y+.75,1.2,.18,'#3c4436');
     rect(x+s-.75,y+.15,.45,.75,'#8a8f93');rect(x+s-.85,y+.1,.65,.28,col);
-    if(cam.z>=18||b.id>=0)text('✈',x+.7,y+1.5,.55);ctx.globalAlpha=1;return;
+    if(cam.z>=18||b.id>=0)text('✈',x+.7,y+1.5,.55);if(b.tier)TIER_ART.airfield(x,y,col,b.tier);ctx.globalAlpha=1;return;
   }
   oval2(b.x+.2,b.y+.3,n*.62,n*.5,'#8a867755');
   ctx.globalAlpha=b.build>0?.55:1;

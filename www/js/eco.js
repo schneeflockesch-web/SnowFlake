@@ -37,7 +37,7 @@ function startChain(b){
   takeRes(b.side,{wood:n.wood});b.spent+=c;b.work=b.workAll=n.time;EV.changed();return true;
 }
 /* лучшее значение поля среди работающих построек цепочки (бонусы не складываются) */
-const chainBest=(s,type,key)=>G.blds.reduce((m,b)=>b.side===s&&b.type===type&&!b.ruined&&b.build<=0?Math.max(m,chainStep(b)?.[key]||0):m,0);
+const chainBest=(s,type,key)=>G.blds.reduce((m,b)=>{if(b.side!==s||b.type!==type||b.ruined||b.build>0)return m;const v=chainStep(b)?.[key];return Array.isArray(v)?v:v&&!Array.isArray(m)?Math.max(m,v):m;},0);
 const buildRate=s=>1+chainBest(s,'sawmill','speed')+chainBest(s,'house','speed');
 /* деньги с рынков и налоги с жилья (в секунду) */
 const marketSum=s=>ready(s).filter(b=>b.type==='market').reduce((a,b)=>a+C.buildings.market.income*(chainStep(b)?.inc||1),0)*(s>0?diff().income:1);
@@ -89,6 +89,9 @@ function chainTick(dt,factor){
 }
 function chainAura(){
   woundedStep();
+  /* морская база чинит корабли */
+  for(const b of G.blds){const st=chainStep(b);if(!st?.shipHeal||b.ruined||b.build>0)continue;
+    for(const u of G.units)if(u.side===b.side&&u.hp>0&&u.hp<u.max&&C.units[u.role].cat==='sea'&&Math.hypot(u.x-b.x,u.y-b.y)<st.waterR)u.hp=Math.min(u.max,u.hp+u.max*st.shipHeal*.5);}
   /* полевой ремонт: техника вне боя чинится где угодно */
   for(const s of SIDES){const f=chainBest(s,'repair','field');if(!f)continue;
     for(const u of G.units)if(u.side===s&&u.hp>0&&u.hp<u.max&&C.units[u.role].type!=='inf'&&G.time-(u.hit||-99)>CHAIN.fieldIdle)u.hp=Math.min(u.max,u.hp+u.max*f*.5);}

@@ -207,7 +207,7 @@ function canProduce(s,role){
   const u=C.units[role], have=ready(s).filter(b=>b.type===u.from), lv=Math.max(0,...have.map(b=>b.lv));
   const port=ready(s).some(b=>b.type==='port');
   if(!lv)return 'нужна постройка: '+C.buildings[u.from].name;
-  if(lv<u.need&&!(role==='heavy'&&(port||chainBest(s,'ammo','heavy'))&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
+  if(lv<u.need&&!(u.from==='port'&&chainBest(s,'port','ships'))&&!(role==='heavy'&&(port||chainBest(s,'ammo','heavy'))&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
   const q=G.sides[s].queue, count=units_of(s).filter(x=>x.role!=='truck').length+q.length;
   if(count>=Math.min(economy(s).pop,C.limits.unitsPerSide+tv(s,'unitCap')))return 'достигнут лимит войск';
   const no=lacks(s,unitRes(s,role));if(no.length)return 'не хватает: '+no.map(k=>RES[k].name).join(', ');
@@ -225,7 +225,8 @@ function spawnUnit(s,role,x,y){
   const u={id:++G.uid,side:s,role,xp:(C.units[role].type==='inf'?tv(s,'infXp')+chainBest(s,'barracks','xp'):0)+(role==='truck'?0:chainBest(s,'school','xp')),x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
   if(MAP&&!passable(u.x,u.y)){u.x=x;u.y=y;}
   if(C.units[role].cat==='sea'){const p=snapSea(x,y);u.x=p.x;u.y=p.y;}
-  if(C.units[role].type==='air')u.fuel=C.air.fuel*tm(s,'airFuel');
+  if(C.units[role].type==='air')u.fuel=C.air.fuel*tm(s,'airFuel')*(1+chainBest(s,'airfield','fuel'));
+  const up=C.units[role].cat==='sea'?chainBest(s,'port','upShip'):0;if(up){u.mod=1+up;u.max*=u.mod;u.hp=u.max;}
   u.px=u.x;u.py=u.y;u.ax=u.x;u.ay=u.y; G.units.push(u); return u;
 }
 function order(units,x,y){
@@ -261,7 +262,7 @@ function barred(u,x,y){
   if(!grounded(u))return false;const s=u.side;
   if(!warOn()){const o=sectorOwner(x,y);if(o>=0&&o!==s&&!allied(s,o)&&sectorOwner(u.x,u.y)!==o)return true;}
   for(const p of G.posts||[]){
-    if(p.mode!=='closed'||p.hp<=0||p.build>0||p.side===s||allied(s,p.side))continue;
+    if(p.mode!=='closed'&&p.lv<3||p.hp<=0||p.build>0||p.side===s||allied(s,p.side))continue;
     const n=Math.hypot(x-p.x,y-p.y);if(n<C.checkpoint.stop&&n<Math.hypot(u.x-p.x,u.y-p.y))return true;
   }
   return false;

@@ -6,7 +6,7 @@ const TARGETS={inf:'пехота',tank:'танки',air:'авиация',struct:
 const sel={units:new Set(),obj:null,place:null,rally:null,
   clear(){this.mode=null;this.units.clear();this.obj=null;this.place=null;this.rally=null;},
   objects(){const o=this.obj;if(!o||!G)return [];
-    if(o.kind==='post')return [{x:o.ref.x,y:o.ref.y,r:1.3,range:C.checkpoint.range}];
+    if(o.kind==='post')return [{x:o.ref.x,y:o.ref.y,r:1.3,range:postRange(o.ref)}];
     if(o.kind==='bld'){const b=o.ref,d=C.buildings[b.type];return [{x:b.x,y:b.y,r:d.size/2,range:d.tower?bldStats(b).range:d.radius}];}
     if(o.kind==='outpost')return [{x:o.ref.x,y:o.ref.y,r:siteR(o.ref),range:o.ref.owner>=0&&C.sites[o.ref.kind].gun?C.outpost.gunRange:0}];
     if(o.kind==='base')return [{x:o.ref.x,y:o.ref.y,r:2,range:C.baseGun.range}];
