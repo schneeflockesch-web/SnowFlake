@@ -18,7 +18,7 @@ function auraStep(dt){
   const helpers=G.units.filter(u=>u.hp>0&&C.units[u.role].aura);
   if(!helpers.length)return;
   for(const h of helpers){
-    const d=C.units[h.role],r=d.radius;
+    const d=C.units[h.role],r=d.radius*(d.aura==='lead'?1+chainBest(h.side,'school','lead'):1);
     let patient=null,worst=1;
     for(const u of G.units){
       if(u.side!==h.side||u===h||u.hp<=0||Math.abs(u.x-h.x)>r||Math.abs(u.y-h.y)>r||Math.hypot(u.x-h.x,u.y-h.y)>r)continue;

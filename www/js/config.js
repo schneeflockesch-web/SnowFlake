@@ -39,6 +39,16 @@ const BALANCE_CONFIG = {
      tech — нужное открытие, eng — для начала нужен сапёр рядом, make — множитель добычи, hp — множитель прочности */
   exchange:{lot:100,rates:[null,{buy:150,sell:70},{buy:115,sell:95}]},
   chains:{
+    school:[
+      {name:'Школа',hp:1,sciX:1,gives:'немного науки'},
+      {name:'Училище',hp:1.25,cost:2,wood:90,time:30,tech:'inf1',sciX:1.7,xp:1,gives:'науки в 1,7 раза больше, новые бойцы и техника получают +1 опыта'},
+      {name:'Университет',hp:1.5,cost:3.5,wood:200,time:45,tech:'eco3',eng:true,sciX:2.5,xp:2,lead:.5,gives:'науки в 2,5 раза больше, +2 опыта новичкам, командиры: радиус офицеров +50%'}
+    ],
+    lab:[
+      {name:'НИИ',hp:1,sciX:1,gives:'наука'},
+      {name:'Научный центр',hp:1.25,cost:2,wood:120,time:35,tech:'eco2',sciX:1.5,gives:'науки в 1,5 раза больше'},
+      {name:'Академия наук',hp:1.5,cost:4,wood:260,time:50,tech:'eco4',eng:true,sciX:2.2,gives:'науки в 2,2 раза больше, открывает ветку «Академия» в дереве технологий'}
+    ],
     barracks:[
       {name:'Ледяные казармы',hp:1,gives:'набор пехоты'},
       {name:'Военный городок',hp:1.25,cost:2,wood:100,time:30,tech:'inf1',train:.2,cap:4,gives:'пехота набирается на 20% быстрее, лимит войск +4'},

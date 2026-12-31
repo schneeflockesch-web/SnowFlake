@@ -222,7 +222,7 @@ function produce(s,role,outpostIndex){
 }
 function spawnUnit(s,role,x,y){
   const st=unitStats(s,role);
-  const u={id:++G.uid,side:s,role,xp:C.units[role].type==='inf'?tv(s,'infXp')+chainBest(s,'barracks','xp'):0,x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
+  const u={id:++G.uid,side:s,role,xp:(C.units[role].type==='inf'?tv(s,'infXp')+chainBest(s,'barracks','xp'):0)+(role==='truck'?0:chainBest(s,'school','xp')),x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
   if(MAP&&!passable(u.x,u.y)){u.x=x;u.y=y;}
   if(C.units[role].cat==='sea'){const p=snapSea(x,y);u.x=p.x;u.y=p.y;}
   if(C.units[role].type==='air')u.fuel=C.air.fuel*tm(s,'airFuel');

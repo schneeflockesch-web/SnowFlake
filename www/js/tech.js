@@ -47,8 +47,8 @@ const lockText=n=>`Требуется технология «${n.name}»`;
 /* ---------- открытие узлов ---------- */
 function needText(s,n){
   if(!n.need)return '';
-  const [type,lv]=n.need;
-  return G.blds.some(b=>b.side===s&&b.type===type&&!b.ruined&&b.build<=0&&b.lv>=lv)?'':`постройте «${C.buildings[type].name}»${lv>1?' ур. '+lv:''}`;
+  const [type,lv,tier=0]=n.need;
+  return G.blds.some(b=>b.side===s&&b.type===type&&!b.ruined&&b.build<=0&&b.lv>=lv&&(b.tier||0)>=tier)?'':`постройте «${tier?C.chains[type][tier].name:C.buildings[type].name}»${lv>1?' ур. '+lv:''}`;
 }
 /* open — открыт, ready — можно исследовать сейчас, avail — не хватает науки, lock — нет пререквизитов */
 function nodeState(s,id){
@@ -83,8 +83,8 @@ function gainSci(s,v){
   G.sides[s].sci+=v*tm(s,'sciMul')*(s?TECH.science.ai[G.difficulty]:1);
 }
 const labRate=s=>{
-  const labs=G.blds.filter(b=>b.side===s&&b.type==='lab'&&!b.ruined&&b.build<=0).slice(0,TECH.science.maxLabs);
-  return labs.reduce((a,b)=>a+TECH.science.lab*growth(b.lv-1)*(1+bv(b,'eff')),0)*tm(s,'labOut');
+  const labs=G.blds.filter(b=>b.side===s&&b.type==='lab'&&!b.ruined&&b.build<=0).sort((a,b)=>(b.tier||0)-(a.tier||0)).slice(0,TECH.science.maxLabs);
+  return labs.reduce((a,b)=>a+TECH.science.lab*growth(b.lv-1)*(1+bv(b,'eff'))*(chainStep(b)?.sciX||1),0)*tm(s,'labOut');
 };
 const sciRate=s=>(TECH.science.passive+labRate(s))*tm(s,'sciMul')*(s?TECH.science.ai[G.difficulty]:1);
 function sciCapture(o,s){
@@ -154,7 +154,7 @@ function aiResearch(s){
     const n=NODES[id],st=nodeState(s,id);
     if(st==='open'||st==='lock')continue;
     /* открытия войск и башен ценнее процентов; дорогие узлы — позже; сид разводит двух ИИ по разным путям */
-    let v=w[n.branch]*(n.type==='unlock'?1.8:1)*(1+((G.seed+s*7+n.tier*3+n.branch.length*5)%5)*.08)/Math.pow(n.cost,.7);
+    let v=(w[n.branch]||6)*(n.type==='unlock'?1.8:1)*(1+((G.seed+s*7+n.tier*3+n.branch.length*5)%5)*.08)/Math.pow(n.cost,.7);
     if(n.branch==='sea'&&!G.blds.some(b=>b.side===s&&b.type==='port'))v*=.6;
     if(G.difficulty==='hard'&&['inf','veh','air'].includes(n.branch))v*=1.2;
     if(v>bs){bs=v;best=n;}

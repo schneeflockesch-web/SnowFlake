@@ -138,7 +138,7 @@ function ecoStep(dt){
       side.vehArms=1+mine.reduce((m,b)=>Math.max(m,chainStep(b)?.vehArms||0),0);
       const count=t=>mine.filter(b=>b.type===t).length;
       side.money+=marketSum(s)*.5;
-      side.sci+=Math.min(3,count('school'))*C.buildings.school.sci*.5;
+      side.sci+=mine.filter(b=>b.type==='school').map(b=>chainStep(b)?.sciX||1).sort((a,b)=>b-a).slice(0,3).reduce((a,x)=>a+x,0)*C.buildings.school.sci*.5;
       /* мастерские чинят технику рядом */
       for(const b of mine)if(b.type==='repair'){const d=C.buildings.repair,st=chainStep(b)||{fixX:1,reach:1};
         for(const u of G.units)if(u.side===s&&C.units[u.role].type!=='inf'&&u.hp<u.max&&Math.hypot(u.x-b.x,u.y-b.y)<d.radius*st.reach)u.hp=Math.min(u.max,u.hp+u.max*d.fix*st.fixX*.5*growth(b.lv-1));}
