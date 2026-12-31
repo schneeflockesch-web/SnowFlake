@@ -209,6 +209,7 @@ function extraStats(actions){
     setHtml(b,`${esc((G.squadNames[n]||'').slice(0,6)||String(n))}${k?`<i>${k}</i>`:''}`);b.classList.toggle('on',!!k);
   }
   $('bBox').classList.toggle('on',boxMode);
+  if(!sel.place&&!sel.rally&&!dropMode)cauldronActions(actions);
   if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
   else if(warOn()&&!sel.units.size&&!sel.place&&!sel.rally&&fields(0).length)actions.push(`<button data-act="drop">${ico('air')}Десант · ${dropCool(0)?Math.ceil(dropCool(0))+' с':SAB.drop.cost}</button>`);
   const eng=selEngineers();
@@ -221,7 +222,7 @@ function extraStats(actions){
     if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${ico('bridge')}${o.down?'Починить мост · '+engCost('fix'):'Взорвать мост · '+engCost('blow')}</button>`);
   }
 }
-function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;dropMode=false;EV.offer();}
+function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;dropMode=false;routeMode=false;EV.offer();}
 
 /* ---------- фазы: значок и подсказка «что сейчас можно» ---------- */
 const clockLeft=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
@@ -273,7 +274,34 @@ function convoyHtml(){
     const to=u.dest>=0?G.outposts[u.dest].name:'штаб',guards=G.units.filter(g=>g.guard===u.id).length;
     h+=`<button data-act="showu" data-id="${u.id}"><span>→ ${esc(to)}<i>груз ${u.cargo$} · прочность ${Math.round(100*u.hp/u.max)}%${guards?' · охрана '+guards:''}</i></span></button><button data-act="guard" data-id="${u.id}"><span>Дать охрану</span></button>`;
   }
+  const cv=convoyConf(0),mode={auto:'поровну: фронт и штаб',front:'всё на фронт',hq:'всё в штаб'}[cv.mode];
+  h+=`<button data-act="cvmode"><span>Приоритет груза<i>${mode}</i></span></button>
+  <button data-act="cvguard" class="${cv.guard?'on':''}"><span>Авто-охрана<i>${cv.guard?'включена: 2 бойца к грузовику':'выключена'}</i></span></button>
+  <button data-act="cvroute"><span>Маршрут<i>${cv.route<0?'напрямую':'через точку '+(cv.route+1)+' из '+cv.routes.length}</i></span></button>
+  <button data-act="cvpoint"><span>Новая точка маршрута<i>${routeMode?'нажмите на дорогу на карте':'хранится до 3 точек'}</i></span></button>
+  <button data-act="cvdecoy"><span>Ложный конвой<i>отвлекает засады</i></span><em>${C.winter.convoy.decoy}</em></button>
+  <button data-act="cvhunt"><span>Перехват<i>догнать замеченный вражеский грузовик</i></span></button>`;
   return h+'</div>';
+}
+let routeMode=false;
+ACTIONS.cvmode=()=>{const c=convoyConf(0);c.mode={auto:'front',front:'hq',hq:'auto'}[c.mode];autosave();refresh();};
+ACTIONS.cvguard=()=>{const c=convoyConf(0);c.guard=!c.guard;autosave();refresh();};
+ACTIONS.cvroute=()=>{const c=convoyConf(0);if(!c.routes.length){toast('Сначала задайте точку маршрута');return;}c.route=c.route+1>=c.routes.length?-1:c.route+1;autosave();refresh();};
+ACTIONS.cvpoint=()=>{routeMode=!routeMode;if(routeMode){sel.clear();toast('Нажмите на карту: через эту точку пойдут конвои');}refresh();};
+function routeTap(x,y){routeMode=false;const c=convoyConf(0),p=snapRoad(x,y);c.routes.push(p);if(c.routes.length>3)c.routes.shift();c.route=c.routes.length-1;toast(`Точка маршрута ${c.route+1} задана`);autosave();}
+ACTIONS.cvdecoy=()=>{if(!decoyConvoy(0))toast('Нужны припасы и хотя бы один свой объект');else{toast('Ложный конвой вышел');autosave();}refresh();};
+ACTIONS.cvhunt=()=>{const n=intercept(0,G.units.filter(u=>sel.units.has(u.id)&&fighter(u)));toast(n?`На перехват: ${n}`:'Вражеских грузовиков не видно или нет свободных бойцов');refresh();};
+ACTIONS.ksee=ds=>{const c=G.cauldrons?.[ds.i];if(c){cam.x=c.x;cam.y=c.y;clampCam();refresh();}};
+ACTIONS.kbreak=ds=>{const c=G.cauldrons?.[ds.i];if(c)breakout(0,c);autosave();refresh();};
+ACTIONS.kair=ds=>{const c=G.cauldrons?.[ds.i],why=airBridgeLock(0);if(why)toast(why[0].toUpperCase()+why.slice(1));else if(c)airBridge(0,c);autosave();refresh();};
+ACTIONS.krelief=ds=>{const c=G.cauldrons?.[ds.i];if(c)relief(0,c);autosave();refresh();};
+ACTIONS.kult=ds=>{const c=G.cauldrons?.[ds.i],why=c&&ultimatumLock(0,c);if(why)toast(why[0].toUpperCase()+why.slice(1));else if(c)ultimatum(0,c);autosave();refresh();};
+function cauldronActions(actions){
+  const list=G.cauldrons||[];
+  const own=list.findIndex(c=>c.side===0),foe=list.findIndex(c=>hostile(0,c.side)&&canSee(0,c.x,c.y));
+  if(own>=0){const c=list[own];actions.push(`<button data-act="ksee" data-i="${own}">⭕ Котёл: ${c.ids.length} · ${c.t} с · ${STAGE_NAME[cauldronStage(c)]}</button>`,
+    `<button data-act="kbreak" data-i="${own}">Прорыв</button>`,`<button data-act="krelief" data-i="${own}">Деблокада</button>`,`<button data-act="kair" data-i="${own}">${ico('air')}Воздушный мост · ${C.winter.pocket.bridge.money}</button>`);}
+  if(foe>=0){const c=list[foe];actions.push(`<button data-act="ksee" data-i="${foe}">⭕ Враг в котле: ${c.ids.length} · ${c.t} с</button>`,`<button data-act="kult" data-i="${foe}">Предложить сдаться</button>`);}
 }
 const unitById=id=>G.units.find(u=>u.id===+id);
 ACTIONS.showu=ds=>{const u=unitById(ds.id);if(!u)return;cam.x=u.x;cam.y=u.y;if(isOverview())cam.z=startZoom();clampCam();refresh();};

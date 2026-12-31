@@ -290,6 +290,7 @@ function tap(sx,sy){
   /* на обзорной карте тап без выбранных войск приближает это место */
   if(isOverview()&&!sel.units.size&&!sel.rally){cam.z=startZoom();cam.x=hit?hit.ref.x:x;cam.y=hit?hit.ref.y:y;clampCam();if(hit){sel.clear();sel.obj=hit;}refresh();return;}
   if(dropMode){dropTap(x,y);refresh();return;}
+  if(routeMode){routeTap(x,y);refresh();return;}
   if(sel.mode&&sel.units.size){modeTap(x,y,hit);refresh();return;}
   if(sel.place){const n=C.buildings[sel.place.type].size;sel.place.tx=Math.round(x-n/2);sel.place.ty=Math.round(y-n/2);refresh();return;}
   if(sel.rally){sel.rally.rally={x,y};sel.rally=null;toast('Точка сбора назначена');autosave();refresh();return;}

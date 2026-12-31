@@ -74,20 +74,60 @@ function convoys(dt){
     const p=snapRoad(o.x,o.y),u=spawnUnit(s,'truck',p.x,p.y);
     u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
     u.cargo$=Math.round(src.cargo*(s?diff().income:1)*tm(s,'truckCargo'));u.born=G.time;
-    o.n=(o.n||0)+1;u.dest=o.n%2?-1:frontPoint(s);
-    const to=destOf(u);order([u],to.x,to.y);makeTrain(u,o,to);
+    const cv=convoyConf(s);
+    o.n=(o.n||0)+1;u.dest=cv.mode==='hq'?-1:cv.mode==='front'?frontPoint(s):o.n%2?-1:frontPoint(s);
+    if(cv.route>=0&&cv.routes[cv.route])u.via={...cv.routes[cv.route]};
+    const to=destOf(u),go=u.via||to;order([u],go.x,go.y);makeTrain(u,o,to);
+    if(cv.guard)escortTruck(u);
   }
   for(let i=G.units.length-1;i>=0;i--){
     const u=G.units[i];if(u.role!=='truck'||u.hp<=0)continue;
     if(u.dest>=0&&G.outposts[u.dest].owner!==u.side){u.dest=-1;u.tx=null;}
     const to=destOf(u);
+    if(u.via&&Math.hypot(u.x-u.via.x,u.y-u.via.y)<4){delete u.via;order([u],to.x,to.y);}
+    if(u.decoy){if(Math.hypot(u.x-u.to.x,u.y-u.to.y)<5||G.time-u.born>90){G.units.splice(i,1);EV.changed();}else if(u.tx===null)order([u],u.to.x,u.to.y);continue;}
     if(Math.hypot(u.x-to.x,u.y-to.y)<(u.dest>=0?5:9)){
       if(u.dest>=0){to.stock=Math.min(C.front.max*tm(u.side,'delivery'),(to.stock||0)+C.front.delivery*tm(u.side,'delivery')*(u.train?SAB.train.cargo:1));G.sides[u.side].money+=u.cargo$*.5;}
       else G.sides[u.side].money+=u.cargo$;
       G.stats.convoys[u.side]++;G.units.splice(i,1);EV.changed();
     }
     else if(G.time-u.born>300){G.units.splice(i,1);EV.changed();}
-    else if(u.tx===null)order([u],to.x,to.y);
+    else if(u.tx===null){const go=u.via||to;order([u],go.x,go.y);}
+  }
+  huntStep();
+}
+const convoyConf=s=>G.sides[s].convoy||(G.sides[s].convoy={mode:'auto',guard:false,routes:[],route:-1});
+function escortTruck(t){
+  const near=G.units.filter(u=>u.side===t.side&&u.hp>0&&C.units[u.role].type==='inf'&&u.role!=='engineer'&&!u.guard&&!u.hunt&&!u.pocket&&!u.tgRef&&u.tx===null&&Math.hypot(u.x-t.x,u.y-t.y)<25)
+    .sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y)).slice(0,BALANCE_CONFIG.winter.convoy.guards);
+  if(near.length)guardTruck(t,near);
+}
+/* ложный конвой: пустой грузовик идёт в сторону противника и оттягивает на себя засады */
+function decoyConvoy(s){
+  const cost=BALANCE_CONFIG.winter.convoy.decoy,h=G.bases[s];
+  const own=G.outposts.filter(o=>o.owner===s).sort((a,b)=>Math.hypot(b.x-h.x,b.y-h.y)-Math.hypot(a.x-h.x,a.y-h.y));
+  if(!own.length||!pay(s,cost))return false;
+  const p=snapRoad(h.x,h.y),u=spawnUnit(s,'truck',p.x,p.y);u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
+  const to=own[Math.floor(Math.random()*Math.min(3,own.length))];
+  u.decoy=true;u.cargo$=0;u.dest=-1;u.to={x:to.x,y:to.y};u.born=G.time;order([u],to.x,to.y);EV.changed();return true;
+}
+/* перехват: назначенные бойцы преследуют замеченный вражеский грузовик */
+function intercept(s,units){
+  const trucks=G.units.filter(t=>t.role==='truck'&&t.hp>0&&hostile(s,t.side)&&canSee(s,t.x,t.y));
+  if(!trucks.length)return 0;
+  const h=G.bases[s],t=trucks.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
+  const list=units.length?units:G.units.filter(u=>u.side===s&&u.hp>0&&u.role!=='truck'&&u.role!=='engineer'&&canBoard(u)&&u.tx===null&&!u.tgRef&&!u.pocket)
+    .sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y)).slice(0,BALANCE_CONFIG.winter.convoy.hunters);
+  if(list.length){order(list,t.x,t.y);for(const u of list)u.hunt=t.id;}
+  return list.length;
+}
+function huntStep(){
+  if(G.time<(G.huntT||0))return;G.huntT=G.time+1;
+  for(const u of G.units){
+    if(!u.hunt)continue;
+    const t=G.units.find(t=>t.id===u.hunt&&t.hp>0);
+    if(!t||!canSee(u.side,t.x,t.y)){delete u.hunt;continue;}
+    if(!u.tgRef){const id=u.hunt;order([u],t.x,t.y);u.hunt=id;}
   }
 }
 

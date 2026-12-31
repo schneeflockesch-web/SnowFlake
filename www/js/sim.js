@@ -231,7 +231,7 @@ function spawnUnit(s,role,x,y){
 }
 function order(units,x,y){
   x=Math.max(0,Math.min(MW-1,x));y=Math.max(0,Math.min(MH-1,y));
-  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.focus;u.unloadAt=false;}
+  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.focus;u.unloadAt=false;}
   const n=units.length,road=roadSlots(x,y,units.filter(u=>roadbound(u.role)).length||1);let k=0;
   units.forEach((u,i)=>{
     if(naval(u.role)){const g=snapSea(x,y),p=snapSea(g.x+(i%3-1)*1.4,g.y+((i/3|0)%3)*1.4);u.tx=p.x;u.ty=p.y;u.gx=g.x;u.gy=g.y;u.chase=null;return;}
@@ -376,7 +376,8 @@ function damage(o,amount,bySide,by){
   if(o.hp<=0){
     o.hp=0;
     if(by&&by.role)by.xp=(by.xp||0)+1;
-    if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
+    if(o.role==='truck'&&o.decoy){if(!bySide)EV.toast('Грузовик оказался ложным');else if(!o.side)EV.toast('Враг клюнул на ложный конвой');}
+    else if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
     if(!bySide){relate(o.side,-.6);if(o.role)playerKill(o.side);}
     if(o.role){rescue(o);G.sides[bySide].money+=unitStats(o.side,o.role).cost*(C.economy.killShare+tv(bySide,'killShare'));gainSci(bySide,unitBase(o.side,o.role).cost*TECH.science.kill);G.stats.kills[bySide]++;G.stats.lost[o.side]++;EV.fx('boom',o.x,o.y,C.units[o.role].type==='inf'?.5:1.2);}
     else if(o.type){o.ruined=true;o.build=0;o.by=bySide;EV.fx('boom',o.x,o.y,2);EV.changed();}
@@ -440,7 +441,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
@@ -469,7 +470,7 @@ function step(dt){
     u.cd-=dt;
     if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range*(u.far?TAC.art.range:1)+.5){
       u.a=Math.atan2(tg.y-u.y,tg.x-u.x);
-      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*(u.ration>G.time?C.chain.rationDmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg'));}
+      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*pocketMul(u,'dmg')*(u.ration>G.time?C.chain.rationDmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg'));}
     } else if(focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<9&&!naval(u.role)){u.off=true;moveToward(u,st,focus.x,focus.y,dt,sm);
     } else if(u.tx!==null){
       if(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4){u.ax=u.x;u.ay=u.y;u.tx=u.ty=null;}

@@ -598,6 +598,18 @@ function drawFog(){
   }
   ctx.imageSmoothingEnabled=true;ctx.drawImage(fogCv,0,0,VW*VC,VH*VC);
 }
+/* кольца котлов и точки маршрутов конвоев */
+function drawCauldrons(){
+  for(const c of G.cauldrons||[]){
+    if(c.side!==0&&G.fog&&!canSee(0,c.x,c.y))continue;
+    const col=c.side===0?'#ff4d3d':'#ffd34d';
+    ctx.globalAlpha=.1+.05*Math.sin(R.t*4);circle(c.x,c.y,c.r+1,col);ctx.globalAlpha=1;
+    ctx.strokeStyle=col;ctx.lineWidth=.22;ctx.setLineDash([.7,.4]);ctx.lineDashOffset=-R.t;ctx.beginPath();ctx.arc(c.x,c.y,c.r+1,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;
+    if(cam.z>=10)text(`КОТЁЛ ${c.t} с`,c.x,c.y-c.r-1.6,.8);
+  }
+  const cv=G.sides[0].convoy;
+  if(cv)cv.routes.forEach((p,i)=>{ctx.globalAlpha=i===cv.route?1:.45;circle(p.x,p.y,.55,'#08182a');circle(p.x,p.y,.4,'#ffd34d');text(String(i+1),p.x,p.y+.22,.62);ctx.globalAlpha=1;});
+}
 function drawBuilding(b){
   const d=C.buildings[b.type],n=d.size;if(!onScreen(b.x,b.y,3))return;
   const col=sideColor(b.side),x=b.tx+.08,y=b.ty+.08,s=n-.16;
@@ -827,7 +839,7 @@ function drawWorld(dt,alpha){
     ctx.globalAlpha=1;
     for(const u of G.units)if(C.units[u.role].type!=='air'&&(u.x!==u.px||u.y!==u.py)&&Math.random()<dt*(C.units[u.role].type==='tank'?9:3)&&onScreen(u.x,u.y)&&!hidden(u)){const p=R.feet.get(),veh=C.units[u.role].type==='tank';p.k=veh?'tread':'';p.r=u.a;p.x=u.x+(veh?0:(Math.random()-.5)*.3);p.y=u.y+(veh?0:.2);p.t=veh?10:6;}
   }
-  drawTraces();G.outposts.forEach(drawSite);(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();
+  drawTraces();G.outposts.forEach(drawSite);(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();drawCauldrons();
   for(const o of G.outposts)if(o.owner>=0&&o.kind==='post'&&onScreen(o.x,o.y,4)){circle(o.x+1.5,o.y+1.1,.22,'#4a3a2e');flames(o.x+1.5,o.y+1.15,.28);}G.bases.forEach(drawBase);G.blds.forEach(drawBuilding);
   for(const u of G.units){
     drawUnit(u,alpha);

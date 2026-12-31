@@ -148,7 +148,10 @@ const BALANCE_CONFIG = {
   winter:{
     cold:{freeze:40,thaw:8,hurt:.004,floor:.35,wood:.015,warm:7,hq:14,speed:.75,dmg:.85},
     ice:{heavy:4,tank:3,light:1,column:8,near:1.8,wear:18,hole:1.6,freeze:150},
-    pocket:{every:2,depth:3,surrender:60,hp:.6,near:14,ransom:.5}
+    pocket:{every:2,depth:3,surrender:60,hp:.6,near:14,ransom:.5,
+      tired:30,agony:75,wear:.006,floor:.2,tiredSpeed:.85,tiredDmg:.85,group:14,
+      burst:{time:25,speed:1.25,dmg:1.15},bridge:{money:200,food:60,fuel:40,time:60,aa:9,heal:.004},relief:8,ultimatum:{chance:.5,cool:45}},
+    convoy:{decoy:40,guards:2,hunters:4}
   },
   /* инженерная война, десант и поезда (цены и время работ — в war.cost и war.time) */
   sab:{

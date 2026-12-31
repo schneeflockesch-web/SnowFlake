@@ -94,7 +94,7 @@ function isCut(s,x,y){
   return !!l&&i>=0&&!!l.open[i]&&!l.own[i];
 }
 function pocketStep(){
-  if(!warOn()){for(const o of G.outposts)o.cut=false;for(const u of G.units)u.pocket=0;return;}
+  if(!warOn()){for(const o of G.outposts)o.cut=false;for(const u of G.units)u.pocket=0;G.cauldrons=[];return;}
   updateLinks();
   for(const o of G.outposts){
     const cut=o.owner>=0&&!G.out[o.owner]&&isCut(o.owner,o.x,o.y);
@@ -104,15 +104,84 @@ function pocketStep(){
   for(const u of G.units){
     const d=C.units[u.role];if(u.hp<=0||d.type==='air'||d.cat==='sea'||u.role==='partisan'||u.role==='truck')continue;
     const owner=sectorOwner(u.x,u.y);
+    const P=WIN.pocket;
     if((owner===u.side||owner<0)&&isCut(u.side,u.x,u.y)){
-      u.pocket=(u.pocket||0)+WIN.pocket.every;u.dry=true;
-      if(u.pocket>WIN.pocket.surrender&&d.type==='inf'&&u.hp<u.max*WIN.pocket.hp)surrender(u);
-    } else u.pocket=0;
+      if(u.airlift>G.time){u.pocket=Math.max(1,u.pocket||1);u.dry=false;u.hp=Math.min(u.max,u.hp+u.max*P.bridge.heal*P.every);continue;}
+      u.pocket=(u.pocket||0)+P.every;u.dry=true;
+      if(u.pocket>P.agony&&d.type==='inf'&&u.hp>u.max*P.floor)u.hp=Math.max(u.max*P.floor,u.hp-u.max*P.wear*P.every);
+      if(u.pocket>P.surrender&&d.type==='inf'&&u.hp<u.max*P.hp)surrender(u);
+    } else {if(u.pocket>P.tired)u.xp=(u.xp||0)+1;u.pocket=0;} /* кто вырвался из долгого окружения, набрался опыта */
   }
+  findCauldrons();
 }
-function surrender(u){
-  let by=-1,best=1e9;
-  for(const v of G.units)if(v.hp>0&&hostile(u.side,v.side)){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<best){best=d;by=v.side;}}
+/* ---------- котлы: окружённые группами, с таймером и действиями ---------- */
+function findCauldrons(){
+  const P=WIN.pocket,list=[];
+  for(const u of G.units){
+    if(u.hp<=0||!(u.pocket>0))continue;
+    let c=list.find(c=>c.side===u.side&&Math.hypot(c.x-u.x,c.y-u.y)<P.group);
+    if(!c)list.push(c={side:u.side,x:u.x,y:u.y,ids:[],t:0,r:2});
+    c.ids.push(u.id);c.x+=(u.x-c.x)/c.ids.length;c.y+=(u.y-c.y)/c.ids.length;c.t=Math.max(c.t,u.pocket);
+    c.r=Math.max(c.r,Math.hypot(c.x-u.x,c.y-u.y)+2);
+  }
+  const old=G.cauldrons||[];
+  for(const c of list){
+    const was=old.find(o=>o.side===c.side&&Math.hypot(o.x-c.x,o.y-c.y)<P.group);
+    c.burstT=was?.burstT||0;
+    if(!was&&c.side===0){EV.toast(`Котёл: окружено бойцов — ${c.ids.length}`);alertAt(c.x,c.y,'Наши в котле');}
+    else if(!was&&canSee(0,c.x,c.y)&&hostile(0,c.side))EV.toast('Враг в котле');
+    /* ИИ пробивается сам, когда начинается истощение */
+    if(c.side>0&&c.t>=P.tired&&G.time>c.burstT){c.burstT=G.time+30;breakout(c.side,c);}
+  }
+  G.cauldrons=list;
+}
+const pocketMul=(u,k)=>u.burst>G.time?WIN.pocket.burst[k]:u.pocket>WIN.pocket.tired?WIN.pocket[k==='speed'?'tiredSpeed':'tiredDmg']:1;
+const cauldronStage=c=>c.t>=WIN.pocket.agony?2:c.t>=WIN.pocket.tired?1:0;
+const STAGE_NAME=['окружены','истощение','агония'];
+const cauldronUnits=c=>G.units.filter(u=>u.hp>0&&c.ids.includes(u.id));
+function breakout(s,c){
+  const units=cauldronUnits(c);if(!units.length)return 0;
+  const safe=[G.bases[s],...G.outposts.filter(o=>o.owner===s&&!o.cut)].sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+  order(units,safe.x,safe.y);
+  for(const u of units)u.burst=G.time+WIN.pocket.burst.time;
+  if(s===0)EV.toast('Идём на прорыв: быстрее и злее на 25 секунд');return units.length;
+}
+function airBridgeLock(s){
+  const B=WIN.pocket.bridge,r=resOf(s);
+  if(!fields(s).length)return 'нужен аэродром';
+  if(G.sides[s].money<B.money||r.food<B.food||r.fuel<B.fuel)return `нужно ${B.money} припасов, ${B.food} еды, ${B.fuel} топлива`;
+  return '';
+}
+function airBridge(s,c){
+  if(airBridgeLock(s))return false;
+  const B=WIN.pocket.bridge,aa=dropAA(s,c.x,c.y),time=B.time*(aa?.5:1);
+  if(!pay(s,B.money))return false;takeRes(s,{food:B.food,fuel:B.fuel});
+  for(const u of cauldronUnits(c)){u.airlift=G.time+time;u.dry=false;}
+  if(s===0)EV.toast(aa?`Воздушный мост: мешают зенитки, хватит на ${time} с`:`Воздушный мост на ${time} с`);return true;
+}
+function relief(s,c){
+  const free=G.units.filter(u=>u.side===s&&u.hp>0&&u.role!=='truck'&&u.role!=='engineer'&&!u.pocket&&!u.tgRef&&u.tx===null&&canBoard(u))
+    .sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y)).slice(0,WIN.pocket.relief);
+  if(free.length)order(free,c.x,c.y);
+  if(s===0)EV.toast(free.length?`Деблокада: вышли ${free.length}`:'Нет свободных войск для деблокады');return free.length;
+}
+function ultimatumLock(s,c){
+  if(!hostile(s,c.side))return 'это не враг';
+  if(cauldronStage(c)<1)return 'ещё не истощены';
+  if(!G.units.some(u=>u.side===s&&u.hp>0&&Math.hypot(u.x-c.x,u.y-c.y)<c.r+WIN.pocket.near))return 'подведите войска к котлу';
+  if(G.time<(G.sides[s].ultT||0))return 'парламентёр ещё не вернулся';
+  return '';
+}
+function ultimatum(s,c){
+  if(ultimatumLock(s,c))return 0;
+  const U=WIN.pocket.ultimatum;G.sides[s].ultT=G.time+U.cool;
+  let n=0;
+  for(const u of cauldronUnits(c))if(C.units[u.role].type==='inf'&&Math.random()<U.chance*(cauldronStage(c)===2?1.6:1)){surrender(u,s);n++;}
+  if(s===0)EV.toast(n?`Капитуляция: сдались ${n}`:'Котёл отверг ультиматум');return n;
+}
+function surrender(u,forced){
+  let by=forced??-1,best=forced===undefined?1e9:0;
+  if(forced===undefined)for(const v of G.units)if(v.hp>0&&hostile(u.side,v.side)){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<best){best=d;by=v.side;}}
   if(by<0||best>WIN.pocket.near)return;
   u.hp=0;G.stats.lost[u.side]++;(G.stats.prisoners??=[0,0,0])[by]++;
   G.sides[by].money+=Math.round(unitStats(u.side,u.role).cost*WIN.pocket.ransom);
