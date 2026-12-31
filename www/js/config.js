@@ -183,6 +183,8 @@ const BALANCE_CONFIG = {
   /* население: забастовки и саботаж при низком доверии */
   unrest:{strikeAt:30,strike:45,cool:150,sabotageAt:15,damage:.25,steal:120},
   recon:{cost:100,cool:45,auto:150,press:6},
+  /* линия фронта 10.0: давление на участках, прорывы, резерв и приказы участку */
+  frontline:{min:150,edge:1.2,rise:2,riseMax:6,fall:4,after:30,breach:30,near:9,dmg:1.2,speed:1.15,slow:.8,push:1.1,pushTime:45,reserveAt:40},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},

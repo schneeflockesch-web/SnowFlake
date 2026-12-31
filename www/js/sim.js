@@ -372,6 +372,7 @@ function damage(o,amount,bySide,by){
   } else if(o.type)amount*=1-bv(o,'armor');
   else if(!o.base)amount*=(1-sv(o,'walls'))*(1-tv(o.owner,'siteArmor'));
   else amount*=hqShield();
+  amount*=frontDmg(o,bySide)*(by?.push>G.time?C.frontline.push:1);
   underAttack(o);
   o.hp-=amount; o.hit=G.time;
   if(o.hp<=0){
@@ -402,7 +403,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -443,7 +444,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){

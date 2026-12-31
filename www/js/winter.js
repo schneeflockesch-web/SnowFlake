@@ -134,7 +134,7 @@ function pocketStep(){
   updateLinks();
   for(const o of G.outposts){
     const cut=o.owner>=0&&!G.out[o.owner]&&isCut(o.owner,o.x,o.y);
-    if(cut&&!o.cut&&o.owner===0){EV.toast(`${siteTitle(o)} отрезан от штаба: ни дохода, ни подвоза`);alertAt(o.x,o.y,'Объект отрезан');}
+    if(cut&&!o.cut&&o.owner===0){EV.toast(`Отрезано от штаба: ${siteTitle(o)} — ни дохода, ни подвоза`);alertAt(o.x,o.y,'Объект отрезан');}
     o.cut=cut;if(cut)o.stock=0;
   }
   for(const u of G.units){

@@ -78,7 +78,7 @@ function catalog(){
     h+='<div class="col"><small class="mute">Исследования действуют на всю армию, уровни не ограничены</small>';
     for(const [k,r] of Object.entries(C.research)){const l=rlv(0,k),a=rmul(0,k);s.research[k]=l+1;const b=rmul(0,k);s.research[k]=l;
       h+=upBtn(`data-res="${k}"`,`${r.name} · ур. ${l}`,k==='income'?`+${num(r.per*Math.pow(l,C.upgrade.growthPower))} → +${num(r.per*Math.pow(l+1,C.upgrade.growthPower))} в секунду`:`+${Math.round((a-1)*100)}% → +${Math.round((b-1)*100)}%`,researchCost(0,k),m);}
-    h+=`</div>${reportHtml()}${convoyHtml()}<div class="col"><button data-act="army"><span>Выбрать всю армию</span></button><button data-act="guide"><span>Справочник: кто против кого</span></button></div>`;
+    h+=`</div>${frontHtml()}${reportHtml()}${convoyHtml()}<div class="col"><button data-act="army"><span>Выбрать всю армию</span></button><button data-act="guide"><span>Справочник: кто против кого</span></button></div>`;
   }
   return h;
 }
@@ -107,11 +107,13 @@ function details(){
     h+=`<h3>${r.capital?'Столица':k.name} «${r.name}»</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr></table>
     ${settled(r)&&r.owner===0?`<div>Жителей: ${r.pop||0} · доверие <b>${Math.round(trustOf(r,0))}</b> — ${moodWord(trustOf(r,0))}</div>`:''}<div class="mute">Захват: войска в круге без врагов, ${C.capture.time} с.${r.owner===0&&inf?' Пока объект выбран, новая пехота выходит здесь.':''}${r.owner===0&&r.kind==='factory'?' Пока завод выбран, новая техника выходит здесь.':''}${r.down?'<br><b class="bad">Мост взорван: переправы нет.</b>':''}</div>`;
     if(r.kind==='bridge')btns+=`<button data-act="sendeng"><span>${r.down?'🔧 Починить':'💥 Взорвать'}<i>послать сапёра</i></span><em>${engCost(r.down?'fix':'blow')}</em></button>`;
+    if(r.owner===0)btns+=sectorBtns(r);
     if(r.owner===0&&settled(r))btns+=villageBtns(r);
     if(r.owner===0){btns+=upBtn('data-act="fort"','Улучшить',k.gun?'доход и гарнизон':'доход и лечение',fortCost(r),m);
       if(r.kind!=='spring'&&r.kind!=='bridge')btns+=`<button data-act="trainhere"><span>${inf?'Нанять пехоту здесь':'Выпускать технику здесь'}</span></button>`;}
   } else if(o.kind==='base'){
     h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr>${hqShield()<1?`<tr><td>Прикрытие</td><td>урон ×${hqShield()} до решающей стадии</td></tr>`:''}</table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
+    if(!r.side)btns+=sectorBtns(r);
     if(r.side)btns+=`<button data-act="opendip"><span>🤝 Переговоры</span></button>`;
   } else {
     h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.hero?`<b>★ ${heroOf(r)?.name}</b> · ${heroTrait(r).name}: ${heroTrait(r).desc}<br>`:''}${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;

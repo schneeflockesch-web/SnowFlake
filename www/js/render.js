@@ -361,7 +361,21 @@ function drawTerritory(over){
     ctx.globalAlpha=s>=0?.7:.34;ctx.strokeStyle=s>=0?sideColor(s):'#2f3d44';
     ctx.lineWidth=Math.max(s>=0?.26:.14,(s>=0?2.2:1)/cam.z);ctx.stroke(t.edge);
   });
+  /* линия фронта поверх границ */
+  if(warOn()){
+    ctx.globalAlpha=.85;ctx.strokeStyle='#d8402f';ctx.lineWidth=Math.max(.42,3.4/cam.z);ctx.beginPath();
+    for(const l of frontEdges())if(Math.abs(l.x1-cam.x)<hw+3&&Math.abs(l.y1-cam.y)<hh+3){ctx.moveTo(l.x1,l.y1);ctx.lineTo(l.x2,l.y2);}
+    ctx.stroke();
+  }
   ctx.globalAlpha=1;ctx.lineCap='butt';
+}
+function drawPressure(){
+  if(cam.z<9)return;
+  for(const i in G.press||{}){
+    const p=G.press[i],c=sectorSite(+i);if(p<8||(G.fog&&sectorSide(+i)!==0&&!canSee(0,c.x,c.y)))continue;
+    const w=5,y=c.y+4.2;rect(c.x-w/2,y,w,.55,'rgba(12,20,28,.6)');rect(c.x-w/2,y,w*p/100,.55,sectorSide(+i)===0?'#ff5a47':'#ffd34d');
+  }
+  for(const i in G.breach||{})if(G.breach[i].until>G.time){const c=sectorSite(+i);text('ПРОРЫВ',c.x,c.y+5.6,.9);}
 }
 const OVCOL=['#dbe5ec','#a79a8c','#a8cfe0','#36708f','#7a8794','#7f9d97','#eef5fa','#77634d','#77706c','#7d8a74','#3d3f45','#6fb3d6','#a8997f'];
 function paintOverview(){
@@ -842,7 +856,7 @@ function drawWorld(dt,alpha){
     ctx.globalAlpha=1;
     for(const u of G.units)if(C.units[u.role].type!=='air'&&(u.x!==u.px||u.y!==u.py)&&Math.random()<dt*(C.units[u.role].type==='tank'?9:3)&&onScreen(u.x,u.y)&&!hidden(u)){const p=R.feet.get(),veh=C.units[u.role].type==='tank';p.k=veh?'tread':'';p.r=u.a;p.x=u.x+(veh?0:(Math.random()-.5)*.3);p.y=u.y+(veh?0:.2);p.t=veh?10:6;}
   }
-  drawTraces();G.outposts.forEach(drawSite);(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();drawCauldrons();
+  drawTraces();G.outposts.forEach(drawSite);(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();drawPressure();drawCauldrons();
   for(const o of G.outposts)if(o.owner>=0&&o.kind==='post'&&onScreen(o.x,o.y,4)){circle(o.x+1.5,o.y+1.1,.22,'#4a3a2e');flames(o.x+1.5,o.y+1.15,.28);}G.bases.forEach(drawBase);G.blds.forEach(drawBuilding);
   for(const u of G.units){
     drawUnit(u,alpha);

@@ -211,6 +211,8 @@ function extraStats(actions){
   $('bBox').classList.toggle('on',boxMode);
   if(!sel.place&&!sel.rally&&!dropMode)cauldronActions(actions);
   warActions(actions);
+  const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&!['truck','engineer'].includes(u.role));
+  if(army.length&&warOn()&&!sel.place&&!sel.rally)actions.push(`<button data-act="reserve" class="${army.every(u=>u.reserve)?'on':''}">${army.every(u=>u.reserve)?'Убрать из резерва':'В резерв'}</button>`);
   if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
   else if(warOn()&&!sel.units.size&&!sel.place&&!sel.rally&&fields(0).length)actions.push(`<button data-act="drop">${ico('air')}Десант · ${dropCool(0)?Math.ceil(dropCool(0))+' с':SAB.drop.cost}</button>`);
   const eng=selEngineers();
@@ -281,6 +283,25 @@ function reportHtml(){
   const why=reportLock();
   return `<div class="col"><small><b>Разведка</b></small><button data-act="report" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
     +(G.reports||[]).slice(0,3).map(r=>`<small class="mute">${r.t/60|0}-я минута<br>${r.lines.map(esc).join('<br>')}</small>`).join('')+'</div>';
+}
+ACTIONS.reserve=()=>{
+  const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&!['truck','engineer'].includes(u.role)),on=!army.every(u=>u.reserve);
+  for(const u of army){if(on)u.reserve=true;else{delete u.reserve;delete u.rh;}}
+  toast(on?'Резерв: бойцы сами пойдут туда, где фронт прогибается':'Бойцы выведены из резерва');autosave();refresh();
+};
+ACTIONS.sord=ds=>{const why=sectorOrder(+ds.i,ds.k);toast(why?why[0].toUpperCase()+why.slice(1):{hold:'Участок держит оборону',attack:'Участок наступает',withdraw:'Участок отходит в тыл'}[ds.k]);autosave();refresh();};
+ACTIONS.fsee=ds=>{const c=sectorSite(+ds.i);cam.x=c.x;cam.y=c.y;clampCam();refresh();};
+function sectorBtns(site){
+  if(!warOn())return '';const i=[...G.bases,...G.outposts].indexOf(site);if(i<0||sectorSide(i)!==0)return '';
+  const n=sectorUnits(i).length,p=Math.round(G.press?.[i]||0);
+  return `<small class="mute">Участок: бойцов ${n}, давление ${p}%</small>`+[['hold','Держать участок','стоять и не преследовать'],['attack','Наступать с участка','на ближайшего врага, урон +10%'],['withdraw','Отойти в тыл','к своему объекту за фронтом']]
+    .map(([k,a,h])=>`<button data-act="sord" data-i="${i}" data-k="${k}" ${n?'':'disabled'}><span>${a}<i>${h}</i></span></button>`).join('');
+}
+function frontHtml(){
+  const front=warOn()?frontSectors(0).sort((a,b)=>(G.press?.[b]||0)-(G.press?.[a]||0)):[];
+  const res=G.units.filter(u=>u.side===0&&u.reserve).length;
+  return `<div class="col"><small><b>Фронт</b><br><span class="mute">участков ${front.length} · в резерве ${res}</span></small>`
+    +front.slice(0,5).map(i=>`<button data-act="fsee" data-i="${i}"><span>${sectorSite(i).name||'Ваш штаб'}<i>давление ${Math.round(G.press?.[i]||0)}% · бойцов ${sectorUnits(i).length}</i></span></button>`).join('')+'</div>';
 }
 ACTIONS.breakpact=()=>{breakPact();autosave();refresh();};
 
