@@ -57,6 +57,28 @@ function chainStepUp(b){
   if(b.side===0)EV.toast(`Готово: ${bldName(b)}`);
   EV.changed(true);
 }
+/* оружейные: прибавка к урону и предел растут со ступенью */
+function armsBonus(mine){
+  const sum=mine.filter(b=>b.type==='ammo').reduce((a,b)=>a+C.buildings.ammo.arms*growth(b.lv-1)*(chainStep(b)?.armsX||1),0);
+  const cap=C.res.armsMax+mine.reduce((m,b)=>b.type==='ammo'?Math.max(m,chainStep(b)?.armsCap||0):m,0);
+  return 1+Math.min(cap,sum);
+}
+/* лазарет: часть павших пехотинцев эвакуируют, и через время они возвращаются в строй */
+function rescue(u){
+  if(u.hero||C.units[u.role].type!=='inf')return false;
+  let best=null,st=null;
+  for(const b of G.blds){const s=chainStep(b);if(b.type==='hospital'&&b.side===u.side&&s?.save&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<s.saveR&&(!st||s.save>st.save)){best=b;st=s;}}
+  if(!best||Math.random()>=st.save)return false;
+  (G.wounded??=[]).push({s:u.side,role:u.role,xp:(u.xp||0)+(st.vet||0),at:best.id,t:G.time+CHAIN.recover});return true;
+}
+function woundedStep(){
+  for(let i=(G.wounded?.length||0)-1;i>=0;i--){
+    const w=G.wounded[i];if(G.time<w.t)continue;G.wounded.splice(i,1);
+    const b=G.blds.find(b=>b.id===w.at&&b.side===w.s&&!b.ruined);if(!b)continue;
+    const p=snapRoad(b.x,b.y),u=spawnUnit(w.s,w.role,p.x,p.y);u.xp=w.xp;
+    if(w.s===0)EV.toast('Боец вернулся из лазарета');EV.changed();
+  }
+}
 /* каждый шаг боя: перестройка идёт (старая ступень продолжает работать), хабы кормят и заправляют */
 function chainTick(dt,factor){
   for(const b of G.blds){
@@ -66,6 +88,15 @@ function chainTick(dt,factor){
   }
 }
 function chainAura(){
+  woundedStep();
+  /* полевой ремонт: техника вне боя чинится где угодно */
+  for(const s of SIDES){const f=chainBest(s,'repair','field');if(!f)continue;
+    for(const u of G.units)if(u.side===s&&u.hp>0&&u.hp<u.max&&C.units[u.role].type!=='inf'&&G.time-(u.hit||-99)>CHAIN.fieldIdle)u.hp=Math.min(u.max,u.hp+u.max*f*.5);}
+  for(const b of G.blds){
+    const st=chainStep(b);if(!st?.upHp||b.ruined||b.build>0)continue;
+    const r=C.buildings.repair.radius*st.reach;
+    for(const u of G.units)if(u.side===b.side&&u.hp>0&&!u.mod&&C.units[u.role].type!=='inf'&&Math.hypot(u.x-b.x,u.y-b.y)<r){u.mod=1+st.upHp;u.max*=u.mod;u.hp*=u.mod;}
+  }
   for(const b of G.blds){
     const st=chainStep(b);if(!st?.radius||b.ruined||b.build>0)continue;
     for(const u of G.units){
@@ -103,14 +134,14 @@ function ecoStep(dt){
       const hungry=r.food<=0&&use.food>make.food,dry=r.fuel<=0&&use.fuel>make.fuel;
       if(s===0){if(hungry&&!side.hungry)EV.toast('Еда кончилась: пехота бьёт слабее. Стройте фермы');if(dry&&!side.noFuel)EV.toast('Топливо кончилось: техника еле ползёт. Стройте нефтебазы');}
       side.hungry=hungry;side.noFuel=dry;
-      const arms=mine.filter(b=>b.type==='ammo').reduce((a,b)=>a+C.buildings.ammo.arms*growth(b.lv-1),0);
-      side.arms=1+Math.min(C.res.armsMax,arms);
+      side.arms=armsBonus(mine);
+      side.vehArms=1+mine.reduce((m,b)=>Math.max(m,chainStep(b)?.vehArms||0),0);
       const count=t=>mine.filter(b=>b.type===t).length;
       side.money+=marketSum(s)*.5;
       side.sci+=Math.min(3,count('school'))*C.buildings.school.sci*.5;
       /* мастерские чинят технику рядом */
-      for(const b of mine)if(b.type==='repair'){const d=C.buildings.repair;
-        for(const u of G.units)if(u.side===s&&C.units[u.role].type!=='inf'&&u.hp<u.max&&Math.hypot(u.x-b.x,u.y-b.y)<d.radius)u.hp=Math.min(u.max,u.hp+u.max*d.fix*.5*growth(b.lv-1));}
+      for(const b of mine)if(b.type==='repair'){const d=C.buildings.repair,st=chainStep(b)||{fixX:1,reach:1};
+        for(const u of G.units)if(u.side===s&&C.units[u.role].type!=='inf'&&u.hp<u.max&&Math.hypot(u.x-b.x,u.y-b.y)<d.radius*st.reach)u.hp=Math.min(u.max,u.hp+u.max*d.fix*st.fixX*.5*growth(b.lv-1));}
     }
   }
   /* горящая нефтебаза взрывается и задевает всех рядом */

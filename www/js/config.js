@@ -39,6 +39,26 @@ const BALANCE_CONFIG = {
      tech — нужное открытие, eng — для начала нужен сапёр рядом, make — множитель добычи, hp — множитель прочности */
   exchange:{lot:100,rates:[null,{buy:150,sell:70},{buy:115,sell:95}]},
   chains:{
+    barracks:[
+      {name:'Ледяные казармы',hp:1,gives:'набор пехоты'},
+      {name:'Военный городок',hp:1.25,cost:2,wood:100,time:30,tech:'inf1',train:.2,cap:4,gives:'пехота набирается на 20% быстрее, лимит войск +4'},
+      {name:'Военная академия',hp:1.5,cost:4,wood:220,time:45,tech:'inf4',eng:true,train:.4,cap:8,xp:2,gives:'набор быстрее на 40%, лимит +8, новая пехота выходит опытной'}
+    ],
+    ammo:[
+      {name:'Оружейный склад',hp:1,armsX:1,gives:'урон пехоты и башен'},
+      {name:'Арсенал',hp:1.25,cost:1.8,wood:110,time:30,tech:'eco2',armsX:1.5,armsCap:.06,gives:'боеприпасы: прибавка к урону в 1,5 раза больше, предел выше'},
+      {name:'Военный комбинат',hp:1.5,cost:3,wood:220,time:45,tech:'eco3',eng:true,armsX:2,armsCap:.12,vehArms:.08,heavy:true,gives:'прибавка вдвое больше, урон техники +8%, тяжёлые танки с завода ур. 2'}
+    ],
+    repair:[
+      {name:'Ремонтная мастерская',hp:1,fixX:1,reach:1,gives:'чинит технику рядом'},
+      {name:'Ремонтный завод',hp:1.25,cost:1.8,wood:100,time:30,tech:'veh2b',fixX:1.7,reach:1.3,field:.004,gives:'ремонт быстрее в 1,7 раза и дальше; полевой ремонт: техника вне боя чинится везде'},
+      {name:'Ремонтный комплекс',hp:1.5,cost:3,wood:200,time:45,tech:'eco3',eng:true,fixX:2.5,reach:1.6,field:.006,upHp:.12,gives:'ремонт в 2,5 раза быстрее; модернизация: техника, заехавшая в зону, навсегда получает +12% прочности'}
+    ],
+    hospital:[
+      {name:'Полевой госпиталь',hp:1,healX:1,reach:1,gives:'лечит раненых рядом'},
+      {name:'Лазарет',hp:1.25,cost:2,wood:90,time:25,tech:'inf2',healX:1.6,reach:1.3,save:.25,saveR:18,gives:'лечит быстрее и дальше; 25% павших поблизости бойцов возвращаются из лазарета'},
+      {name:'Медицинский центр',hp:1.5,cost:3.5,wood:200,time:40,tech:'inf3',eng:true,healX:2.4,reach:1.6,save:.45,saveR:36,vet:1,gives:'лечит в 2,4 раза быстрее; возвращаются 45% павших и набираются опыта'}
+    ],
     warehouse:[
       {name:'Снежный склад',hp:1,gives:'снабжение и зона стройки'},
       {name:'Логистический центр',hp:1.25,cost:2,wood:100,time:25,tech:'log1',stock:1.5,reach:1.3,trucks:2,gives:'запас снабжения в 1,5 раза больше, радиус +30%, ещё 2 грузовика'},
@@ -70,7 +90,7 @@ const BALANCE_CONFIG = {
       {name:'Деревокомплекс',make:2.4,hp:1.5,cost:4,wood:180,time:40,tech:'eco3',eng:true,speed:.25,engCut:.4,gives:'дерева в 2,4 раза больше, стройка быстрее на 25%, понтоны и ремонт мостов дешевле на 40%'}
     ]
   },
-  chain:{engRange:5,ration:40,fueled:45,fuelSpeed:1.1,rationDmg:1.1},
+  chain:{engRange:5,recover:40,fieldIdle:8,ration:40,fueled:45,fuelSpeed:1.1,rationDmg:1.1},
   res:{start:{food:300,fuel:200,wood:350},base:{food:1,fuel:.8,wood:1},
     sites:{village:{food:.45},town:{food:.45},mine:{fuel:.45},factory:{fuel:.45},post:{wood:.3}},
     eat:.07,burn:.16,unitFood:.4,unitFuel:.3,airFuel:.35,bldWood:.45,forestBonus:1.7,armsMax:.24},
@@ -209,7 +229,7 @@ const BALANCE_CONFIG = {
     farm:     {name:'Ферма',            desc:'Даёт еду для пехоты.', cost:120,build:8, hp:350, size:2,supply:0,group:'eco',noWood:true,make:{food:2}},
     sawmill:  {name:'Лесоповал',        desc:'Даёт дерево для стройки. У леса — в 1,7 раза больше.', cost:120,build:8, hp:400, size:2,supply:1,group:'eco',noWood:true,make:{wood:1.8}},
     oil:      {name:'Нефтебаза',        desc:'Топливо для техники, флота и авиации. При разрушении взрывается!', cost:180,build:9, hp:450, size:2,supply:1,group:'eco',noWood:true,make:{fuel:1.8},blast:120},
-    ammo:     {name:'Оружейный завод',  desc:'ВПК: +8% урона пехоте и башням (до +24%).', cost:260,build:12,hp:550, size:2,supply:3,group:'eco',arms:.08},
+    ammo:     {name:'Оружейный склад',  desc:'ВПК: +8% урона пехоте и башням (до +24%).', cost:260,build:12,hp:550, size:2,supply:3,group:'eco',arms:.08},
     repair:   {name:'Ремонтная мастерская',desc:'ВПК: чинит технику рядом.', cost:220,build:10,hp:550, size:2,supply:2,group:'eco',fix:.02,radius:7},
     market:   {name:'Рынок',            desc:'Мирный объект: +3 припаса в секунду.', cost:150,build:8, hp:350, size:2,supply:0,group:'eco',noWood:true,income:3},
     school:   {name:'Школа',            desc:'Мирный объект: немного науки (считаются до 3).', cost:160,build:9, hp:400, size:2,supply:1,group:'eco',sci:.15},

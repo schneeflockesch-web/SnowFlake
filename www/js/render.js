@@ -850,7 +850,7 @@ function drawSelection(){
   const sight=u=>sightOf(u,u.side===0&&isNight()?Math.min(1,k+tv(0,'nightSight')):k);
   if(showSight){for(const u of G.units)if(u.side===0&&onScreen(u.x,u.y,30))ring(u.x,u.y,sight(u),'#9fd4f266');for(const o of G.outposts)if(o.owner===0&&onScreen(o.x,o.y,14))ring(o.x,o.y,11*k,'#9fd4f266');}
   else if(sel.units.size===1){const u=G.units.find(o=>sel.units.has(o.id));if(u)ring(u.x,u.y,sight(u),'#9fd4f2aa');}
-  if(sel.obj?.kind==='bld'){const r=sel.obj.ref,st=chainStep(r);if(st?.radius){ctx.strokeStyle='#ffd978';ctx.lineWidth=.14;ctx.setLineDash([.6,.45]);ctx.beginPath();ctx.arc(r.x,r.y,st.radius,0,7);ctx.stroke();ctx.setLineDash([]);}}
+  if(sel.obj?.kind==='bld'){const r=sel.obj.ref,st=chainStep(r);const rr=st?.radius||(r.type==='hospital'||r.type==='repair'?C.buildings[r.type].radius*(st?.reach||1):0);if(rr){ctx.strokeStyle='#ffd978';ctx.lineWidth=.14;ctx.setLineDash([.6,.45]);ctx.beginPath();ctx.arc(r.x,r.y,rr,0,7);ctx.stroke();ctx.setLineDash([]);}}
   for(const s of sel.objects()){const r=Math.max(s.r||1.2,10/cam.z);ctx.strokeStyle='#ffd978';ctx.lineWidth=thin*1.6;ctx.strokeRect(s.x-r,s.y-r,2*r,2*r);
     if(s.range){ctx.strokeStyle='#ffffff99';ctx.lineWidth=thin;ctx.beginPath();ctx.arc(s.x,s.y,s.range,0,7);ctx.stroke();}}
   if(sel.units.size){ctx.strokeStyle='#ffd978cc';ctx.lineWidth=thin;for(const u of G.units)if(sel.units.has(u.id)&&u.tx!==null){ctx.beginPath();ctx.arc(u.tx,u.ty,Math.max(.18,2/cam.z),0,7);ctx.stroke();}}

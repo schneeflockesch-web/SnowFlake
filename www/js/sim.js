@@ -32,7 +32,7 @@ function calcStats(s,role){
   const side=G.sides[s];
   return {
     hp: b.hp*growth(ulv(s,role,'hp'))*mod(s,'hp')*(role==='tank'?mod(s,'tankHp'):1)*(role==='heavy'?mod(s,'tankHp')*mod(s,'heavyHp'):1)*rmul(s,'hp')*aiHp(s)*t('Hp'),
-    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg')*(inf?(side.arms||1)*(side.hungry?.85:1):1),
+    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg')*(inf?(side.arms||1)*(side.hungry?.85:1):b.type!=='inf'&&cat==='veh'?side.vehArms||1:1),
     rate: b.rate*(1+C.upgrade.rateMax*soft(ulv(s,role,'rate')))*mod(s,'rate')*rmul(s,'rate'),
     range: b.range*(1+C.upgrade.rangeMax*soft(ulv(s,role,'range')))*mod(s,'range')*rmul(s,'range')*t('Range'),
     speed: b.speed*mod(s,'speed')*rmul(s,'speed')*t('Speed')*(!inf&&side.noFuel?.7:1),
@@ -199,7 +199,7 @@ const fortHp=o=>C.outpost.hp*C.sites[o.kind].hp*growth(o.lv-1)*tm(o.owner,'siteH
 const owned=(s,kind)=>G.outposts.reduce((a,o)=>a+(o.owner===s&&o.kind===kind?1:0),0);
 /* где выходят новые войска: пехота — аванпост или город, техника — захваченный завод */
 const canRally=(o,role)=>C.units[role].type==='inf'?o.kind==='post'||o.kind==='town'||o.kind==='village':C.units[role].cat==='veh'&&o.kind==='factory';
-function rescale(s){for(const u of G.units)if(u.side===s){const hp=unitStats(s,u.role).hp,k=u.hp/u.max;u.max=hp;u.hp=hp*k;}}
+function rescale(s){for(const u of G.units)if(u.side===s){const hp=unitStats(s,u.role).hp*(u.mod||1),k=u.hp/u.max;u.max=hp;u.hp=hp*k;}}
 
 /* что мешает произвести юнита: пустая строка — можно */
 function canProduce(s,role){
@@ -207,7 +207,7 @@ function canProduce(s,role){
   const u=C.units[role], have=ready(s).filter(b=>b.type===u.from), lv=Math.max(0,...have.map(b=>b.lv));
   const port=ready(s).some(b=>b.type==='port');
   if(!lv)return 'нужна постройка: '+C.buildings[u.from].name;
-  if(lv<u.need&&!(role==='heavy'&&port&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
+  if(lv<u.need&&!(role==='heavy'&&(port||chainBest(s,'ammo','heavy'))&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
   const q=G.sides[s].queue, count=units_of(s).filter(x=>x.role!=='truck').length+q.length;
   if(count>=Math.min(economy(s).pop,C.limits.unitsPerSide+tv(s,'unitCap')))return 'достигнут лимит войск';
   const no=lacks(s,unitRes(s,role));if(no.length)return 'не хватает: '+no.map(k=>RES[k].name).join(', ');
@@ -222,7 +222,7 @@ function produce(s,role,outpostIndex){
 }
 function spawnUnit(s,role,x,y){
   const st=unitStats(s,role);
-  const u={id:++G.uid,side:s,role,xp:C.units[role].type==='inf'?tv(s,'infXp'):0,x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
+  const u={id:++G.uid,side:s,role,xp:C.units[role].type==='inf'?tv(s,'infXp')+chainBest(s,'barracks','xp'):0,x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
   if(MAP&&!passable(u.x,u.y)){u.x=x;u.y=y;}
   if(C.units[role].cat==='sea'){const p=snapSea(x,y);u.x=p.x;u.y=p.y;}
   if(C.units[role].type==='air')u.fuel=C.air.fuel*tm(s,'airFuel');
@@ -377,7 +377,7 @@ function damage(o,amount,bySide,by){
     if(by&&by.role)by.xp=(by.xp||0)+1;
     if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
     if(!bySide){relate(o.side,-.6);if(o.role)playerKill(o.side);}
-    if(o.role){G.sides[bySide].money+=unitStats(o.side,o.role).cost*(C.economy.killShare+tv(bySide,'killShare'));gainSci(bySide,unitBase(o.side,o.role).cost*TECH.science.kill);G.stats.kills[bySide]++;G.stats.lost[o.side]++;EV.fx('boom',o.x,o.y,C.units[o.role].type==='inf'?.5:1.2);}
+    if(o.role){rescue(o);G.sides[bySide].money+=unitStats(o.side,o.role).cost*(C.economy.killShare+tv(bySide,'killShare'));gainSci(bySide,unitBase(o.side,o.role).cost*TECH.science.kill);G.stats.kills[bySide]++;G.stats.lost[o.side]++;EV.fx('boom',o.x,o.y,C.units[o.role].type==='inf'?.5:1.2);}
     else if(o.type){o.ruined=true;o.build=0;o.by=bySide;EV.fx('boom',o.x,o.y,2);EV.changed();}
     else{EV.fx('boom',o.x,o.y,2);if(o.base)o.by=bySide;}
   }
@@ -422,7 +422,7 @@ function step(dt){
       const plants=ready(s).filter(b=>b.type===from);
       busy[from]=(busy[from]||0)+1;
       if(!plants.length||busy[from]>plants.length)continue;
-      q.left-=dt*speed*growth((plants[busy[from]-1].lv-1)*.5)*works(plants[busy[from]-1]);
+      q.left-=dt*speed*(from==='barracks'?1+chainBest(s,'barracks','train'):1)*growth((plants[busy[from]-1].lv-1)*.5)*works(plants[busy[from]-1]);
       if(q.left<=0){
         const p=plants[busy[from]-1], o=q.at>=0&&G.outposts[q.at]?.owner===s?G.outposts[q.at]:null;
         const u=spawnUnit(s,q.role,o?o.x:p.x,o?o.y+1:p.y+(C.units[q.role].type==='air'?0:1.5));
@@ -486,7 +486,7 @@ function step(dt){
     if(b.build>0){const eng=G.units.some(u=>u.side===b.side&&u.role==='engineer'&&Math.hypot(u.x-b.x,u.y-b.y)<5);b.build-=dt*eco[b.side].factor*(eng?2*rmul(b.side,'works'):1)*tm(b.side,'buildSpeed')*buildRate(b.side);if(b.build<=0){b.build=0;EV.changed(true);}continue;}
     if(G.time-(b.hit||0)>6)b.hp=Math.min(st.hp,b.hp+st.hp*(.01+bv(b,'regen')+tv(b.side,'bldRegen'))*dt);
     else if(bup(b,'regen'))b.hp=Math.min(st.hp,b.hp+st.hp*bv(b,'regen')*.4*dt);
-    if(d.heal)near(b.x,b.y,d.radius*(1+bv(b,'radius')),o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*st.eff*tm(b.side,'healMul')*dt);});
+    if(d.heal)near(b.x,b.y,d.radius*(chainStep(b)?.reach||1)*(1+bv(b,'radius')),o=>{if(o.role&&o.hp>0&&o.side===b.side&&C.units[o.role].type==='inf')o.hp=Math.min(o.max,o.hp+d.heal*(chainStep(b)?.healX||1)*st.eff*tm(b.side,'healMul')*dt);});
     if(d.tower&&(b.cd-=dt)<=0){
       const reach=st.range*(inBlizzard(b.x,b.y)?C.weather.range:1),tg=findTarget(b,b.side,st.w,st.w==='art'?reach*TAC.art.range:reach,reach);
       if(tg){b.cd=1/st.rate;b.a=Math.atan2(tg.y-b.y,tg.x-b.x);const k=.5+.5*eco[b.side].factor;shoot(b,b.side,st,tg,k);if(Math.random()<bv(b,'barrel')+tv(b.side,'twBarrel'))shoot(b,b.side,st,tg,k);}else b.cd=.3;
