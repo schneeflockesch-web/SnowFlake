@@ -578,6 +578,7 @@ function drawTraces(){
     oval2(m.x,m.y+.08,.34,.22,'#00000040');circle(m.x,m.y,.24,'#3f4a32');circle(m.x,m.y,.1,sideColor(m.s));
     for(let k=0;k<4;k++){const a=k*1.571+.78;seg(m.x+Math.cos(a)*.22,m.y+Math.sin(a)*.22,m.x+Math.cos(a)*.36,m.y+Math.sin(a)*.36,'#2b3222',.07);}
   }
+  for(const t of G.trenches)if(t.lv>1){oval2(t.x,t.y+.1,1.9,1.45,'#5b4a38aa');for(let i=0;i<10;i++){const a=i*.628;oval2(t.x+Math.cos(a)*1.7,t.y+Math.sin(a)*1.3,.3,.18,t.lv>2?'#7d858c':'#9a8c66');}if(t.lv>2){rect(t.x-.6,t.y-1.5,1.2,.5,'#6e4f33');rect(t.x-.7,t.y-1.62,1.4,.18,'#f7fbff');}}
   for(const t of G.trenches){
     if(!onScreen(t.x,t.y,3))continue;
     oval2(t.x,t.y+.1,1.55,1.05,'#6d5a44');oval2(t.x,t.y,1.2,.75,'#3d3125');oval2(t.x,t.y+.12,1.0,.52,'#57462f');

@@ -38,6 +38,9 @@ function aiThink(s){
   if(grow&&units.length>=6&&side.money>=chainCost(grow)*1.3)startChain(grow);
   for(const k of R_KEYS)if(res[k]<60&&xchRate(s)&&side.money>xchRate(s).buy*3)exchange(s,k,1);
   aiEngineers(s);
+  /* артиллерия ИИ бьёт по разведанным скоплениям */
+  if(warOn()){const guns=G.units.filter(u=>u.side===s&&hasShells(u)&&u.shells>=4&&!u.barrage&&!u.tgRef&&u.tx===null);
+    for(const g of guns){const foe=G.units.find(u=>hostile(s,u.side)&&C.units[u.role].type==='inf'&&canSee(s,u.x,u.y)&&Math.hypot(u.x-g.x,u.y-g.y)<unitStats(s,g.role).range*TAC.art.range);if(foe)barrage([g],foe.x,foe.y);}}
   /* 2. производство: подбор под состав противника */
   const enemy=G.units.filter(u=>hostile(s,u.side)&&canSee(s,u.x,u.y));
   const tanks=enemy.filter(u=>C.units[u.role].type==='tank').length, air=enemy.some(u=>C.units[u.role].type==='air');

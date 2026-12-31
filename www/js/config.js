@@ -172,6 +172,11 @@ const BALANCE_CONFIG = {
   war:{nightSight:0.65, convoyEvery:45, maxTrucks:6, cargo:{mine:150,factory:90,plant:70},
     cost:{dig:60,blow:120,fix:180,mine:50,wire:40,pontoon:250,sab:120}, time:{dig:6,blow:7,fix:11,mine:4,wire:5,pontoon:14,sab:6}, bridgeReach:7.5, maxTrenches:40, bridgeHp:1500, dry:{dmg:0.75,speed:0.85},
     dipStart:150, dipPause:180, pactTime:200, trade:300},
+  /* артиллерия: запас снарядов, вспышка для контрбатарейного огня, огневой налёт */
+  arty:{shells:10,refill:5,depot:3,flash:6,barrage:4},
+  trench:{mul:[.5,.38,.28],names:['окоп','укрепление','блиндаж']},
+  seasons:{days:2,list:[{name:'Морозы',cold:1,ice:1,storm:1},{name:'Лютая зима',cold:1.5,ice:1.4,storm:.7},{name:'Оттепель',cold:.5,ice:.65,storm:1.4}]},
+  events:{first:150,every:170,time:45,list:{snow:{name:'Снегопад: войска на 10% медленнее',speed:.9},clear:{name:'Ясный день: обзор +20%',sight:1.2},frost:{name:'Трескучий мороз: коченеют вдвое быстрее',cold:2},aid:{name:'Гуманитарный обоз помогает отстающему',money:200,food:120}}},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},

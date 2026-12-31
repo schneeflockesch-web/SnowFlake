@@ -8,7 +8,7 @@ const hostile=(a,b)=>a!==b&&a>=0&&b>=0&&warOn()&&!allied(a,b);
 /* ---------- разведка: сетка видимости для каждой стороны ---------- */
 /* дальность обзора юнита; k — ночной множитель этой стороны */
 const sightOf=(u,k)=>{const s=u.side,d=C.units[u.role];
-  return (d.sight+2)*(1+tv(s,'sight')+tv(s,d.cat+'Sight')+(u.role==='recon'?tv(s,'reconSight'):0)+(d.type==='air'?chainBest(s,'airfield','airSight'):0))*(d.type==='air'?Math.max(.85,k):k)*(inBlizzard(u.x,u.y)?.7:1);};
+  return eventMul('sight')*(d.sight+2)*(1+tv(s,'sight')+tv(s,d.cat+'Sight')+(u.role==='recon'?tv(s,'reconSight'):0)+(d.type==='air'?chainBest(s,'airfield','airSight'):0))*(d.type==='air'?Math.max(.85,k):k)*(inBlizzard(u.x,u.y)?.7:1);};
 const VC=4;let VW=0,VH=0;
 const sizeVision=()=>{VW=Math.ceil(MW/VC);VH=Math.ceil(MH/VC);};onSize.push(sizeVision);sizeVision();
 function updateVision(){
@@ -50,7 +50,8 @@ function underAttack(o){
 /* ---------- ветераны ---------- */
 const rankOf=u=>{const x=u.xp||0;return x>=10?3:x>=5?2:x>=2?1:0;};
 const RANKS=['новобранец','опытный','ветеран','элита'];
-const inTrench=o=>G.trenches.some(t=>Math.abs(t.x-o.x)<1.8&&Math.abs(t.y-o.y)<1.8);
+const trenchMul=t=>BALANCE_CONFIG.trench.mul[(t.lv||1)-1];
+const inTrench=o=>G.trenches.find(t=>Math.abs(t.x-o.x)<1.8&&Math.abs(t.y-o.y)<1.8);
 
 /* ---------- конвои: рудники и заводы снабжения отправляют грузовики ---------- */
 const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&!o.cut&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)})),
@@ -165,7 +166,7 @@ function canWork(u,k,o){
   if(k==='blow'&&!warOn())return 'взрывать можно только во время войны';
   if(G.sides[u.side].money<engCost(k,u.side))return 'не хватает припасов';
   if(SABO[k])return canSabo(u,k);
-  if(k==='dig'){if(G.trenches.length>=WAR.maxTrenches+tv(u.side,'trenchMax'))return 'окопов слишком много';if(G.trenches.some(t=>Math.hypot(t.x-u.x,t.y-u.y)<2.5))return 'здесь уже есть окоп';}
+  if(k==='dig'){const t=G.trenches.find(t=>Math.hypot(t.x-u.x,t.y-u.y)<2.5);if(t){if((t.lv||1)>=3)return 'блиндаж уже достроен';}else if(G.trenches.length>=WAR.maxTrenches+tv(u.side,'trenchMax'))return 'окопов слишком много';}
   else if(!o||o.kind!=='bridge'||(k==='blow'?!!o.down:!o.down&&!(o.dhp<bridgeMax(o))))return 'нечего делать';
   return '';
 }
@@ -181,7 +182,7 @@ function engineerStep(u,dt){
   if(SABO[j.k])return saboStep(u,dt);
   if(j.k==='dig'){
     if((j.t+=dt)<workTime(u,'dig'))return;
-    if(!canWork(u,'dig')){G.sides[u.side].money-=engCost('dig',u.side);G.trenches.push({x:u.x,y:u.y});EV.changed();}
+    if(!canWork(u,'dig')){G.sides[u.side].money-=engCost('dig',u.side);const t=G.trenches.find(t=>Math.hypot(t.x-u.x,t.y-u.y)<2.5);if(t){t.lv=(t.lv||1)+1;if(u.side===0)EV.toast(`Окоп усилен: ${BALANCE_CONFIG.trench.names[t.lv-1]}`);}else G.trenches.push({x:u.x,y:u.y,lv:1});EV.changed();}
     u.job=null;return;
   }
   const o=G.outposts[j.i];

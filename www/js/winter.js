@@ -1,6 +1,42 @@
 'use strict';
 /* Зима и снабжение: мороз и костры, тонкий лёд под техникой, отрезанные объекты и котлы. Без DOM. */
 const WIN=BALANCE_CONFIG.winter;
+/* ---------- сезоны и события ---------- */
+const seasonNo=()=>Math.floor(((G.day||1)-1)/BALANCE_CONFIG.seasons.days)%BALANCE_CONFIG.seasons.list.length;
+const season=()=>BALANCE_CONFIG.seasons.list[seasonNo()];
+const eventNow=()=>G.event&&G.time<G.event.until?BALANCE_CONFIG.events.list[G.event.k]:null;
+const eventMul=k=>eventNow()?.[k]||1;
+function eventStep(){
+  const E=BALANCE_CONFIG.events,n=seasonNo();
+  if(G.season===undefined)G.season=n;else if(G.season!==n){G.season=n;EV.toast(`Сменился сезон: ${season().name}`);}
+  if(G.time<(G.eventNext??=E.first))return;
+  G.eventNext=G.time+E.every;
+  const keys=Object.keys(E.list),k=keys[Math.floor(Math.random()*keys.length)],d=E.list[k];
+  G.event={k,until:G.time+E.time};EV.toast(d.name);
+  if(k==='aid'){const alive=SIDES.filter(s=>!G.out[s]).sort((a,b)=>G.outposts.filter(o=>o.owner===a).length-G.outposts.filter(o=>o.owner===b).length);
+    const s=alive[0];G.sides[s].money+=d.money;resOf(s).food+=d.food;}
+}
+/* ---------- артиллерия ---------- */
+const hasShells=u=>C.units[u.role].w==='art'&&C.units[u.role].type!=='air';
+function shellStep(u,dt){
+  const A=BALANCE_CONFIG.arty;u.shells??=A.shells;
+  if(u.shells>=A.shells||u.dry||G.time-(u.fired||-99)<3)return;
+  const depot=G.blds.some(b=>b.side===u.side&&(b.type==='ammo'||b.type==='warehouse')&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<10);
+  u.shells=Math.min(A.shells,u.shells+dt/A.refill*(depot?A.depot:1));
+}
+function barrage(units,x,y){
+  let n=0;
+  for(const u of units)if(hasShells(u)){u.barrage={x,y,n:BALANCE_CONFIG.arty.barrage};u.tx=u.ty=null;n++;}
+  return n;
+}
+/* ---------- шаблон сапёра: окоп, проволока и мины по очереди ---------- */
+function fortify(u){u.plan=['dig','wire','mine'];u.job=null;u.tx=u.ty=null;planStep(u);}
+function planStep(u){
+  if(!u.plan?.length||u.job||u.tx!==null)return;
+  const plan=u.plan,k=plan.shift(),why=canWork(u,k);
+  if(why){if(u.side===0)EV.toast(`Опорный пункт: пропущено — ${why}`);}else assignWork(u,k);
+  u.plan=plan.length?plan:undefined;
+}
 /* ---------- мороз ---------- */
 const coldTime=()=>isNight();
 function warmSpot(u){
@@ -20,7 +56,7 @@ function coldStep(){
     u.fire=false;
     let warm=cold&&warmSpot(u);
     if(cold&&!warm&&u.tx===null&&!u.chase&&res[u.side].wood>=WIN.cold.wood){res[u.side].wood-=WIN.cold.wood;warm=u.fire=true;}
-    if(cold&&!warm)u.cold=Math.min(1,(u.cold||0)+(u.role==='ski'||u.role==='partisan'?.5:1)*(u.ration>G.time?.5:1)/WIN.cold.freeze);
+    if(cold&&!warm)u.cold=Math.min(1,(u.cold||0)+(u.role==='ski'||u.role==='partisan'?.5:1)*(u.ration>G.time?.5:1)*season().cold*eventMul('cold')/WIN.cold.freeze);
     else u.cold=Math.max(0,(u.cold||0)-1/WIN.cold.thaw);
     if(frozen(u)&&u.hp>u.max*WIN.cold.floor)u.hp=Math.max(u.max*WIN.cold.floor,u.hp-u.max*WIN.cold.hurt);
   }
@@ -62,7 +98,7 @@ function iceStep(){
     const cell=idx(u.x|0,u.y|0);
     if(u.cell===cell)continue;u.cell=cell;
     let w=(G.ice??=[]).find(w=>w.i===cell);if(!w)G.ice.push(w={i:cell,v:0});
-    if((w.v+=iceWeight(u))>=WIN.ice.wear)breakIce(u.x,u.y);
+    if((w.v+=iceWeight(u))>=WIN.ice.wear*season().ice)breakIce(u.x,u.y);
   }
 }
 /* ---------- снабжение по дорогам и котлы ---------- */

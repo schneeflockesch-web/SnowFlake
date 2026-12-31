@@ -210,10 +210,12 @@ function extraStats(actions){
   }
   $('bBox').classList.toggle('on',boxMode);
   if(!sel.place&&!sel.rally&&!dropMode)cauldronActions(actions);
+  warActions(actions);
   if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
   else if(warOn()&&!sel.units.size&&!sel.place&&!sel.rally&&fields(0).length)actions.push(`<button data-act="drop">${ico('air')}Десант · ${dropCool(0)?Math.ceil(dropCool(0))+' с':SAB.drop.cost}</button>`);
   const eng=selEngineers();
   if(eng.length&&!sel.place&&!sel.rally){
+    actions.push(`<button data-act="strong">${ico('dig')}Опорный пункт</button>`);
     actions.push(`<button data-act="dig">${ico('dig')}Окоп · ${engCost('dig')}</button>`);
     actions.push(`<button data-act="mine">${ico('dig')}Мина · ${engCost('mine')}</button>`,`<button data-act="wire">${ico('dig')}Проволока · ${engCost('wire')}</button>`);
     if(pontoonPlan(eng[0]))actions.push(`<button data-act="pontoon">${ico('bridge')}Понтон · ${engCost('pontoon')}</button>`);
@@ -222,7 +224,7 @@ function extraStats(actions){
     if(o&&Math.hypot(o.x-eng[0].x,o.y-eng[0].y)<18)actions.push(`<button data-act="bridge">${ico('bridge')}${o.down?'Починить мост · '+engCost('fix'):'Взорвать мост · '+engCost('blow')}</button>`);
   }
 }
-function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;dropMode=false;routeMode=false;EV.offer();}
+function extraReset(){sel.clear();hideAlert();held.clear();drag=null;showBox();boxMode=false;dropMode=false;routeMode=false;barrageMode=false;EV.offer();}
 
 /* ---------- фазы: значок и подсказка «что сейчас можно» ---------- */
 const clockLeft=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
@@ -302,6 +304,16 @@ function cauldronActions(actions){
   if(own>=0){const c=list[own];actions.push(`<button data-act="ksee" data-i="${own}">⭕ Котёл: ${c.ids.length} · ${c.t} с · ${STAGE_NAME[cauldronStage(c)]}</button>`,
     `<button data-act="kbreak" data-i="${own}">Прорыв</button>`,`<button data-act="krelief" data-i="${own}">Деблокада</button>`,`<button data-act="kair" data-i="${own}">${ico('air')}Воздушный мост · ${C.winter.pocket.bridge.money}</button>`);}
   if(foe>=0){const c=list[foe];actions.push(`<button data-act="ksee" data-i="${foe}">⭕ Враг в котле: ${c.ids.length} · ${c.t} с</button>`,`<button data-act="kult" data-i="${foe}">Предложить сдаться</button>`);}
+}
+let barrageMode=false;
+const selArt=()=>G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&hasShells(u));
+ACTIONS.barr=()=>{barrageMode=!barrageMode;if(barrageMode)toast('Нажмите на карту: куда вести огневой налёт');refresh();};
+function barrageTap(x,y){barrageMode=false;const n=barrage(selArt(),x,y);toast(n?`Огневой налёт: орудий ${n}. Бьют, если точка в дальности`:'Выберите артиллерию');}
+ACTIONS.strong=()=>{for(const u of selEngineers())fortify(u);toast('Сапёры строят опорный пункт: окоп, проволока, мина');autosave();refresh();};
+function warActions(actions){
+  const art=selArt();
+  if(art.length)actions.push(`<button data-act="barr" class="${barrageMode?'on':''}">Огневой налёт · снаряды ${Math.floor(art.reduce((a,u)=>a+(u.shells??C.arty.shells),0))}</button>`);
+  const ev=eventNow();if(ev)actions.push(`<span>❄ ${ev.name.split(':')[0]} · ${Math.ceil(G.event.until-G.time)} с · сезон: ${season().name}</span>`);
 }
 const unitById=id=>G.units.find(u=>u.id===+id);
 ACTIONS.showu=ds=>{const u=unitById(ds.id);if(!u)return;cam.x=u.x;cam.y=u.y;if(isOverview())cam.z=startZoom();clampCam();refresh();};

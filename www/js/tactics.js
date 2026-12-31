@@ -28,7 +28,7 @@ const pinned=u=>(u.sup||0)>=TAC.sup.pin;
 function suppress(o,amount,src){
   if(!o.role||o.hp<=0||C.units[o.role].type!=='inf')return;
   if(o.aura>G.time)amount*=.5;
-  if(inTrench(o))amount*=.5;
+  if(inTrench(o))amount*=trenchMul(inTrench(o));
   o.sup=Math.min(1,(o.sup||0)+amount*(1-.2*rankOf(o)));
   if(o.sup<TAC.sup.panic||o.hp>o.max*TAC.sup.panicHp||o.hold||o.patrol||o.escort||o.board||o.guard||o.job||o.aura>G.time||G.time<(o.panicT||0)||inTrench(o)||!src)return;
   o.panicT=G.time+TAC.sup.panicCool;
@@ -39,6 +39,7 @@ function suppress(o,amount,src){
 const supOf=(src,w)=>src&&(src.role==='mg'||src.type==='tmg')?TAC.sup.mg:w==='mg'?TAC.sup.bullet:TAC.sup[w]||0;
 /* артиллерия: видит ли цель кто-то из разведчиков стороны */
 function spotted(side,o){
+  if(o.flash>G.time)return true; /* стрелявшая батарея выдаёт себя вспышками */
   if(MAP.spotT!==G.time){MAP.spotT=G.time;MAP.spot=SIDES.map(()=>[]);for(const u of G.units)if(u.hp>0&&TAC.art.spotters.includes(u.role))MAP.spot[u.side].push(u);}
   return MAP.spot[side].some(u=>Math.hypot(u.x-o.x,u.y-o.y)<=C.units[u.role].sight+TAC.art.sight);
 }
