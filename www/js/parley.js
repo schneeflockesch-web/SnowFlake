@@ -28,7 +28,7 @@ function endFriend(s,why,byPlayer){
 }
 /* игрок ударил по тому, кому обещал не вредить */
 function playerHarmed(s,what){
-  if(!s)return;const m=talkOf(s);
+  if(!s)return;guardBroken(s,what);const m=talkOf(s);
   if(m.hold>G.time){m.hold=0;}
   if(!m.pledge)return;
   m.pledge=null;relate(s,-25);grudge(s,0,10);remember(s,`игрок нарушил обещание не нападать: ${what}`);
@@ -39,6 +39,7 @@ let parleyT=0;
 function parleyStep(dt){
   if((parleyT-=dt)>0)return;parleyT=1;
   G.friend??=[false,false,false];
+  guardStep();jointStep();intelStep();
   for(const s of [1,2]){
     if(G.out[s]){G.friend[s]=false;continue;}
     const m=G.ai[s];
@@ -171,4 +172,126 @@ function parleyParse(s,text,raw){
   const j=JSON.parse(raw.match(/\{[\s\S]*\}/)[0]);
   if(typeof j.reply!=='string'||!j.reply.trim())throw new Error('пустой ответ');
   return commit(s,text,j.intent,j.agree===true,j.delta,j.reply.trim().slice(0,400));
+}
+
+/* ---------- дипломатия 9.2 ---------- */
+const DIP=()=>C.diplo;
+const dipT=s=>((G.dipAct??={})[s]??={});
+const resName=k=>({money:'припасов',food:'еды',fuel:'топлива',wood:'дерева'})[k];
+const haveOf=(s,k)=>k==='money'?G.sides[s].money:resOf(s)[k];
+function give(s,k,n){if(k==='money')G.sides[s].money+=n;else resOf(s)[k]+=n;}
+/* чем теплее отношения, тем щедрее курс */
+const dealGet=(s,i)=>Math.round(DIP().deals[i][3]*(1+Math.max(-50,Math.min(60,G.rel[s]))/200));
+function dealLock(s,i){
+  const [a,n,b]=DIP().deals[i];
+  if(G.out[s])return 'сторона выбыла';
+  if(hostile(0,s)&&G.rel[s]<-10)return 'с врагом не торгуют';
+  if(G.time<(dipT(s).trade||0))return 'обоз ещё в пути';
+  if(haveOf(0,a)<n)return `не хватает: ${resName(a)}`;
+  if(haveOf(s,b)<dealGet(s,i))return `у них нет: ${resName(b)}`;
+  return '';
+}
+function deal(s,i){
+  if(dealLock(s,i))return false;const [a,n,b]=DIP().deals[i],m=dealGet(s,i);
+  give(0,a,-n);give(s,a,n);give(s,b,-m);give(0,b,m);dipT(s).trade=G.time+DIP().tradeCool;relate(s,2);
+  EV.toast(`Обмен: −${n} ${resName(a)}, +${m} ${resName(b)}`);return true;
+}
+function giftLock(s){return G.out[s]?'сторона выбыла':G.time<(dipT(s).gift||0)?'подарок уже отправлен':resOf(0).food<DIP().gift.food?`нужно ${DIP().gift.food} еды`:'';}
+function giftAid(s){
+  if(giftLock(s))return false;const g=DIP().gift;
+  resOf(0).food-=g.food;resOf(s).food+=g.food;relate(s,g.rel);cmdOf(s).anger[0]=Math.max(0,cmdOf(s).anger[0]-4);
+  dipT(s).gift=G.time+g.cool;remember(s,'игрок прислал продовольствие');announce(s,'Продовольствие получено. Такое не забывается.');return true;
+}
+/* гарантия: они не нападают на вас, а вы вступаетесь за них против третьей стороны */
+function guardLock(s){
+  return G.out[s]?'сторона выбыла':G.guar?'гарантия уже выдана':!warOn()?'только во время войны':G.rel[s]<-20?'вам не поверят':G.sides[0].money<DIP().guard.money?`нужно ${DIP().guard.money} припасов`:'';
+}
+function guarantee(s){
+  if(guardLock(s))return false;const g=DIP().guard,m=talkOf(s);
+  G.sides[0].money-=g.money;relate(s,g.rel);m.hold=G.time+g.time;m.op=null;
+  G.guar={s,until:G.time+g.time,owners:G.outposts.map(o=>o.owner),called:false};
+  remember(s,'игрок выдал гарантию безопасности');note(s,'plan',`Гарантия безопасности: ${cmdName(s)} не нападает на вас ${g.time/60|0} мин.`);
+  announce(s,'Гарантия принята. Пока вы держите слово, мои орудия на вас не смотрят.');return true;
+}
+function guardStep(){
+  const g=G.guar;if(!g)return;const t=third(g.s);
+  if(G.out[g.s]){G.guar=null;return;}
+  if(t&&!g.called&&G.outposts.some((o,i)=>g.owners[i]===g.s&&o.owner===t)){
+    g.called=true;relate(t,-30);grudge(t,0,8);relate(g.s,8);
+    if(G.pact&&[G.pact.a,G.pact.b].includes(t)&&[G.pact.a,G.pact.b].includes(0))G.pact=null;
+    EV.toast(`${fac(t).name} напали на вашего подопечного: гарантия вступила в силу`);
+    announce(t,'Вы вступились за них? Значит, вы теперь и мой противник.');
+  }
+  if(G.time>=g.until){relate(g.s,5);remember(g.s,'игрок соблюдал гарантию');EV.toast('Срок гарантии истёк');G.guar=null;}
+}
+function guardBroken(s,what){
+  if(G.guar?.s!==s)return;G.guar=null;talkOf(s).hold=0;relate(s,-40);relate(s===1?2:1,-10);grudge(s,0,14);
+  remember(s,`игрок нарушил гарантию: ${what}`);announce(s,'Вы дали гарантию и ударили в спину.');
+}
+/* требование дани с позиции силы */
+function demandLock(s){
+  if(G.out[s])return 'сторона выбыла';if(!warOn())return 'только во время войны';if(friends(s)||G.guar?.s===s)return 'с друзьями так не говорят';
+  if(G.time<(dipT(s).demand||0))return 'недавно уже требовали';
+  return strength(0)<strength(s)*DIP().demand.need?`нужен перевес сил ${String(DIP().demand.need).replace('.',',')}×`:'';
+}
+function demandTribute(s){
+  if(demandLock(s))return false;const d=DIP().demand,m=talkOf(s);dipT(s).demand=G.time+d.cool;
+  const trapped=(G.cauldrons||[]).some(c=>c.side===s),need=d.accept[cmdOf(s).type]-(trapped?.4:0);
+  if(strength(0)>=strength(s)*need){
+    const sum=Math.floor(Math.min(d.tribute,Math.max(0,G.sides[s].money)));
+    G.sides[s].money-=sum;G.sides[0].money+=sum;m.hold=G.time+d.hold;m.op=null;relate(s,-10);
+    remember(s,'игрок выбил из меня дань');announce(s,`Берите ${sum} припасов и дайте передышку.`);return 'paid';
+  }
+  relate(s,-15);grudge(s,0,6);remember(s,'игрок требовал дань, я отказал');announce(s,'Дань? Приходите и возьмите.');return 'refused';
+}
+/* совместная операция против третьей стороны */
+function jointSite(s){
+  const t=third(s);if(!t)return null;const a=G.bases[0],b=G.bases[s],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  return G.outposts.filter(o=>o.owner===t&&o.kind!=='bridge').sort((p,q)=>Math.hypot(p.x-x,p.y-y)-Math.hypot(q.x-x,q.y-y))[0]||null;
+}
+function jointLock(s){
+  const t=third(s);
+  if(G.out[s])return 'сторона выбыла';if(!warOn())return 'только во время войны';if(!t||friends(t))return 'не против кого';
+  if(G.joint)return 'операция уже идёт';if(!friends(s)&&G.rel[s]<DIP().joint.need)return `нужны отношения +${DIP().joint.need}`;
+  if(!hostile(s,t))return 'у них перемирие с целью';return jointSite(s)?'':'у противника нет объектов';
+}
+function jointOp(s){
+  if(jointLock(s))return false;const o=jointSite(s),m=talkOf(s),home=G.bases[s],i=G.outposts.indexOf(o);
+  for(const id in m.job)if(m.job[id]==='op')delete m.job[id];
+  m.op={site:i,x:home.x,y:home.y,stage:'gather',since:G.time,from:0,reason:'совместная операция'};m.cool=0;
+  G.joint={s,site:i,foe:third(s),until:G.time+DIP().joint.time};
+  note(s,'plan',`Совместная операция с ${cmdName(s)}: ${siteTitle(o)}.`);announce(s,`Выступаем на ${o.name}. Встретимся там.`);return true;
+}
+function jointStep(){
+  const j=G.joint;if(!j)return;const o=G.outposts[j.site],d=DIP().joint;
+  if(o.owner===0||o.owner===j.s){
+    G.joint=null;G.sides[0].money+=d.money;G.sides[j.s].money+=d.money;relate(j.s,d.rel);remember(j.s,'совместная операция удалась');
+    EV.toast(`Операция удалась: ${o.name}. +${d.money} припасов`);return;
+  }
+  if(G.out[j.s]||G.time>=j.until){G.joint=null;EV.toast('Совместная операция сорвана');}
+}
+/* ---------- разведсводки ---------- */
+const reconSource=()=>G.units.some(u=>u.side===0&&u.role==='recon'&&u.hp>0)?'scout':G.blds.some(b=>b.side===0&&b.type==='airfield'&&!b.ruined&&b.build<=0)?'air':'';
+const compass=(dx,dy)=>['востоке','юго-востоке','юге','юго-западе','западе','северо-западе','севере','северо-востоке'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
+function reportLock(){return !reconSource()?'нужен разведчик или аэродром':G.sides[0].money<C.recon.cost?`нужно ${C.recon.cost} припасов`:G.time<(G.reportT||0)?'разведка ещё в пути':'';}
+function reconReport(free){
+  const src=reconSource();if(!src||(!free&&reportLock()))return false;
+  if(!free){G.sides[0].money-=C.recon.cost;G.reportT=G.time+C.recon.cool;}
+  const err=src==='scout'?.1:.3,h=G.bases[0],rough=n=>n&&Math.max(1,Math.round(n*(1+(Math.random()*2-1)*err))),lines=[];
+  for(const s of [1,2]){
+    if(G.out[s])continue;
+    const army=G.units.filter(u=>u.side===s&&u.hp>0&&!['truck','engineer'].includes(u.role)),n=t=>rough(army.filter(u=>C.units[u.role].type===t).length);
+    let line=`${fac(s).name}: пехота ${n('inf')}, техника ${n('tank')}, авиация ${n('air')}`;
+    let best=null,max=0;
+    for(const u of army){if(Math.hypot(u.x-G.bases[s].x,u.y-G.bases[s].y)<12)continue;const k=army.filter(v=>Math.hypot(u.x-v.x,u.y-v.y)<10).length;if(k>max){max=k;best=u;}}
+    if(max>=4)line+=`; кулак ~${rough(max)} на ${compass(best.x-h.x,best.y-h.y)} от штаба`;
+    const op=G.ai[s].op;
+    if(op&&op.site>=0&&src==='scout')line+=`; цель — ${G.outposts[op.site].name}`;else if(op?.site===-1&&src==='scout')line+='; целит в ваш штаб';
+    lines.push(line);
+  }
+  (G.reports??=[]).unshift({t:G.time|0,lines});G.reports.length=Math.min(5,G.reports.length);return true;
+}
+function intelStep(){
+  if(!warOn()||G.time<(G.intelT??=G.time+C.recon.auto))return;G.intelT=G.time+C.recon.auto;
+  if(reconSource()==='scout'&&reconReport(true))EV.toast('Новая разведсводка — вкладка «Штаб»');
 }

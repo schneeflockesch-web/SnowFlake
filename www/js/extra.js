@@ -253,6 +253,12 @@ function dipHtml(){
     h+=`<button data-act="parley" data-n="${s}"><span>💬 Написать<i>своими словами</i></span></button>`;
     if(!fr)h+=`<button data-act="friend" data-n="${s}" ${r>=PAR().friendAt?'':'disabled'}><span>Дружба<i>${r>=PAR().friendAt?'без стрельбы и захватов':'нужны отношения +'+PAR().friendAt}</i></span></button>`;
     else h+=`<button data-act="unfriend" data-n="${s}"><span>Разорвать дружбу<i>отношения сильно испортятся</i></span></button>`;
+    const act=(a,name,hint,why,extra='')=>`<button data-act="${a}" data-n="${s}" ${extra} ${why?'disabled':''}><span>${name}<i>${why||hint}</i></span></button>`;
+    h+=act('joint','Совместная операция',jointSite(s)?`удар на ${jointSite(s).name}`:'по объекту врага',jointLock(s));
+    h+=act('guard',`Гарантия · ${DIP().guard.money}`,'они не нападают 4 мин',guardLock(s));
+    h+=act('demand','Потребовать дань','припасы и передышка',demandLock(s));
+    h+=act('gift',`Подарок · ${DIP().gift.food} еды`,'отношения лучше',giftLock(s));
+    DIP().deals.forEach(([a,n,b],i)=>{h+=act('deal',`${n} ${resName(a)} → ${dealGet(s,i)} ${resName(b)}`,'обмен обозами',dealLock(s,i),`data-i="${i}"`);});
     if(pact)h+=`<button data-act="breakpact"><span>Нарушить договор<i>отношения сильно испортятся</i></span></button>`;
     for(const [kind,name,hint] of [['truce','Перемирие',`${pactTime()} с без боёв`],['ally','Союз против лидера','вместе против третьей стороны'],['trade','Обмен','вы получаете технологию']]){
       const why=cantPropose(s,kind);
@@ -265,6 +271,17 @@ function dipHtml(){
 ACTIONS.propose=ds=>{propose(+ds.n,ds.kind);autosave();refresh();};
 ACTIONS.friend=ds=>{const s=+ds.n;if(decide(s,'friend'))makeFriend(s);autosave();refresh();};
 ACTIONS.unfriend=ds=>{endFriend(+ds.n,'вы её разорвали',true);autosave();refresh();};
+ACTIONS.joint=ds=>{jointOp(+ds.n);autosave();refresh();};
+ACTIONS.guard=ds=>{guarantee(+ds.n);autosave();refresh();};
+ACTIONS.demand=ds=>{demandTribute(+ds.n);autosave();refresh();};
+ACTIONS.gift=ds=>{giftAid(+ds.n);autosave();refresh();};
+ACTIONS.deal=ds=>{deal(+ds.n,+ds.i);autosave();refresh();};
+ACTIONS.report=()=>{if(reconReport())toast('Разведсводка получена');autosave();refresh();};
+function reportHtml(){
+  const why=reportLock();
+  return `<div class="col"><small><b>Разведка</b></small><button data-act="report" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
+    +(G.reports||[]).slice(0,3).map(r=>`<small class="mute">${r.t/60|0}-я минута<br>${r.lines.map(esc).join('<br>')}</small>`).join('')+'</div>';
+}
 ACTIONS.breakpact=()=>{breakPact();autosave();refresh();};
 
 /* ---------- конвои ---------- */

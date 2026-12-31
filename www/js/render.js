@@ -601,6 +601,8 @@ function drawFog(){
 }
 /* кольца котлов и точки маршрутов конвоев */
 function drawCauldrons(){
+  for(const o of G.outposts)if(o.strike>G.time&&cam.z>=10&&(!G.fog||o.owner===0||canSee(0,o.x,o.y)))text('ЗАБАСТОВКА',o.x,o.y-3.4,.75);
+  if(G.joint){const o=G.outposts[G.joint.site];ctx.strokeStyle='#6fe08a';ctx.lineWidth=.3;ctx.setLineDash([.8,.5]);ctx.lineDashOffset=-R.t*2;ctx.beginPath();ctx.arc(o.x,o.y,3+.3*Math.sin(R.t*3),0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;text(`ОБЩАЯ ЦЕЛЬ ${Math.ceil(G.joint.until-G.time)} с`,o.x,o.y-4.2,.75);}
   for(const c of G.cauldrons||[]){
     if(c.side!==0&&G.fog&&!canSee(0,c.x,c.y))continue;
     const col=c.side===0?'#ff4d3d':'#ffd34d';

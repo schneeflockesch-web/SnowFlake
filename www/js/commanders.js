@@ -16,6 +16,9 @@ const LINES={
   revenge:{hot:'Иду за «{site}». Прячьтесь!',calm:'Пора вернуть своё: «{site}».',sly:'Угадайте, куда я иду? Ладно, скажу: «{site}».'},
   betray:{hot:'Предатель! Договоров больше не будет.',calm:'Вы нарушили слово. Это меняет всё.',sly:'Ай-ай. А я как раз хотел нарушить первым.'},
   beaten:{hot:'Ещё… не конец…',calm:'Достойная кампания. Признаю поражение.',sly:'Что ж, перехитрили.'},
+  pocket:{hot:'Окружили?! Прорвёмся!',calm:'Мои люди в кольце. Высылаю помощь.',sly:'Котёл… Думаете, крышка плотная?'},
+  trap:{hot:'Ваши в мешке! Сдавайтесь!',calm:'Ваши бойцы окружены. Подумайте о них.',sly:'Какие замёрзшие гости. Подождём.'},
+  pressed:{hot:'К моему штабу?! Все назад, в бой!',calm:'Давление на штаб. Стягиваю резервы.',sly:'Зашли далеко. Дверь за вами закроют.'},
   nice:{hot:'Вежливость? Ладно, принято.',calm:'Благодарю. Уважение взаимно.',sly:'Как мило. Я почти поверил.'},
   rude:{hot:'Что?! Ну держитесь!',calm:'Угрозы оставьте себе. Мы усилим охрану.',sly:'Громко сказано. Запомню.'}};
 const temperOf=s=>{const c=cmdOf(s);return TEMPER[c.type];};
@@ -75,10 +78,25 @@ function commandersStep(dt){
     /* закрытый блокпост игрока не пускает его людей */
     const gate=(G.posts||[]).find(p=>p.side===0&&p.mode==='closed'&&p.hp>0&&G.units.some(u=>u.side===s&&G.time-(u.stopped??-99)<1.5&&Math.hypot(u.x-p.x,u.y-p.y)<4));
     if(gate&&cmdSay(s,'gate'))grudge(s,0,3);
+    cmdSiege(s,c,mem);
     cmdRevenge(s,c,mem);
     cmdUseTools(s);
   }
   if(G.msg&&G.time>=G.msg.until)G.msg=null;
+}
+/* котлы и давление на штаб: помощь своим и отход резервов домой */
+function cmdSiege(s,c,mem){
+  if(!warOn())return;
+  for(const k of G.cauldrons||[]){
+    if(k.side===s){cmdSay(s,'pocket');if(G.time>=(mem.reliefT||0)){mem.reliefT=G.time+40;relief(s,k);}}
+    else if(k.side===0&&hostile(s,0))cmdSay(s,'trap');
+  }
+  const home=G.bases[s],foes=G.units.filter(u=>hostile(s,u.side)&&u.hp>0&&Math.hypot(u.x-home.x,u.y-home.y)<22);
+  if(foes.length<C.recon.press||G.time<(mem.pressT||0))return;
+  mem.pressT=G.time+60;cmdSay(s,'pressed');mem.op=null;
+  const back=G.units.filter(u=>u.side===s&&u.hp>0&&!u.pocket&&u.tx===null&&!u.tgRef&&!['truck','engineer'].includes(u.role)&&C.units[u.role].cat!=='sea'&&Math.hypot(u.x-home.x,u.y-home.y)>26).slice(0,14);
+  for(const u of back)delete mem.job[u.id];
+  if(back.length){const f=foes[0];order(back,f.x,f.y);}
 }
 /* накопилась обида — отдельная операция за отнятым объектом */
 function cmdRevenge(s,c,mem){

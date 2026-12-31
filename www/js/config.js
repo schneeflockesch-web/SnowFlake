@@ -177,6 +177,12 @@ const BALANCE_CONFIG = {
   trench:{mul:[.5,.38,.28],names:['окоп','укрепление','блиндаж']},
   seasons:{days:2,list:[{name:'Морозы',cold:1,ice:1,storm:1},{name:'Лютая зима',cold:1.5,ice:1.4,storm:.7},{name:'Оттепель',cold:.5,ice:.65,storm:1.4}]},
   events:{first:150,every:170,time:45,list:{snow:{name:'Снегопад: войска на 10% медленнее',speed:.9},clear:{name:'Ясный день: обзор +20%',sight:1.2},frost:{name:'Трескучий мороз: коченеют вдвое быстрее',cold:2},aid:{name:'Гуманитарный обоз помогает отстающему',money:200,food:120}}},
+  /* дипломатия 9.2: обмен ресурсами, подарки, гарантии, требования, совместные операции */
+  diplo:{deals:[['money',200,'food',150],['money',200,'fuel',120],['food',200,'money',180],['wood',200,'fuel',100]],
+    tradeCool:30,gift:{food:200,rel:8,cool:90},guard:{money:250,time:240,rel:20},demand:{need:1.4,accept:{hot:2.2,calm:1.6,sly:1.4},tribute:600,cool:180,hold:180},joint:{time:300,money:400,rel:12,need:20}},
+  /* население: забастовки и саботаж при низком доверии */
+  unrest:{strikeAt:30,strike:45,cool:150,sabotageAt:15,damage:.25,steal:120},
+  recon:{cost:100,cool:45,auto:150,press:6},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},

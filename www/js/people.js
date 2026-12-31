@@ -123,7 +123,13 @@ function moodTick(){
     const hungry=G.sides[s].hungry;
     const cap=60+civil*7+(guard?8:0);                 // выше — только помощью и заботой
     addTrust(o,s,(o.trust[s]<cap?.03+civil*.012:o.trust[s]>cap+5?-.01:0)-(hungry?.08:0));
-    const t=o.trust[s];
+    const t=o.trust[s],U=C.unrest;
+    if(warOn()&&t<U.strikeAt&&G.time>(o.strikeCool||0)){o.strike=G.time+U.strike;o.strikeCool=G.time+U.cool;if(s===0)EV.toast(`«${o.name}»: забастовка, дохода нет ${U.strike} с`);}
+    if(warOn()&&t<U.sabotageAt&&G.time>(o.sabT||0)){
+      o.sabT=G.time+U.cool;const b=G.blds.find(b=>b.side===s&&!b.ruined&&b.build<=0&&Math.hypot(b.x-o.x,b.y-o.y)<22);
+      if(b)b.hp=Math.max(1,b.hp-bldStats(b).hp*U.damage);else G.sides[s].money=Math.max(0,G.sides[s].money-U.steal);
+      if(s===0)EV.toast(`«${o.name}»: саботаж — ${b?'повреждена постройка':'пропали припасы'}`);
+    }
     /* друзья приносят еду и присылают добровольца, обиженные прячут припасы */
     if(t>=65)takeRes(s,{food:(t-60)/100},1);
     if(t>=78&&G.time>(o.gift||0)){o.gift=G.time+CP().volunteer;

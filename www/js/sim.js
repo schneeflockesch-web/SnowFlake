@@ -58,7 +58,7 @@ const units_of=s=>{const a=[];for(const u of G.units)if(u.side===s){a.push(u);if
 function economy(s){
   const E=C.economy, sup=C.supply, mine=ready(s);
   let inc=E.baseIncome, prod=sup.base, use=0, pop=C.pop.base;
-  for(const o of G.outposts)if(o.owner===s&&!o.cut){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g*tm(s,'siteIncome')*(k.pop&&o.trust?.7+o.trust[s]*.006:1);prod+=k.supply*g*tm(s,'siteSupply');pop+=k.pop||0;}
+  for(const o of G.outposts)if(o.owner===s&&!o.cut&&!(o.strike>G.time)){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g*tm(s,'siteIncome')*(k.pop&&o.trust?.7+o.trust[s]*.006:1);prod+=k.supply*g*tm(s,'siteSupply');pop+=k.pop||0;}
   for(const b of mine){const g=growth(b.lv-1)*(1+bv(b,'eff'));
     if(b.type==='port'){inc+=E.portIncome*g;prod+=sup.port*g;}
     if(b.type==='warehouse')prod+=sup.warehouse*g*(chainStep(b)?.stock||1);
