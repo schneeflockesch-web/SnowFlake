@@ -147,12 +147,13 @@ function nearRail(p){
   return false;
 }
 function makeTrain(u,from,to){
-  if(!nearRail(from)||!nearRail(to))return;
+  if(!nearRail(from)||!nearRail(to)||!railPath(from,to)&&from.type==='station')return;
   u.train=true;u.hp=u.max=u.max*SAB.train.hp;u.cargo$=Math.round(u.cargo$*SAB.train.cargo);
 }
 /* ---------- ИИ ---------- */
 function aiSabotage(s){
   const side=G.sides[s];
+  aiRail(s);
   for(const u of G.units){
     if(u.side!==s||u.role!=='engineer'||u.job)continue;
     if(sabTarget(u)&&assignWork(u,'sab'))continue;
@@ -167,4 +168,150 @@ function aiSabotage(s){
 }
 function sabotageStep(){
   if(!MAP.sabT||G.time>=MAP.sabT){MAP.sabT=G.time+.2;minesStep();}
+}
+
+/* ---------- железная дорога 10.1 ---------- */
+const RL=()=>C.rail;
+const railTile=i=>{const t=MAP.tiles[i];return t===T.RAIL||t===T.BRIDGE;};
+const LAYABLE=new Set([T.SNOW,T.ROAD,T.TRACK,T.DRIFT,T.FOREST,T.SWAMP,T.ICEROAD]);
+const stations=s=>G.blds.filter(b=>b.side===s&&b.type==='station'&&!b.ruined&&b.build<=0);
+const stationName=b=>{const o=[...G.outposts].sort((p,q)=>Math.hypot(p.x-b.x,p.y-b.y)-Math.hypot(q.x-b.x,q.y-b.y))[0];return `Станция ${o?.name||''}`.trim();};
+/* рельсовые клетки рядом с точкой */
+function railsAround(p,r=RL().near){
+  const out=[];
+  for(let y=(p.y|0)-r;y<=(p.y|0)+r;y++)for(let x=(p.x|0)-r;x<=(p.x|0)+r;x++)if(inMap(x,y)&&railTile(idx(x,y)))out.push(idx(x,y));
+  return out.sort((a,b)=>Math.hypot(a%MW-p.x,(a/MW|0)-p.y)-Math.hypot(b%MW-p.x,(b/MW|0)-p.y));
+}
+/* путь по целым рельсам от точки до точки, null — связи нет */
+function railPath(a,b){
+  const from=railsAround(a),to=new Set(railsAround(b));if(!from.length||!to.size)return null;
+  const prev=new Map(from.map(i=>[i,-1])),q=[...from];
+  for(let h=0;h<q.length;h++){
+    const i=q[h],x=i%MW,y=i/MW|0;
+    if(to.has(i)){const p=[];for(let k=i;k>=0;k=prev.get(k))p.push(k);return p.reverse();}
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const j=idx(x+dx,y+dy);if(inMap(x+dx,y+dy)&&!prev.has(j)&&railTile(j)){prev.set(j,i);q.push(j);}}
+  }
+  return null;
+}
+function freeNear(p){
+  for(let r=0;r<7;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+    const x=(p.x|0)+dx,y=(p.y|0)+dy;if(inMap(x,y)&&!MAP.occ[idx(x,y)]&&LAYABLE.has(MAP.tiles[idx(x,y)]))return idx(x,y);
+  }
+  return -1;
+}
+/* трасса новой ветки: в обход построек, льда и вражеской земли */
+function planRail(s,from,to){
+  const a=freeNear(from),b=freeNear(to);if(a<0||b<0)return null;
+  const deny=i=>{if(MAP.occ[i]||MAP.tiles[i]===T.ICE)return true;const o=sectorSide(MAP.sector[i]);return o>=0&&o!==s&&hostile(s,o);};
+  const f=flowField(MAP.tiles,b%MW,b/MW|0,false,false,a,deny);if(f[a]>=1e9)return null;
+  const path=[a];let x=a%MW,y=a/MW|0;
+  for(let k=0;k<900&&idx(x,y)!==b;k++){
+    let bx=x,by=y,best=f[idx(x,y)];
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(inMap(x+dx,y+dy)&&f[idx(x+dx,y+dy)]<best){best=f[idx(x+dx,y+dy)];bx=x+dx;by=y+dy;}
+    if(bx===x&&by===y)return null;
+    if(bx!==x&&by!==y){const c=idx(bx,y),d=idx(x,by);if(!deny(c)&&(LAYABLE.has(MAP.tiles[c])||railTile(c)))path.push(c);else if(!deny(d))path.push(d);}
+    x=bx;y=by;path.push(idx(x,y));
+  }
+  return path;
+}
+const railCost=path=>{const n=path.filter(i=>!railTile(i)).length;return {money:n*RL().tile,wood:Math.round(n*RL().wood),n};};
+function railPlanFor(b,to){
+  const path=planRail(b.side,b,to);if(!path)return {why:'трассу не проложить'};
+  const c=railCost(path);
+  const why=!c.n?'путь уже проложен':(G.railJobs||[]).some(j=>j.from===b.id&&j.to===(to.id??'hq'))?'уже строится':G.sides[b.side].money<c.money?`нужно ${c.money} припасов`:resOf(b.side).wood<c.wood?`нужно ${c.wood} дерева`:'';
+  return {path,...c,why};
+}
+function layRail(b,to){
+  const p=railPlanFor(b,to);if(p.why)return false;
+  G.sides[b.side].money-=p.money;resOf(b.side).wood-=p.wood;
+  (G.railJobs??=[]).push({s:b.side,from:b.id,to:to.id??'hq',path:p.path,i:0,acc:0});return true;
+}
+function redrawRails(){MAP.fields.clear();buildRoads();EV.terrain();}
+function setRail(i,side){MAP.tiles[i]=T.RAIL;(G.rails??={})[i]=side;}
+function breakRail(i){
+  if(MAP.tiles[i]!==T.RAIL)return false;
+  MAP.tiles[i]=T.TRACK;(G.broken??=[]).push({i,s:G.rails?.[i]??sectorSide(MAP.sector[i]),t:0});MAP.railDirty=true;return true;
+}
+function railShell(x,y){if(Math.random()<RL().shell){const p=railsAround({x,y},2)[0];if(p!==undefined&&MAP.tiles[p]===T.RAIL)breakRail(p);}}
+function echelonTargets(b){
+  const here=b;
+  return [{id:'hq',p:G.bases[b.side],name:'В штаб'},...stations(b.side).filter(o=>o!==b).map(o=>({id:o.id,p:o,name:stationName(o)}))]
+    .filter(t=>Math.hypot(t.p.x-here.x,t.p.y-here.y)>12&&railPath(here,t.p));
+}
+const canEntrain=u=>u.hp>0&&!u.pocket&&!['truck','engineer'].includes(u.role)&&C.units[u.role].type!=='air'&&C.units[u.role].cat!=='sea';
+function echelon(units,from,to){
+  const path=railPath(from,to);if(!path)return 0;let n=0;
+  for(const u of units){
+    if(!canEntrain(u)||Math.hypot(u.x-from.x,u.y-from.y)>RL().board)continue;
+    order([u],u.x,u.y);u.tx=u.ty=null;u.ech={path,i:0,wait:n*.25};n++;
+  }
+  return n;
+}
+function echelonStep(dt){
+  for(const u of G.units){
+    const e=u.ech;if(!e)continue;
+    u.tx=u.ty=u.chase=null;u.tgRef=null;
+    if((e.wait-=dt)>0)continue;
+    let left=RL().train*dt;
+    while(left>0&&e.i<e.path.length){
+      const i=e.path[e.i];
+      if(!railTile(i)){if(u.side===0)EV.toast('Путь разрушен: эшелон остановлен');e.i=e.path.length;break;}
+      const x=i%MW+.5,y=(i/MW|0)+.5,d=Math.hypot(x-u.x,y-u.y);
+      if(d>left){u.a=Math.atan2(y-u.y,x-u.x);u.x+=(x-u.x)/d*left;u.y+=(y-u.y)/d*left;break;}
+      u.x=x;u.y=y;left-=d;e.i++;
+    }
+    if(e.i>=e.path.length)delete u.ech;
+  }
+}
+/* укладка, подрыв диверсантами и ремонт */
+function railStep(dt){
+  echelonStep(dt);
+  const R=RL();let laid=false;
+  for(let k=(G.railJobs||[]).length-1;k>=0;k--){
+    const j=G.railJobs[k],head=j.path[Math.min(j.i,j.path.length-1)],hx=head%MW,hy=head/MW|0;
+    const boost=G.units.some(u=>u.side===j.s&&u.role==='engineer'&&u.hp>0&&Math.hypot(u.x-hx,u.y-hy)<R.engRange)?R.engBoost:1;
+    for(j.acc+=dt*R.speed*boost;j.acc>=1&&j.i<j.path.length;j.i++){
+      const i=j.path[j.i];if(!LAYABLE.has(MAP.tiles[i])||MAP.occ[i])continue;
+      setRail(i,j.s);j.acc--;laid=true;
+    }
+    if(j.i>=j.path.length){G.railJobs.splice(k,1);MAP.railDirty=true;MAP.railT=0;if(j.s===0)EV.toast('Железнодорожная ветка готова');}
+  }
+  if(laid)MAP.railDirty=true;
+  if(MAP.railDirty&&G.time>=(MAP.railT||0)){MAP.railDirty=false;MAP.railT=G.time+1;redrawRails();}
+  if((G.railTick=(G.railTick||0)-dt)>0)return;G.railTick=.5;
+  for(const u of G.units){
+    if(u.hp<=0||!['engineer','partisan'].includes(u.role))continue;
+    const i=idx(u.x|0,u.y|0);if(MAP.tiles[i]!==T.RAIL){u.cutT=0;continue;}
+    const owner=G.rails?.[i]??sectorSide(MAP.sector[i]);
+    if(owner<0||!hostile(u.side,owner)||u.tgRef){u.cutT=0;continue;}
+    if((u.cutT=(u.cutT||0)+.5)>=R.cut){u.cutT=0;breakRail(i);if(owner===0){EV.toast('Враг подорвал железную дорогу');EV.alert(u.x,u.y);}}
+  }
+  for(let k=(G.broken||[]).length-1;k>=0;k--){
+    const h=G.broken[k],x=h.i%MW+.5,y=(h.i/MW|0)+.5;
+    const eng=G.units.some(u=>u.side===h.s&&u.role==='engineer'&&u.hp>0&&Math.hypot(u.x-x,u.y-y)<3);
+    if(eng)h.t+=.5;
+    let done=h.t>=R.fix;
+    /* ремонтная бригада со станции работает и без сапёров, но медленно */
+    h.age=(h.age||0)+.5;
+    if(!done&&h.s>=0&&h.age>=R.crew&&stations(h.s).length&&G.sides[h.s].money>=R.crewCost){G.sides[h.s].money-=R.crewCost;done=true;}
+    if(done){setRail(h.i,h.s);G.broken.splice(k,1);MAP.railDirty=true;}
+  }
+}
+function sendRailCrew(s){
+  const h=(G.broken||[]).find(h=>h.s===s);if(!h)return 'разрушений нет';
+  const u=G.units.find(u=>u.side===s&&u.role==='engineer'&&u.hp>0&&!u.job&&u.tx===null);if(!u)return 'нет свободного сапёра';
+  order([u],h.i%MW+.5,(h.i/MW|0)+.5);u.tx=h.i%MW+.5;u.ty=(h.i/MW|0)+.5;return '';
+}
+/* ИИ: одна станция у передового объекта и ветка к штабу */
+function aiRail(s){
+  const m=G.ai[s];if(G.time<(m.railT||0))return;m.railT=G.time+60;
+  if(G.sides[s].money<RL().aiMoney)return;
+  let st=stations(s)[0];
+  if(!st){
+    if(G.blds.some(b=>b.side===s&&b.type==='station'))return;
+    const i=frontPoint(s);if(i<0)return;const o=G.outposts[i];
+    for(let r=5;r<10&&!st;r++)for(let a=0;a<8&&!st;a++){const tx=(o.x+Math.cos(a*.785)*r)|0,ty=(o.y+Math.sin(a*.785)*r)|0;if(!canPlace(s,'station',tx,ty))build(s,'station',tx,ty),st=true;}
+    return;
+  }
+  layRail(st,G.bases[s]);
 }

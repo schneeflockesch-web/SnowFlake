@@ -211,6 +211,7 @@ function extraStats(actions){
   $('bBox').classList.toggle('on',boxMode);
   if(!sel.place&&!sel.rally&&!dropMode)cauldronActions(actions);
   warActions(actions);
+  echelonActions(actions);
   const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&!['truck','engineer'].includes(u.role));
   if(army.length&&warOn()&&!sel.place&&!sel.rally)actions.push(`<button data-act="reserve" class="${army.every(u=>u.reserve)?'on':''}">${army.every(u=>u.reserve)?'Убрать из резерва':'В резерв'}</button>`);
   if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
@@ -303,6 +304,29 @@ function frontHtml(){
   return `<div class="col"><small><b>Фронт</b><br><span class="mute">участков ${front.length} · в резерве ${res}</span></small>`
     +front.slice(0,5).map(i=>`<button data-act="fsee" data-i="${i}"><span>${sectorSite(i).name||'Ваш штаб'}<i>давление ${Math.round(G.press?.[i]||0)}% · бойцов ${sectorUnits(i).length}</i></span></button>`).join('')+'</div>';
 }
+function stationRows(b){
+  const linked=echelonTargets(b).map(t=>t.name),job=(G.railJobs||[]).find(j=>j.from===b.id),bad=(G.broken||[]).filter(h=>h.s===0).length;
+  return `<tr><td>${stationName(b)}</td><td>${linked.length?'связь: '+linked.join(', '):'путей нет'}${job?`<br>укладка ${Math.round(job.i/job.path.length*100)}%`:''}${bad?`<br><span class="mute">разрушено клеток: ${bad}</span>`:''}</td></tr>`;
+}
+function stationBtns(b){
+  const ends=[{id:'hq',p:G.bases[0],name:'к штабу'},...stations(0).filter(o=>o!==b).slice(0,3).map(o=>({id:o.id,p:o,name:'→ '+stationName(o)}))];
+  let h=ends.map(t=>{const p=railPlanFor(b,t.p);return `<button data-act="lay" data-b="${b.id}" data-to="${t.id}" ${p.why?'disabled':''}><span>Тянуть путь ${t.name}<i>${p.why||`${p.n} клеток · ${p.wood} дерева`}</i></span><em>${p.money||''}</em></button>`;}).join('');
+  if((G.broken||[]).some(x=>x.s===0))h+=`<button data-act="railfix"><span>🔧 Чинить пути<i>послать свободного сапёра</i></span></button>`;
+  return h;
+}
+const railPoint=id=>id==='hq'?G.bases[0]:G.blds.find(b=>b.id===+id);
+function echelonActions(actions){
+  if(!sel.units.size||sel.place||sel.rally)return;
+  const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&canEntrain(u));if(!army.length)return;
+  const st=stations(0).find(b=>army.some(u=>Math.hypot(u.x-b.x,u.y-b.y)<=C.rail.board));if(!st)return;
+  for(const t of echelonTargets(st).slice(0,3))actions.push(`<button data-act="echelon" data-b="${st.id}" data-to="${t.id}">╪ Эшелоном: ${t.name}</button>`);
+}
+ACTIONS.lay=ds=>{const b=railPoint(ds.b),to=railPoint(ds.to);if(b&&to&&layRail(b,to))toast('Укладка путей начата. Сапёр рядом ускоряет вдвое');autosave();refresh();};
+ACTIONS.railfix=()=>{const why=sendRailCrew(0);toast(why?why[0].toUpperCase()+why.slice(1):'Сапёр выехал чинить пути');autosave();refresh();};
+ACTIONS.echelon=ds=>{
+  const b=railPoint(ds.b),to=railPoint(ds.to);if(!b||!to)return;
+  const n=echelon(G.units.filter(u=>sel.units.has(u.id)&&u.side===0),b,to);toast(n?`Эшелон отправлен: ${n}`:'Рядом со станцией нет войск');autosave();refresh();
+};
 ACTIONS.breakpact=()=>{breakPact();autosave();refresh();};
 
 /* ---------- конвои ---------- */

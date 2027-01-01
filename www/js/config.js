@@ -185,6 +185,8 @@ const BALANCE_CONFIG = {
   recon:{cost:100,cool:45,auto:150,press:6},
   /* линия фронта 10.0: давление на участках, прорывы, резерв и приказы участку */
   frontline:{min:150,edge:1.2,rise:2,riseMax:6,fall:4,after:30,breach:30,near:9,dmg:1.2,speed:1.15,slow:.8,push:1.1,pushTime:45,reserveAt:40},
+  /* железная дорога 10.1: укладка, эшелоны, разрушение и ремонт */
+  rail:{tile:3,wood:.25,speed:3,engBoost:2,engRange:6,near:5,board:10,train:7,cargo:45,cut:3,fix:2,crew:20,crewCost:5,shell:.25,aiMoney:1200},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},
@@ -267,6 +269,7 @@ const BALANCE_CONFIG = {
     hospital: {name:'Полевой госпиталь',desc:'Лечит раненых рядом.', cost:180,build:9, hp:450, size:2,supply:2,heal:8,radius:6},
     warehouse:{name:'Снежный склад',   desc:'+снабжение, расширяет зону строительства.', cost:160,build:8, hp:500, size:2,supply:0,radius:9},
     port:     {name:'Ледовый порт',    desc:'Только у открытой воды. Строит флот (ур. 2: подлодки), даёт припасы и снабжение.', cost:250,build:12,hp:600,size:2,supply:0},
+    station:  {name:'Ж/д станция',     desc:'Тянет пути к штабу и другим станциям: эшелоны с войсками и поезда с припасами.', cost:320,build:10,hp:600,size:2,supply:1,group:'eco'},
     checkpoint:{name:'Блокпост',        desc:'Ставится на дорогу. Тормозит и обстреливает врага, берёт сбор с обозов.', cost:110,build:5,hp:700,size:1,supply:1},
     farm:     {name:'Ферма',            desc:'Даёт еду для пехоты.', cost:120,build:8, hp:350, size:2,supply:0,group:'eco',noWood:true,make:{food:2}},
     sawmill:  {name:'Лесоповал',        desc:'Даёт дерево для стройки. У леса — в 1,7 раза больше.', cost:120,build:8, hp:400, size:2,supply:1,group:'eco',noWood:true,make:{wood:1.8}},

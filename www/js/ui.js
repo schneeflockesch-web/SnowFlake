@@ -90,11 +90,13 @@ function details(){
     const d=C.buildings[r.type],st=bldStats(r),mine=r.side===0;
     h+=`${art('bld',r.type)}<h3>${bldName(r)} · ур. ${r.lv}</h3><div class="mute">${mine?'':'Противник · '}${r.ruined?'РАЗРУШЕНА':r.build>0?`строится ещё ${Math.ceil(r.build)} с`:d.desc}</div><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(st.hp)}</td></tr><tr><td>Эффект уровня</td><td>×${st.eff.toFixed(2)}</td></tr>`;
     if(mine&&C.chains[r.type])h+=chainRows(r);
+    if(mine&&r.type==='station')h+=stationRows(r);
     if(r.type==='lab'&&mine)h+=`<tr><td>Наука всех НИИ</td><td>+${Math.round(labRate(0)*10)/10}/с (до ${TECH.science.maxLabs} НИИ)</td></tr>`;
     const mk=mine&&bldMake(r);if(mk)h+=`<tr><td>Выпуск</td><td>${Object.entries(mk).map(([k,v])=>`${ico(RES[k].ico)} +${num(v)}/с`).join(' ')}${r.forest?' · лес рядом':''}</td></tr>`;
     if(d.tower)h+=`<tr><td>Оружие</td><td>${weapon(d.w)}${d.splash?', по площади':''}</td></tr><tr><td>Урон</td><td>${num(st.dmg)} × ${num(st.rate)}/с</td></tr><tr><td>Дальность</td><td>${num(st.range)}</td></tr>${matrixRow(d.w)}`;
     h+='</table>';
     if(mine){
+      if(r.type==='station'&&!r.ruined&&r.build<=0)btns+=stationBtns(r);
       if(r.ruined)btns+=upBtn('data-act="repair"','Восстановить','вернёт функцию',Math.round(r.spent*.4),m);
       else if(r.build<=0&&nextStep(r)&&!(r.work>0))btns+=chainBtn(r,m);
       if(r.type==='market'&&!r.ruined&&r.build<=0&&chainStep(r).xch)btns+=xchBtns();

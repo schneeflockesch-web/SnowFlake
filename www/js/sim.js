@@ -231,7 +231,7 @@ function spawnUnit(s,role,x,y){
 }
 function order(units,x,y){
   x=Math.max(0,Math.min(MW-1,x));y=Math.max(0,Math.min(MH-1,y));
-  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.barrage;delete u.plan;delete u.focus;u.unloadAt=false;}
+  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.barrage;delete u.plan;delete u.focus;delete u.ech;u.unloadAt=false;}
   const n=units.length,road=roadSlots(x,y,units.filter(u=>roadbound(u.role)).length||1);let k=0;
   units.forEach((u,i)=>{
     if(naval(u.role)){const g=snapSea(x,y),p=snapSea(g.x+(i%3-1)*1.4,g.y+((i/3|0)%3)*1.4);u.tx=p.x;u.ty=p.y;u.gx=g.x;u.gy=g.y;u.chase=null;return;}
@@ -403,7 +403,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -474,7 +474,7 @@ function step(dt){
     const gun=hasShells(u);if(gun)shellStep(u,dt);
     if(u.barrage){
       if(u.cd<=0&&u.shells>=1&&Math.hypot(u.barrage.x-u.x,u.barrage.y-u.y)<=range*TAC.art.range){
-        u.cd=1/st.rate;u.fired=G.time;u.ta=u.a=Math.atan2(u.barrage.y-u.y,u.barrage.x-u.x);shoot(u,u.side,st,{x:u.barrage.x,y:u.barrage.y},1);if(--u.barrage.n<=0)delete u.barrage;}
+        u.cd=1/st.rate;u.fired=G.time;u.ta=u.a=Math.atan2(u.barrage.y-u.y,u.barrage.x-u.x);shoot(u,u.side,st,{x:u.barrage.x,y:u.barrage.y},1);railShell(u.barrage.x,u.barrage.y);if(--u.barrage.n<=0)delete u.barrage;}
       else if(u.shells<1||Math.hypot(u.barrage.x-u.x,u.barrage.y-u.y)>range*TAC.art.range)delete u.barrage;
       continue;}
     if(gun&&u.shells<1)tg=u.tgRef=null;

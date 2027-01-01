@@ -371,6 +371,8 @@ function drawTerritory(over){
 }
 function drawPressure(){
   if(cam.z<9)return;
+  for(const u of G.units)if(u.ech&&u.ech.wait<=0){rect(u.x-.55,u.y+.05,1.1,.3,'#2b3338');circle(u.x-.32,u.y+.38,.12,'#11181c');circle(u.x+.32,u.y+.38,.12,'#11181c');}
+  for(const h of G.broken||[]){const x=h.i%MW+.5,y=(h.i/MW|0)+.5;seg(x-.35,y-.35,x+.35,y+.35,'#ff5a47',.18);seg(x+.35,y-.35,x-.35,y+.35,'#ff5a47',.18);}
   for(const i in G.press||{}){
     const p=G.press[i],c=sectorSite(+i);if(p<8||(G.fog&&sectorSide(+i)!==0&&!canSee(0,c.x,c.y)))continue;
     const w=5,y=c.y+4.2;rect(c.x-w/2,y,w,.55,'rgba(12,20,28,.6)');rect(c.x-w/2,y,w*p/100,.55,sectorSide(+i)===0?'#ff5a47':'#ffd34d');
@@ -672,13 +674,14 @@ function paintBuilding(b){
     if(bup(b,'barrel'))rect(.05,-.035,.7,.07,'#1d262b');ctx.restore();
     const stars=Math.min(5,Math.ceil(Object.values(b.up||{}).reduce((a,v)=>a+v,0)/3));for(let i=0;i<stars;i++)circle(b.x-.35+i*.17,b.y+.55,.06,'#ffd34d');
   } else {
-    const roof={barracks:['#4f6b3d','#678650'],factory:['#3f586e','#56738c'],house:['#963f37','#b8574a'],plant:['#96702c','#bb9140'],hospital:['#c9d6de','#e8f1f6'],warehouse:['#7d5a35','#9d7648'],port:['#2f6656','#44826e'],lab:['#46489a','#6265bb']}[b.type]||ROOFS[0];
+    const roof={barracks:['#4f6b3d','#678650'],factory:['#3f586e','#56738c'],house:['#963f37','#b8574a'],plant:['#96702c','#bb9140'],hospital:['#c9d6de','#e8f1f6'],warehouse:['#7d5a35','#9d7648'],port:['#2f6656','#44826e'],lab:['#46489a','#6265bb'],station:['#5b3f3a','#7a5850']}[b.type]||ROOFS[0];
     house(ctx,b.x,b.y-.05,s*.86,s*.72,roof,b.type==='hospital'?'#e3ddd0':'#a37c57',false);
     rect(x+.02,y+.02,.12,.5,'#4a3b2e');rect(x+.14,y+.02,.42,.28,col);
     if(b.type==='hospital'){rect(b.x-.11,b.y-.62,.22,.62,'#b4463c');rect(b.x-.31,b.y-.42,.62,.22,'#b4463c');}
-    else{circle(b.x,b.y-.22,.34,'#141c20cc');text({plant:'▣',barracks:'⚔',factory:'⚙',house:'⌂',warehouse:'▦',port:'⚓',lab:'⚗'}[b.type],b.x,b.y-.06,.46);}
+    else{circle(b.x,b.y-.22,.34,'#141c20cc');text({plant:'▣',barracks:'⚔',factory:'⚙',house:'⌂',warehouse:'▦',port:'⚓',lab:'⚗',station:'╪'}[b.type],b.x,b.y-.06,.46);}
     if(b.type==='plant'){rect(x+s-.3,b.y+.15,.34,.34,'#9a7d4e');rect(x-.02,b.y+.2,.3,.3,'#8c7150');}
     if(b.type==='factory'){rect(x+s-.4,y-.25,.3,.75,'#634a42');}
+    if(b.type==='station'){rect(x-.15,y+s-.28,s+.3,.2,'#8a8f93');for(const k of [0,.12])seg(x-.3,y+s+.04+k,x+s+.3,y+s+.04+k,'#3b332b',.05);rect(x+s-.22,y-.2,.16,.85,'#6d5a48');circle(x+s-.14,y-.14,.14,'#f7fbff');}
   }
   if(!b.ruined&&b.tier)TIER_ART[b.type]?.(x,y,col,b.tier);
   ctx.globalAlpha=1;
