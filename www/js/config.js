@@ -183,6 +183,10 @@ const BALANCE_CONFIG = {
   /* население: забастовки и саботаж при низком доверии */
   unrest:{strikeAt:30,strike:45,cool:150,sabotageAt:15,damage:.25,steal:120},
   recon:{cost:100,cool:45,auto:150,press:6},
+  /* штаб 10.5: задачи, контрразведка, маскировка, трофеи и эвакуация */
+  staff:{first:90,every:150,take:{time:200,money:300,sci:40},hold:{time:120,money:250,sci:30},kill:{time:150,n:6,money:300,sci:40},convoy:{time:240,n:2,money:250,sci:30}},
+  intel:{cost:200,time:180,camoWait:6,camoSee:3,shotReveal:5},
+  wreck:{ttl:90,reach:2.5,auto:9,trophy:8,evac:15,trophyShare:.35,evacCost:.3,evacHp:.35},
   /* кредит 10.4: долг гасится равными платежами, просрочка режет доход */
   bank:{loans:[{id:'s',name:'Малый кредит',sum:500,rate:.2,term:300},{id:'m',name:'Средний кредит',sum:1500,rate:.3,term:420},{id:'l',name:'Крупный кредит',sum:4000,rate:.45,term:600}],
     max:2,exchange:.25,arrearsIncome:.75,defaultAt:.2,penalty:.1,ban:600,trust:15,earlyBack:.5,aiMin:150},

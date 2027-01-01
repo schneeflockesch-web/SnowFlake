@@ -14,5 +14,5 @@ function reportHtml(){
   const who=s=>s<0?'':`<b style="color:${LIGHT[s]}">${s?fac(s).name:'Вы'}</b>`;
   const list=G.log.slice(-250).map(e=>`<tr><td>${clock(e.t)}</td><td>${who(e.s)}: ${esc(e.text)}</td></tr>`).join('');
   return `<h2>Сводка боя</h2><p class="mute">Длительность ${clock(G.time|0)} · карта «${TEMPLATES[G.template].name}»${G.why?'<br>Итог: '+(G.winner===0?'победа ваша. ':G.winner>0?'победили '+fac(G.winner).name+'. ':'')+G.why:''}</p>
-  ${SIDES.map(block).join('')}<h3>Ход войны</h3><table>${list}</table><button class="primary" data-act="reportback">Назад</button>`;
+  ${SIDES.map(block).join('')}${statsTables()}<h3>Ход войны</h3><table>${list}</table><button class="primary" data-act="reportback">Назад</button>`;
 }

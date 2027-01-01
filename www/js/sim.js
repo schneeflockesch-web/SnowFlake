@@ -353,8 +353,9 @@ function findTarget(src,side,w,range,sure=range){
   near(src.x,src.y,range,(o,d)=>{
     const s=sideOf(o); const flash=w==='art'&&o.flash>G.time;
     if(!hostile(side,s)||!alive(o)||(!flash&&!canSee(side,o.x,o.y)))return;
-    if(o.role&&C.units[o.role].stealth&&d>(src.role==='gunboat'?8:3.5)*(tv(side,'detect')?2:1))return;
+    if(o.role&&C.units[o.role].stealth&&d>(src.role==='gunboat'?8:3.5)*(tv(side,'detect')||ciOn(side)?2:1))return;
     const k=m[typeOf(o)]; if(!k)return;
+    if(o.camo&&!(o.flash>G.time)&&!camoSeenBy(side,o))return;
     if(d>sure&&!spotted(side,o))return; // дальше обычного — только по разведке
     const score=k*10-d*.5-(o.role?0:3)+(flash?25:0);
     if(score>bs){bs=score;best=o;}
@@ -380,7 +381,7 @@ function damage(o,amount,bySide,by){
   if(o.hp<=0){
     o.hp=0;
     if(by&&by.role){const r=rankOf(by);by.xp=(by.xp||0)+1;if(!by.side&&rankOf(by)>r)EV.toast(`${C.factions[G.sides[0].faction].units[by.role]}: теперь ${RANKS[rankOf(by)]}`);}
-    if(o.role)moraleHit(o,by);
+    if(o.role){moraleHit(o,by);addWreck(o);}
     if(o.role==='truck'&&o.decoy){if(!bySide)EV.toast('Грузовик оказался ложным');else if(!o.side)EV.toast('Враг клюнул на ложный конвой');}
     else if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
     if(!bySide){relate(o.side,-.6);if(o.role)playerKill(o.side);}
@@ -390,6 +391,7 @@ function damage(o,amount,bySide,by){
   }
 }
 function shoot(src,side,st,tg,dmgMul){
+  if(src.role)src.shotT=G.time;
   const hit=(o,k)=>{suppress(o,supOf(src,st.w)*k,src);damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k*flankMul(o,src,st.w),side,src);};
   if(st.w==='art'){
     src.flash=G.time+C.arty.flash;if(src.role&&src.shells!==undefined)src.shells=Math.max(0,src.shells-1);
@@ -406,7 +408,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);bankStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);bankStep(dt);staffStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -418,7 +420,7 @@ function step(dt){
   for(const s of SIDES){
     if(G.out[s])continue;
     const side=G.sides[s], e=eco[s];
-    side.money+=e.inc*dt;
+    side.money+=e.inc*dt;addStat(s,'earned',e.inc*dt);
     /* очередь производства: каждый тип здания работает над своим заказом */
     const plantsBonus=C.sites.factory.prod*owned(s,'factory');
     const houses=ready(s).filter(b=>b.type==='house').reduce((a,b)=>a+.08*growth(b.lv-1),0);

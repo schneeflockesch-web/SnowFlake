@@ -228,6 +228,8 @@ function extraStats(actions){
   warActions(actions);
   echelonActions(actions);devActions(actions);
   const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&!['truck','engineer'].includes(u.role));
+  if(army.some(camoOk)&&warOn()&&!sel.place&&!sel.rally)actions.push(`<button data-act="mask" class="${army.filter(camoOk).every(u=>u.mask)?'on':''}">Маскировка</button>`);
+  if(selArmy().some(u=>u.role==='engineer')&&G.wrecks?.length&&!sel.place&&!sel.rally)actions.push('<button data-act="salvage">К обломкам</button>');
   if(army.length&&warOn()&&!sel.place&&!sel.rally)actions.push(`<button data-act="reserve" class="${army.every(u=>u.reserve)?'on':''}">${army.every(u=>u.reserve)?'Убрать из резерва':'В резерв'}</button>`);
   if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
   else if(warOn()&&!sel.units.size&&!sel.place&&!sel.rally&&fields(0).length)actions.push(`<button data-act="drop">${ico('air')}Десант · ${dropCool(0)?Math.ceil(dropCool(0))+' с':SAB.drop.cost}</button>`);
@@ -300,6 +302,32 @@ function reconHtml(){
   return `<div class="col"><small><b>Разведка</b></small><button data-act="intel" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
     +(G.reports||[]).slice(0,3).map(r=>`<small class="mute">${r.t/60|0}-я минута<br>${r.lines.map(esc).join('<br>')}</small>`).join('')+'</div>';
 }
+function staffHtml(){
+  const I=C.intel,t=G.task;let h='<div class="col"><small><b>Задачи и контрразведка</b></small>';
+  if(t){h+=`<small>${taskText(t)}${t.n?` (${taskProgress(t)}/${t.n})`:''}<br><span class="mute">ещё ${Math.ceil(t.until-G.time)} с · награда ${t.money} и ${t.sci} науки</span></small>`;
+    if(t.i!=null)h+='<button data-act="taskgo"><span>Показать на карте</span></button>';
+    h+='<button data-act="taskskip"><span>Отказаться</span></button>';}
+  else h+=`<small class="mute">${warOn()?'Новая задача скоро':'Задачи появятся с началом войны'}</small>`;
+  h+=`<button data-act="ci" ${ciOn(0)||G.sides[0].money<I.cost?'disabled':''}><span>Контрразведка · ${I.cost}<i>${ciOn(0)?'работает ещё '+Math.ceil(G.ci[0]-G.time)+' с':'без саботажа и забастовок, враг виден лучше'}</i></span></button>`;
+  return h+'<button data-act="stats"><span>Статистика боя</span></button></div>';
+}
+ACTIONS.taskgo=()=>{const o=G.task&&G.outposts[G.task.i];if(o){cam.x=o.x;cam.y=o.y;clampCam();refresh();}};
+ACTIONS.taskskip=()=>{if(G.task)endTask(false,true);refresh();};
+ACTIONS.ci=()=>bankDone(buyCounterIntel(0),'Контрразведка начала работу');
+let statsWas=false;
+ACTIONS.stats=()=>{statsWas=paused;paused=true;dialog(statsTables()+'<div class="row"><button class="primary" data-act="statsclose">Закрыть</button></div>');$('dlg').scrollTop=0;};
+ACTIONS.statsclose=()=>{paused=statsWas;closeMenu();};
+const selArmy=()=>G.units.filter(u=>sel.units.has(u.id)&&u.side===0);
+ACTIONS.mask=()=>{
+  const a=selArmy().filter(camoOk),on=!a.every(u=>u.mask);
+  for(const u of a){if(on){u.mask=true;delete u.still;}else{delete u.mask;delete u.camo;}}
+  toast(on?`Маскировка: замрите на ${C.intel.camoWait} с, и враг заметит только вблизи`:'Маскировка снята');autosave();refresh();
+};
+ACTIONS.salvage=()=>{
+  const eng=selArmy().filter(u=>u.role==='engineer');let n=0;
+  for(const u of eng){const w=[...(G.wrecks||[])].sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[n++%Math.max(1,(G.wrecks||[]).length)];if(w)order([u],w.x,w.y);}
+  toast(G.wrecks?.length?'Инженеры идут к обломкам':'Обломков нет');
+};
 function bankHtml(){
   const B=C.bank,k=crisisNow();let h='<div class="col"><small><b>Банк и кризисы</b></small>';
   if(k){const done=G.crisis.fixed[0];

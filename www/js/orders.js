@@ -130,3 +130,110 @@ function squadStep(dt){
     if(go.length)order(go,t.x,t.y);
   }
 }
+
+/* ---------- штаб 10.5: задачи, контрразведка, маскировка, обломки, статистика ---------- */
+const xstat=s=>((G.stats.x??=[{},{},{}])[s]);
+const addStat=(s,k,v=1)=>{const x=xstat(s);x[k]=(x[k]||0)+v;};
+const ciOn=s=>(G.ci?.[s]||0)>G.time;
+function buyCounterIntel(s){
+  const I=C.intel;if(ciOn(s))return 'контрразведка уже работает';
+  if(G.sides[s].money<I.cost)return `нужно ${I.cost}`;
+  G.sides[s].money-=I.cost;(G.ci??={})[s]=G.time+I.time;return '';
+}
+/* замаскированный боец виден только вблизи; AI всегда прячет противотанковые расчёты */
+const wantsCamo=u=>u.mask||(u.side>0&&C.units[u.role].w==='at');
+const camoOk=u=>C.units[u.role].type!=='air'&&C.units[u.role].cat!=='sea';
+function camoSeenBy(side,o){
+  const r=C.intel.camoSee*(ciOn(side)?2:1);
+  return G.units.some(v=>v.side===side&&v.hp>0&&Math.hypot(v.x-o.x,v.y-o.y)<=r*(v.role==='recon'?2:1));
+}
+function camoStep(u){
+  if(!wantsCamo(u)||!camoOk(u)){if(u.camo)delete u.camo;return;}
+  if(u.tx!==null||u.shotT>G.time-C.intel.shotReveal){u.still=G.time;delete u.camo;return;}
+  u.still??=G.time;if(G.time-u.still>=C.intel.camoWait)u.camo=true;
+}
+/* обломки техники: чужие — трофей, свои — эвакуация */
+const leavesWreck=u=>C.units[u.role].type==='tank'&&u.role!=='truck'&&!u.hero;
+function addWreck(u){if(leavesWreck(u))(G.wrecks??=[]).push({x:u.x,y:u.y,s:u.side,role:u.role,t:G.time,work:{}});}
+function wreckWorth(w,s){return unitStats(w.s,w.role).cost*(s===w.s?C.wreck.evacCost:C.wreck.trophyShare);}
+function wreckStep(dt){
+  const W=C.wreck,list=G.wrecks??=[];
+  const eng=G.units.filter(u=>u.role==='engineer'&&u.hp>0&&!u.job);
+  for(let i=list.length-1;i>=0;i--){
+    const w=list[i];
+    if(G.time-w.t>W.ttl){list.splice(i,1);continue;}
+    const e=eng.find(u=>Math.hypot(u.x-w.x,u.y-w.y)<=W.reach);
+    if(!e){
+      for(const u of eng)if(u.side>0&&u.tx===null&&Math.hypot(u.x-w.x,u.y-w.y)<=W.auto){order([u],w.x,w.y);break;}
+      continue;
+    }
+    const s=e.side,own=s===w.s;
+    if(own&&(G.sides[s].money<wreckWorth(w,s)||units_of(s).length>=economy(s).pop))continue;
+    w.work[s]=(w.work[s]||0)+dt;
+    if(w.work[s]<(own?W.evac:W.trophy))continue;
+    if(own){
+      G.sides[s].money-=wreckWorth(w,s);
+      const u=spawnUnit(s,w.role,w.x,w.y);u.hp*=W.evacHp;addStat(s,'evac');
+      if(!s)EV.toast(`Эвакуирован: ${C.factions[G.sides[0].faction].units[w.role]}`);
+    }else{
+      const got=Math.round(wreckWorth(w,s));G.sides[s].money+=got;addStat(s,'trophy');
+      if(!s)EV.toast(`Трофеи: +${got} припасов`);
+    }
+    list.splice(i,1);EV.changed();
+  }
+}
+/* задачи штаба (только игроку) */
+const siteList=()=>G.outposts;
+function makeTask(){
+  const T=C.staff,h=G.bases[0],by=(a)=>a.sort((p,q)=>Math.hypot(p.o.x-h.x,p.o.y-h.y)-Math.hypot(q.o.x-h.x,q.o.y-h.y));
+  const all=siteList().map((o,i)=>({o,i})).filter(a=>a.o.kind!=='bridge');
+  const foe=by(all.filter(a=>a.o.owner!==0)),own=by(all.filter(a=>a.o.owner===0)).reverse();
+  const opts=['kill'];if(foe.length)opts.push('take');if(own.length)opts.push('hold');if(G.stats.convoys[0]>0)opts.push('convoy');
+  const pool=opts.filter(k=>k!==G.taskLast),k=pool[Math.random()*pool.length|0]||opts[0],d=T[k];
+  const t={k,until:G.time+d.time,money:d.money,sci:d.sci};
+  if(k==='take')t.i=foe[Math.random()*Math.min(3,foe.length)|0].i;
+  if(k==='hold')t.i=own[0].i;
+  if(k==='kill'){t.n=d.n;t.base=G.stats.kills[0];}
+  if(k==='convoy'){t.n=d.n;t.base=G.stats.convoys[0];}
+  return t;
+}
+function taskText(t){
+  const name=t.i!=null?`«${siteList()[t.i].name}»`:'';
+  return {take:`Займите ${name}`,hold:`Удержите ${name} до конца срока`,kill:`Уничтожьте ${t.n} врагов`,convoy:`Доставьте конвои: ${t.n}`}[t.k];
+}
+const taskProgress=t=>t.k==='kill'?G.stats.kills[0]-t.base:t.k==='convoy'?G.stats.convoys[0]-t.base:0;
+function endTask(ok,quiet){
+  const t=G.task;G.taskLast=t.k;G.task=null;G.taskNext=G.time+C.staff.every;
+  if(ok){G.sides[0].money+=t.money;gainSci(0,t.sci);addStat(0,'tasks');EV.toast(`Задача выполнена: +${t.money} припасов, +${t.sci} науки`);}
+  else if(!quiet)EV.toast('Задача штаба не выполнена');
+  EV.changed(true);
+}
+function taskStep(){
+  if(!warOn()||G.out[0])return;
+  const t=G.task;
+  if(!t){if(G.time>=(G.taskNext??=G.time+C.staff.first)){G.task=makeTask();EV.toast(`Штаб: ${taskText(G.task).toLowerCase()}`);EV.changed(true);}return;}
+  const o=t.i!=null?siteList()[t.i]:null;
+  if(t.k==='take'&&o.owner===0)return endTask(true);
+  if(t.k==='hold'&&o.owner!==0)return endTask(false);
+  if((t.k==='kill'||t.k==='convoy')&&taskProgress(t)>=t.n)return endTask(true);
+  if(G.time>=t.until)endTask(t.k==='hold');
+}
+/* история для статистики: раз в 30 с, не больше двух часов */
+function histStep(){
+  if(G.time<(G.histT||0))return;G.histT=G.time+30;
+  const h=G.hist??=[];
+  h.push([G.time|0,...SIDES.map(s=>units_of(s).length),...SIDES.map(s=>G.outposts.filter(o=>o.owner===s).length)]);
+  if(h.length>240)h.shift();
+  for(const s of SIDES){const x=xstat(s);x.peak=Math.max(x.peak||0,units_of(s).length);}
+}
+function staffStep(dt){wreckStep(dt);taskStep();histStep();for(const u of G.units)camoStep(u);}
+function chartSvg(title,off){
+  const h=G.hist||[];if(h.length<2)return '';
+  const max=Math.max(1,...h.flatMap(r=>SIDES.map(s=>r[off+s]))),W=600,H=120;
+  const line=s=>`<polyline fill="none" stroke="${LIGHT[s]}" stroke-width="2.5" points="${h.map((r,i)=>`${(i/(h.length-1)*W).toFixed(1)},${(H-r[off+s]/max*(H-6)-3).toFixed(1)}`).join(' ')}"/>`;
+  return `<h3>${title} (макс. ${max})</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#0003;border-radius:8px">${SIDES.map(line).join('')}</svg>`;
+}
+function statsTables(){
+  const rows=[['Заработано припасов','earned'],['Самая большая армия','peak'],['Трофеев собрано','trophy'],['Техники эвакуировано','evac'],['Кредитов взято','loans'],['Кризисов решено','crises'],['Задач штаба','tasks']];
+  return `<h3>Подробная статистика</h3><table><tr><td></td>${SIDES.map(s=>`<td style="color:${LIGHT[s]}">${s?fac(s).name:'Вы'}</td>`).join('')}</tr>${rows.map(([n,k])=>`<tr><td>${n}</td>${SIDES.map(s=>`<td>${k==='tasks'&&s?'—':fmt(Math.round(xstat(s)[k]||0))}</td>`).join('')}</tr>`).join('')}</table>${chartSvg('Численность армий',1)}${chartSvg('Объекты под контролем',4)}`;
+}

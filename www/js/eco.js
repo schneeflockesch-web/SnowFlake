@@ -180,7 +180,7 @@ function takeLoan(s,id){
   const why=loanLock(s,id);if(why)return why;
   const k=C.bank.loans.find(k=>k.id===id),due=loanDue(s,k);
   loansOf(s).push({id,sum:k.sum,due,left:due,arrears:0,pay:due/k.term});
-  G.sides[s].money+=k.sum;return '';
+  G.sides[s].money+=k.sum;addStat(s,'loans');return '';
 }
 /* досрочно: половину ещё не набежавших процентов банк прощает */
 function repayCost(l){const interest=(l.due-l.sum)*(l.left/l.due);return Math.ceil(l.left+l.arrears-interest*C.bank.earlyBack);}
@@ -215,7 +215,7 @@ const debtMul=s=>G.sides[s].loans?.some(l=>l.arrears>1)?C.bank.arrearsIncome:1;
 function fixCrisis(s){
   const c=G.crisis;if(!c||!crisisNow()||c.fixed[s])return 'кризиса нет';
   const k=C.crisis.list[c.k];if(G.sides[s].money<k.fix)return `нужно ${k.fix}`;
-  G.sides[s].money-=k.fix;c.fixed[s]=true;return '';
+  G.sides[s].money-=k.fix;c.fixed[s]=true;addStat(s,'crises');return '';
 }
 function crisisStep(){
   const K=C.crisis;
