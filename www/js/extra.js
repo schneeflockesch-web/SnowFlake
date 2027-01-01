@@ -57,8 +57,9 @@ function showBox(){
 function orderTo(sx,sy,queue){
   if(!G||menuOpen())return;
   if(sel.place||sel.rally){sel.clear();refresh();return;}
-  if(!sel.units.size)return;
   const [x,y]=toWorld(sx,sy),hit=pickAt(x,y);
+  const own=hit?.kind==='unit'&&sel.units.has(hit.ref.id);
+  if(!sel.units.size||own){if(typeof ctxMenu==='function')ctxMenu(sx,sy);return;}
   if(queue){queueOrder(selList(),x,y);EV.fx('hit',x,y,.5);Snd.play('click');toast('Точка добавлена в очередь приказов');refresh();return;}
   giveOrder(x,y,hit&&hit.kind!=='unit'&&hit.kind!=='bld'?hit:null,hit?.kind==='unit'?hit:null);
   refresh();

@@ -434,6 +434,8 @@ function settingsMenu(){
   <div class="row"><button data-act="sound">Звук: ${settings.sound===false?'выключен':'включён'}</button><button data-act="tutor">Пройти обучение</button></div>
   <div class="row">${[[.25,'Тихо'],[.6,'Средне'],[1,'Громко']].map(([v,n])=>`<button data-act="vol" data-v="${v}" class="${(settings.volume??.6)===v?'on':''}">${n}</button>`).join('')}</div>
   <button data-act="keys">Управление мышью и клавиатурой</button>
+  <h3>Масштаб интерфейса</h3><div class="row">${UI_SCALES.map(v=>`<button data-act="uiscale" data-v="${v}" class="${(settings.uiScale||1)===v?'on':''}">${Math.round(v*100)}%</button>`).join('')}</div>
+  <button data-act="fpsmeter">Счётчик кадров: ${settings.fps?'включён':'выключен'}</button>
   <h3>Перенос сохранения</h3><textarea id="io" placeholder="Строка сохранения"></textarea>
   <div class="row">${G&&!G.over?'<button data-act="doexport">Экспорт</button>':''}<button data-act="doimport">Импорт</button></div><button data-act="back">Назад</button>`);
 }
