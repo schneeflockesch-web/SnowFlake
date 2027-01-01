@@ -23,6 +23,19 @@ function pickSquad(n){
 }
 ACTIONS.squad=ds=>pickSquad(+ds.n);
 
+/* перетащить кнопку отряда: на карту — приказ идти, на другую кнопку — объединить */
+let sqDrag=null;
+$('squads').addEventListener('pointerdown',ev=>{const b=ev.target.closest('[data-sq]');if(b&&ev.button===0)sqDrag={n:+b.dataset.sq,x:ev.clientX,y:ev.clientY};});
+addEventListener('pointerup',ev=>{
+  const d=sqDrag;sqDrag=null;if(!d||!G||Math.hypot(ev.clientX-d.x,ev.clientY-d.y)<24)return;
+  const el=document.elementFromPoint(ev.clientX,ev.clientY),list=squadUnits(d.n);if(!list.length)return;
+  const other=el?.closest?.('[data-sq]');
+  if(other){const m=+other.dataset.sq;if(m!==d.n){for(const u of list)u.sq=m;delete G.squadAuto?.[d.n];delete G.squadTask?.[d.n];delete G.squadNames[d.n];if(G.squadAuto?.[m])setSquadAuto(m,true);toast(`Отряд ${d.n} влит в отряд ${m}`);}}
+  else if(el===cv){sel.clear();for(const u of list)sel.units.add(u.id);orderTo(ev.clientX,ev.clientY,ev.shiftKey);}
+  else return;
+  autosave();refresh();
+});
+
 /* ---------- рамка ---------- */
 let boxMode=false,drag=null;
 ACTIONS.box=()=>{boxMode=!boxMode;if(boxMode)toast(DESK()?'Протяните мышью: выделю войска в рамке':'Проведите пальцем: выделю войска в рамке');refresh();};
@@ -41,17 +54,19 @@ function showBox(){
 }
 
 /* ---------- приказ (правая кнопка мыши) ---------- */
-function orderTo(sx,sy){
+function orderTo(sx,sy,queue){
   if(!G||menuOpen())return;
   if(sel.place||sel.rally){sel.clear();refresh();return;}
   if(!sel.units.size)return;
   const [x,y]=toWorld(sx,sy),hit=pickAt(x,y);
+  if(queue){queueOrder(selList(),x,y);EV.fx('hit',x,y,.5);Snd.play('click');toast('Точка добавлена в очередь приказов');refresh();return;}
   giveOrder(x,y,hit&&hit.kind!=='unit'&&hit.kind!=='bld'?hit:null,hit?.kind==='unit'?hit:null);
   refresh();
 }
 function giveOrder(x,y,hit,unitHit){
   const list=G.units.filter(u=>sel.units.has(u.id));if(!list.length)return;
   const at=hit?hit.ref:unitHit?unitHit.ref:{x,y};
+  const task=G.squadTask?.[list[0].sq];if(task&&list.every(u=>u.sq===list[0].sq))delete G.squadTask[list[0].sq];
   order(list,at.x,at.y);
   const b=unitHit?.kind==='bld'&&hostile(0,unitHit.ref.side)&&!unitHit.ref.ruined?unitHit.ref:null;
   if(b)for(const u of list)if(!naval(u.role)&&C.units[u.role].type!=='air')u.focus=b.id;
@@ -172,7 +187,7 @@ document.addEventListener('keydown',ev=>{
   if(!G||/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName))return;
   if(tree.open){if(ev.code==='Escape'||ev.code==='KeyT')closeTech();return;}
   if(menuOpen()){if(ev.code==='Escape'&&!G.over)closeMenu();return;}
-  const digit=/^Digit([123])$/.exec(ev.code)?.[1];
+  const digit=/^Digit([1-9])$/.exec(ev.code)?.[1];
   if(PAN[ev.code]){ev.preventDefault();held.add(ev.code);}
   else if(ev.code==='Space'){ev.preventDefault();if(!ev.repeat)ACTIONS.pause();}
   else if(digit){ev.preventDefault();ev.shiftKey||ev.ctrlKey?assignSquad(+digit):pickSquad(+digit);}
@@ -206,7 +221,7 @@ function extraFrame(dt,running){
 function extraStats(actions){
   for(const b of document.querySelectorAll('[data-sq]')){
     const n=+b.dataset.sq,k=squadUnits(n).length;
-    setHtml(b,`${esc((G.squadNames[n]||'').slice(0,6)||String(n))}${k?`<i>${k}</i>`:''}`);b.classList.toggle('on',!!k);
+    setHtml(b,`${esc((G.squadNames[n]||'').slice(0,6)||String(n))}${k?`<i>${k}</i>`:''}`);b.classList.toggle('on',!!k);b.hidden=n>C.squads.shown&&!k;
   }
   $('bBox').classList.toggle('on',boxMode);
   if(!sel.place&&!sel.rally&&!dropMode)cauldronActions(actions);
@@ -463,14 +478,20 @@ ACTIONS.sqadd=()=>{
   let n=0;for(const u of G.units)if(fighter(u)&&!u.sq&&u.role!=='engineer'&&Math.hypot(u.x-x,u.y-y)<14){u.sq=activeSquad;sel.units.add(u.id);n++;}
   toast(n?`Пополнение: ${n}`:'Рядом нет свободных бойцов');autosave();refresh();
 };
-ACTIONS.sqdel=()=>{for(const u of G.units)if(u.sq===activeSquad)delete u.sq;delete G.squadNames[activeSquad];toast('Отряд распущен');activeSquad=0;autosave();refresh();};
+ACTIONS.sqdel=()=>{for(const u of G.units)if(u.sq===activeSquad)delete u.sq;delete G.squadNames[activeSquad];delete G.squadAuto?.[activeSquad];delete G.squadTask?.[activeSquad];toast('Отряд распущен');activeSquad=0;autosave();refresh();};
+ACTIONS.sqtask=ds=>{
+  G.squadTask??={};const on=G.squadTask[activeSquad]!==ds.k;
+  if(on){G.squadTask[activeSquad]=ds.k;for(const u of sqMembers(activeSquad)){u.hold=false;u.patrol=null;delete u.queue;}G.sqT=0;}else delete G.squadTask[activeSquad];
+  toast(on?(ds.k==='capture'?'Отряд сам захватывает объекты':'Отряд сам держит самый тяжёлый участок фронта'):'Задача снята');autosave();refresh();
+};
+ACTIONS.sqauto=()=>{const on=!G.squadAuto?.[activeSquad];setSquadAuto(activeSquad,on);toast(on?'Потери будут пополняться: свободные бойцы или новый набор':'Пополнение выключено');autosave();refresh();};
 ACTIONS.sqname=()=>{paused=true;dialog(`<h2>Название отряда ${activeSquad}</h2><input id="sqn" maxlength="14" value="${esc(G.squadNames[activeSquad]||'')}"><button class="primary" data-act="sqsave">Сохранить</button>`);};
 ACTIONS.sqsave=()=>{const v=$('sqn').value.trim();if(v)G.squadNames[activeSquad]=v;else delete G.squadNames[activeSquad];autosave();closeMenu();};
 function extraActions(a){
   const list=selList(),l=list.find(u=>u.role==='lander');
   if(l){a.push(`<button data-act="board">${ico('boat')}Погрузить</button>`);if(l.cargo?.length)a.push(`<button data-act="unload">${ico('unboat')}Высадить (${l.cargo.length})</button>`);}
   const n=list.length?list[0].sq:0;
-  if(n&&list.every(u=>u.sq===n)){activeSquad=n;a.push(`<span>${esc(G.squadNames[n]||'Отряд '+n)}</span>`,`<button data-act="sqadd">${ico('plus')}</button>`,`<button data-act="sqname">${ico('edit')}</button>`,'<button data-act="sqdel">Расформировать</button>');}
+  if(n&&list.every(u=>u.sq===n)){activeSquad=n;a.push(`<span>${esc(G.squadNames[n]||'Отряд '+n)}</span>`,`<button data-act="sqadd">${ico('plus')}</button>`,`<button data-act="sqname">${ico('edit')}</button>`,`<button data-act="sqtask" data-k="capture" class="${G.squadTask?.[n]==='capture'?'on':''}">Задача: захват</button>`,`<button data-act="sqtask" data-k="defend" class="${G.squadTask?.[n]==='defend'?'on':''}">Задача: фронт</button>`,`<button data-act="sqauto" class="${G.squadAuto?.[n]?'on':''}">Пополнять${G.squadAuto?.[n]?' ✓':''}</button>`,'<button data-act="sqdel">Расформировать</button>');}
 }
 
 /* ---------- разведка ---------- */

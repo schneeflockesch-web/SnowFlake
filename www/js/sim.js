@@ -231,7 +231,7 @@ function spawnUnit(s,role,x,y){
 }
 function order(units,x,y){
   x=Math.max(0,Math.min(MW-1,x));y=Math.max(0,Math.min(MH-1,y));
-  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.barrage;delete u.plan;delete u.focus;delete u.ech;u.unloadAt=false;}
+  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.barrage;delete u.plan;delete u.focus;delete u.ech;delete u.queue;u.unloadAt=false;}
   const n=units.length,road=roadSlots(x,y,units.filter(u=>roadbound(u.role)).length||1);let k=0;
   units.forEach((u,i)=>{
     if(naval(u.role)){const g=snapSea(x,y),p=snapSea(g.x+(i%3-1)*1.4,g.y+((i/3|0)%3)*1.4);u.tx=p.x;u.ty=p.y;u.gx=g.x;u.gy=g.y;u.chase=null;return;}
@@ -405,7 +405,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -433,6 +433,7 @@ function step(dt){
       if(q.left<=0){
         const p=plants[busy[from]-1], o=q.at>=0&&G.outposts[q.at]?.owner===s?G.outposts[q.at]:null;
         const u=spawnUnit(s,q.role,o?o.x:p.x,o?o.y+1:p.y+(C.units[q.role].type==='air'?0:1.5));
+        if(q.sq)u.sq=q.sq;
         if(!o&&p.rally)order([u],p.rally.x,p.rally.y);else if(C.units[q.role].cat==='sea'){u.ax=u.x;u.ay=u.y;}
         side.queue.splice(i--,1);busy[from]--;EV.changed();
       }
@@ -444,7 +445,7 @@ function step(dt){
     if(u.hp<=0)continue;
     u.px=u.x;u.py=u.y;
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
-    if(u.patrol||u.escort||u.hold)ordersStep(u);
+    if(u.patrol||u.escort||u.hold||u.queue)ordersStep(u);
     const lead=u.aura>G.time?1:0;
     let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed')*devSpeed(u);
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);

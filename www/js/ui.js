@@ -346,7 +346,7 @@ const release=ev=>{
   if(touches.size||gest.moved||longFired||ev.type!=='pointerup')return;
   if(p.mouse&&p.button===1)return;
   if(p.mouse&&p.button===0&&ev.shiftKey&&!sel.place&&!sel.rally){shiftPick(ev.clientX,ev.clientY);return;}
-  if(p.mouse&&p.button===2)orderTo(ev.clientX,ev.clientY);
+  if(p.mouse&&p.button===2)orderTo(ev.clientX,ev.clientY,ev.shiftKey);
   else if(p.mouse&&p.button===0&&!sel.place&&!sel.rally){sel.clear();tap(ev.clientX,ev.clientY);}
   else if(!p.mouse||p.button===0)tap(ev.clientX,ev.clientY);
 };

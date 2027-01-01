@@ -198,6 +198,8 @@ const BALANCE_CONFIG = {
     docCost:200,docCool:120,
     fat:{move:.6,veh:.3,fight:1,rest:3,shelter:6,from:50,slow:250,tired:80,tiredDmg:.85},
     mor:{base:70,drift:1,home:80,pocket:30,tired:50,hungry:55,near:6,death:6,kill:5,low:30,lowDmg:.8,lowSpeed:.95,high:85,highDmg:1.1}},
+  /* отряды 10.3: до девяти, задачи и автопополнение */
+  squads:{count:9,shown:5,tick:3,keepMoney:100,defendRange:8},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},

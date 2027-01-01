@@ -52,10 +52,11 @@ function toggleFullscreen(){
   if(document.fullscreenElement)document.exitFullscreen?.();
   else document.documentElement.requestFullscreen?.().catch(()=>toast('Браузер не разрешил полный экран. Откройте файл игры для ПК'));
 }
+const HIRE=['KeyE','KeyY','KeyU','KeyJ','KeyK','KeyL','KeyZ'];
 function keysHelp(){
   paused=true;
   const rows=[['Левая кнопка','выбрать; протянуть — рамка'],['Shift + щелчок','добавить или убрать бойца'],['Двойной щелчок','все такие же бойцы на экране'],['Правая кнопка','идти, атаковать, захватить'],['Средняя или правая + тянуть','двигать карту'],['WASD, стрелки, край окна','двигать карту'],['Колесо','приблизить и отдалить'],
-    ['Tab / Shift+Tab','следующая вкладка меню'],['4 … 9, 0','нанять или построить карточку по счёту'],['1 2 3 (Shift — записать)','отряды'],['Q','вся армия'],['X / V','стоп / держать позицию'],['P / C','патруль / охранять'],['N / R','гранаты / врассыпную'],['G','окоп (сапёр)'],['M / H','вся карта / штаб'],['T','дерево технологий'],['I','доходы'],['F','полный экран'],['Пробел, + −','пауза, скорость'],['Esc','отмена, меню'],['F1 или ?','эта подсказка']];
+    ['Tab / Shift+Tab','следующая вкладка меню'],['E Y U J K L Z','нанять или построить карточку по счёту'],['1 … 9 (Shift — записать)','отряды; дважды — показать'],['Shift + правая кнопка','добавить точку в очередь приказов'],['Тянуть кнопку отряда','на карту — идти; на другую — объединить'],['Q','вся армия'],['X / V','стоп / держать позицию'],['P / C','патруль / охранять'],['N / R','гранаты / врассыпную'],['G','окоп (сапёр)'],['M / H','вся карта / штаб'],['T','дерево технологий'],['I','доходы'],['F','полный экран'],['Пробел, + −','пауза, скорость'],['Esc','отмена, меню'],['F1 или ?','эта подсказка']];
   dialog(`<h2>Управление</h2><table>${rows.map(([k,v])=>`<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table>
   <div class="row"><button data-act="edge">Прокрутка у края: ${settings.edge===false?'выкл':'вкл'}</button><button data-act="fullscreen">Полный экран</button></div><button class="primary" data-act="keysclose">Понятно</button>`);
 }
@@ -63,13 +64,13 @@ document.addEventListener('keydown',ev=>{
   if(!G||/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)||tree.open||ev.ctrlKey||ev.altKey||ev.metaKey)return;
   if(ev.code==='F1'||ev.key==='?'){ev.preventDefault();if(!menuOpen())keysHelp();return;}
   if(menuOpen())return;
-  const has=sel.units.size,digit=/^Digit([4567890])$/.exec(ev.code)?.[1];
+  const has=sel.units.size,card=HIRE.indexOf(ev.code);
   if(ev.code==='Tab'){
     ev.preventDefault();const ids=TABS.map(t=>t[0]).filter(t=>t!=='tech'),i=ids.indexOf(tab);
     act({tab:ids[(i+(ev.shiftKey?ids.length-1:1))%ids.length]});$('app').classList.remove('closed');
-  } else if(digit&&!ev.repeat){
+  } else if(card>=0&&!ev.repeat){
     ev.preventDefault();
-    const b=[...$('list').querySelectorAll('button.card')][digit==='0'?6:+digit-4];if(b&&!b.disabled)act(b.dataset);
+    const b=[...$('list').querySelectorAll('button.card')][card];if(b&&!b.disabled)act(b.dataset);
   } else if(ev.code==='KeyF')toggleFullscreen();
   else if(ev.code==='KeyI')ACTIONS.income();
   else if(has&&ev.code==='KeyV')ACTIONS.hold();
@@ -84,6 +85,6 @@ ACTIONS.edge=()=>{settings.edge=settings.edge===false;saveSettings();keysHelp();
 ACTIONS.fullscreen=()=>{toggleFullscreen();};
 /* номера клавиш на карточках */
 new MutationObserver(()=>{
-  [...$('list').querySelectorAll('button.card')].slice(0,7).forEach((b,i)=>{if(!b.querySelector('.key'))b.insertAdjacentHTML('afterbegin',`<i class="key">${i<6?i+4:0}</i>`);});
+  [...$('list').querySelectorAll('button.card')].slice(0,HIRE.length).forEach((b,i)=>{if(!b.querySelector('.key'))b.insertAdjacentHTML('afterbegin',`<i class="key">${HIRE[i].slice(3)}</i>`);});
 }).observe($('list'),{childList:true,subtree:true});
 applyDesk();

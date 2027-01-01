@@ -3,6 +3,7 @@
 const NADE={range:6.5,cool:25,dmg:42,splash:1.6};
 const inf=u=>C.units[u.role].type==='inf';
 function ordersStep(u){
+  if(u.queue&&u.tx===null&&!u.tgRef&&!u.chase&&!u.ech){const q=u.queue,p=q.shift();order([u],p.x,p.y);if(q.length)u.queue=q;return;}
   if(u.patrol){
     if(u.tx===null&&!u.tgRef&&!u.chase&&G.time>(u.patrol.wait||0)){
       const p=u.patrol;p.to^=1;const [x,y]=p.to?p.b:p.a,keep=p;order([u],x,y);u.patrol=keep;keep.wait=G.time+2;}
@@ -81,4 +82,51 @@ function peaceStep(dt){
   const out=[[],[],[]],foreign=(u,x,y)=>{const o=sectorOwner(x,y);return o>=0&&o!==u.side&&!allied(u.side,o);};
   for(const u of G.units)if(grounded(u)&&foreign(u,u.x,u.y)&&(u.tx==null||foreign(u,u.tx,u.ty)))out[u.side].push(u);
   out.forEach((a,s)=>{if(a.length)order(a,G.bases[s].x,G.bases[s].y);});
+}
+
+/* ---------- отряды 10.3: очередь приказов, задачи и пополнение ---------- */
+/* Shift: следующая точка после текущей */
+function queueOrder(units,x,y){
+  units.forEach((u,i)=>{
+    const p={x:x+(i%3-1)*.8,y:y+((i/3|0)%3-1)*.8};
+    if(u.tx===null&&!u.queue){order([u],p.x,p.y);return;}
+    if((u.queue??=[]).length<8)u.queue.push(p);
+  });
+}
+const sqMembers=n=>G.units.filter(u=>u.side===0&&u.sq===n&&u.hp>0);
+const sqCentre=l=>({x:l.reduce((a,u)=>a+u.x,0)/l.length,y:l.reduce((a,u)=>a+u.y,0)/l.length});
+function setSquadAuto(n,on){
+  G.squadAuto??={};
+  if(!on){delete G.squadAuto[n];return null;}
+  const want={};for(const u of sqMembers(n))want[u.role]=(want[u.role]||0)+1;
+  return G.squadAuto[n]=want;
+}
+function replenish(n){
+  const want=G.squadAuto[n],have={};for(const u of sqMembers(n))have[u.role]=(have[u.role]||0)+1;
+  const q=G.sides[0].queue;for(const j of q)if(j.sq===n)have[j.role]=(have[j.role]||0)+1;
+  for(const role in want){
+    if((have[role]||0)>=want[role])continue;
+    const free=G.units.find(u=>u.side===0&&u.role===role&&u.hp>0&&!u.sq&&!u.reserve&&!u.ech&&!u.guard&&!u.pocket&&u.tx===null&&!u.tgRef);
+    if(free){free.sq=n;const m=sqMembers(n).filter(u=>u!==free);if(m.length){const c=sqCentre(m);order([free],c.x,c.y);}return 'join';}
+    if(G.sides[0].money>=unitStats(0,role).cost+C.squads.keepMoney&&produce(0,role,-1)){q[q.length-1].sq=n;return 'train';}
+  }
+  return '';
+}
+/* задача отряда: свободные бойцы сами занимаются делом */
+function squadTarget(n,list){
+  const c=sqCentre(list),near=(a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y);
+  if(G.squadTask[n]==='capture')return G.outposts.filter(o=>o.kind!=='bridge'&&(o.owner<0||o.owner>0&&hostile(0,o.owner))).sort(near)[0]||null;
+  const front=frontSectors(0).sort((a,b)=>(G.press?.[b]||0)-(G.press?.[a]||0)||near(sectorSite(a),sectorSite(b)));
+  return front.length?sectorSite(front[0]):null;
+}
+function squadStep(dt){
+  if((G.sqT=(G.sqT||0)-dt)>0)return;G.sqT=C.squads.tick;
+  G.squadAuto??={};G.squadTask??={};
+  for(const n in G.squadAuto)replenish(+n);
+  for(const n in G.squadTask){
+    const idle=sqMembers(+n).filter(u=>u.tx===null&&!u.tgRef&&!u.chase&&!u.hold&&!u.ech&&!u.queue);if(!idle.length)continue;
+    const t=squadTarget(+n,idle);if(!t)continue;
+    const go=idle.filter(u=>Math.hypot(u.x-t.x,u.y-t.y)>(G.squadTask[n]==='capture'?4:C.squads.defendRange));
+    if(go.length)order(go,t.x,t.y);
+  }
 }
