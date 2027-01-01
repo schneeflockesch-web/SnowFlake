@@ -143,7 +143,7 @@ function pocketStep(){
     const P=WIN.pocket;
     if((owner===u.side||owner<0)&&isCut(u.side,u.x,u.y)){
       if(u.airlift>G.time){u.pocket=Math.max(1,u.pocket||1);u.dry=false;u.hp=Math.min(u.max,u.hp+u.max*P.bridge.heal*P.every);continue;}
-      u.pocket=(u.pocket||0)+P.every;u.dry=true;
+      u.pocket=(u.pocket||0)+P.every*(1-(chainBest(u.side,'farm','endure')||0));u.dry=true;
       if(u.pocket>P.agony&&d.type==='inf'&&u.hp>u.max*P.floor)u.hp=Math.max(u.max*P.floor,u.hp-u.max*P.wear*P.every);
       if(u.pocket>P.surrender&&d.type==='inf'&&u.hp<u.max*P.hp)surrender(u);
     } else {if(u.pocket>P.tired)u.xp=(u.xp||0)+1;u.pocket=0;} /* кто вырвался из долгого окружения, набрался опыта */

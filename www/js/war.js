@@ -72,7 +72,7 @@ function convoys(dt){
     if((o.ship=(o.ship??WAR.convoyEvery*.6)-dt)>0)continue;
     const s=src.s;
     o.ship=WAR.convoyEvery*(1-Math.min(.5,tv(s,'truckFreq')))*(1-chainBest(s,'warehouse','freq'));
-    if(G.units.filter(u=>u.side===s&&u.role==='truck').length>=WAR.maxTrucks+tv(s,'truckMax')+chainBest(s,'warehouse','trucks'))continue;
+    if(G.units.filter(u=>u.side===s&&u.role==='truck'&&!u.goods).length>=WAR.maxTrucks+tv(s,'truckMax')+chainBest(s,'warehouse','trucks'))continue;
     const p=snapRoad(o.x,o.y),u=spawnUnit(s,'truck',p.x,p.y);
     u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
     u.cargo$=Math.round(src.cargo*(s?diff().income:1)*tm(s,'truckCargo'));u.born=G.time;
@@ -91,9 +91,9 @@ function convoys(dt){
     if(Math.hypot(u.x-to.x,u.y-to.y)<(u.dest>=0?5:9)){
       if(u.dest>=0){to.stock=Math.min(C.front.max*tm(u.side,'delivery'),(to.stock||0)+C.front.delivery*tm(u.side,'delivery')*(u.train?SAB.train.cargo:1));G.sides[u.side].money+=u.cargo$*.5;}
       else G.sides[u.side].money+=u.cargo$;
-      G.stats.convoys[u.side]++;G.units.splice(i,1);EV.changed();
+      if(u.goods)resOf(u.side)[u.goods.k]+=u.goods.n;else G.stats.convoys[u.side]++;G.units.splice(i,1);EV.changed();
     }
-    else if(G.time-u.born>300){G.units.splice(i,1);EV.changed();}
+    else if(G.time-u.born>(u.goods?600:300)){G.units.splice(i,1);EV.changed();}
     else if(u.tx===null){const go=u.via||to;order([u],go.x,go.y);}
   }
   huntStep();
@@ -158,7 +158,7 @@ function setBridge(o,down,by){
   EV.terrain();EV.changed(true);
 }
 const engCost=(k,s=0)=>Math.round(WAR.cost[k]*(1-Math.min(.5,tv(s,'engCut')))*(k==='pontoon'||k==='fix'?1-chainBest(s,'sawmill','engCut'):1));
-const workTime=(u,k)=>WAR.time[k]/(rmul(u.side,'works')*tm(u.side,'engSpeed'));
+const workTime=(u,k)=>WAR.time[k]/(rmul(u.side,'works')*tm(u.side,'engSpeed')*(k==='dig'||k==='wire'||k==='mine'?chainBest(u.side,'sawmill','fort')||1:1));
 const bridgeMax=o=>C.war.bridgeHp*tm(o.owner,'bridgeHp');
 /* что мешает дать сапёру работу: пустая строка — можно */
 function canWork(u,k,o){

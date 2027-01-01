@@ -93,6 +93,12 @@ function details(){
     if(mine&&r.type==='station')h+=stationRows(r);
     if(r.type==='lab'&&mine)h+=`<tr><td>Наука всех НИИ</td><td>+${Math.round(labRate(0)*10)/10}/с (до ${TECH.science.maxLabs} НИИ)</td></tr>`;
     const mk=mine&&bldMake(r);if(mk)h+=`<tr><td>Выпуск</td><td>${Object.entries(mk).map(([k,v])=>`${ico(RES[k].ico)} +${num(v)}/с`).join(' ')}${r.forest?' · лес рядом':''}</td></tr>`;
+    if(mine&&isRaw(r)){const site=placeSite(r),cart=cartOf(r);
+      h+=`<tr><td>Состояние</td><td>${rawState(r)}</td></tr>`;
+      if(site)h+=`<tr><td>Место</td><td>+${Math.round((C.haul.bonus-1)*100)}% · рядом «${site.name}»</td></tr>`;
+      h+=rawNear(r)?'<tr><td>Подвоз</td><td>напрямую: штаб рядом</td></tr>':`<tr><td>Склад на месте</td><td>${Math.floor(r.store||0)} / ${storeCap(r)}</td></tr><tr><td>Подвоз</td><td>${cart?`грузовик в пути: ${Math.floor(cart.goods.n)}`:`грузовик выйдет от ${C.haul.lot}`}</td></tr>`;
+      if(!rawNear(r)&&!cart&&(r.store||0)>=1&&!r.ruined&&r.build<=0)btns+='<button data-act="haulnow"><span>Вывезти сейчас<i>не дожидаясь полной партии</i></span></button>';
+    }
     if(d.tower)h+=`<tr><td>Оружие</td><td>${weapon(d.w)}${d.splash?', по площади':''}</td></tr><tr><td>Урон</td><td>${num(st.dmg)} × ${num(st.rate)}/с</td></tr><tr><td>Дальность</td><td>${num(st.range)}</td></tr>${matrixRow(d.w)}`;
     h+='</table>';
     if(mine){
@@ -169,7 +175,7 @@ function renderStats(){
   $('bMap').classList.toggle('on',isOverview());
   const a=[];
   if(sel.place){const why=sel.place.tx==null?'Нажмите на свою территорию':canPlace(0,sel.place.type,sel.place.tx,sel.place.ty);
-    const need=bldRes(0,sel.place.type),no=lacks(0,need);
+    const need=bldRes(0,sel.place.type,sel.place.tx,sel.place.ty),no=lacks(0,need);
     a.push(`<span>${why||(no.length?'Не хватает: '+no.map(k=>RES[k].name).join(', '):'Место подходит')}</span>`,`<button class="primary" data-act="confirm" ${why||no.length||G.sides[0].money<bldCost(0,sel.place.type)?'disabled':''}>Построить · ${ico('coin')}${fmt(bldCost(0,sel.place.type))}${resChips(need)}</button>`,'<button data-act="desel">Отмена</button>');}
   else if(sel.rally)a.push('<span>Укажите точку сбора</span>','<button data-act="desel">Отмена</button>');
   else if(sel.units.size){for(const id of sel.units)if(!G.units.some(u=>u.id===id))sel.units.delete(id);

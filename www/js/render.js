@@ -472,6 +472,7 @@ function drawUnit(u,alpha){
   const x=u.px+(u.x-u.px)*alpha,y=u.py+(u.y-u.py)*alpha;
   if(!onScreen(x,y)||hidden(u))return;
   const b=C.units[u.role],col=sideColor(u.side),inf=b.type==='inf';
+  if(u.goods&&cam.z>=12)circle(x,y-.85,.22,{food:'#ffd34d',fuel:'#9fd8ff',wood:'#c48a54'}[u.goods.k]);
   if(u.train&&cam.z>=15){drawTrain(u,x,y,col);return;}
   if(u.chute>G.time){const h=(u.chute-G.time)*.9;oval2(x,y+.15,.35,.18,SHADOW);circle(x,y-h,.24,col);
     ctx.fillStyle='#eef1e6';ctx.beginPath();ctx.arc(x,y-h-1,.8,Math.PI,0);ctx.fill();seg(x-.78,y-h-1,x,y-h,'#8b8f86',.05);seg(x+.78,y-h-1,x,y-h,'#8b8f86',.05);seg(x,y-h-1,x,y-h,'#8b8f86',.05);return;}
@@ -661,6 +662,13 @@ function drawBuilding(b){
   if(b.build>0)bar(b.x,b.ty-.3,s,1-b.build/d.build,'#8fc4ee');else if(!b.ruined&&b.hp<max-1)bar(b.x,b.ty-.3,s,b.hp/max,HPBAR[b.side]);
   if(b.work>0&&!b.ruined){bar(b.x,b.ty-.55,s,1-b.work/b.workAll,'#ffb547');if(cam.z>=14)text('🏗',b.tx+.25,b.ty+.3,.5);}
   if(b.tier&&b.build<=0)for(let i=0;i<=b.tier;i++){const sx=b.tx+.12+i*.27,sy=b.ty+n+.02;circle(sx,sy,.13,'#08182a');circle(sx,sy,.085,'#ffd34d');}
+  if(isRaw(b)&&b.side===0&&!b.ruined&&b.build<=0&&!rawNear(b)&&cam.z>=12){
+    /* штабель на складе: растёт по мере заполнения */
+    const fill=(b.store||0)/storeCap(b),c={food:'#d9b45a',fuel:'#6f7f8a',wood:'#9a6a40'}[rawKey(b)];
+    for(let i=0;i<Math.ceil(fill*6);i++){const cx=b.tx+n+.05+(i%2)*.3,cy=b.ty+n-.35-(i/2|0)*.28;rect(cx,cy,.26,.24,c);rect(cx,cy,.26,.06,'#f7fbff');}
+    if(fill>=1){circle(b.x,b.ty-.35,.3,'#c9473d');text('!',b.x,b.ty-.34,.42,'#fff');}
+    else if(R.quality>0&&b.type==='oil'&&b.tier)smoke(b.x+n*.3,b.ty,.1);
+  }
   if(b.lv>1&&cam.z>=18)text(b.type==='airfield'?'✈ '+b.lv:''+b.lv,b.tx+n-.2,b.ty+n-.05,.45);
 }
 function paintBuilding(b){

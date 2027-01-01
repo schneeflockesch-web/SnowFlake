@@ -149,7 +149,7 @@ function pay(s,c){if(G.sides[s].money<c)return false;G.sides[s].money-=c;return 
 function build(s,type,tx,ty){
   if(type==='checkpoint')return buildPost(s,tx,ty);
   const c=bldCost(s,type);
-  const need=bldRes(s,type);
+  const need=bldRes(s,type,tx,ty);
   if(canPlace(s,type,tx,ty)||!hasRes(s,need)||!pay(s,c))return null;
   takeRes(s,need);
   const b={id:++G.uid,side:s,type,tx,ty,x:tx+C.buildings[type].size/2,y:ty+C.buildings[type].size/2,lv:1,build:C.buildings[type].build,spent:c,cd:0,ruined:false,rally:null};
@@ -381,12 +381,12 @@ function damage(o,amount,bySide,by){
   if(o.hp<=0){
     o.hp=0;
     if(by&&by.role){const r=rankOf(by);by.xp=(by.xp||0)+1;if(!by.side&&rankOf(by)>r)EV.toast(`${C.factions[G.sides[0].faction].units[by.role]}: теперь ${RANKS[rankOf(by)]}`);}
-    if(o.role){moraleHit(o,by);addWreck(o);}
+    if(o.role){moraleHit(o,by);addWreck(o);if(o.goods)lootGoods(o,bySide);}
     if(o.role==='truck'&&o.decoy){if(!bySide)EV.toast('Грузовик оказался ложным');else if(!o.side)EV.toast('Враг клюнул на ложный конвой');}
     else if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
     if(!bySide){relate(o.side,-.6);if(o.role)playerKill(o.side);}
     if(o.role){rescue(o);G.sides[bySide].money+=unitStats(o.side,o.role).cost*(C.economy.killShare+tv(bySide,'killShare'));gainSci(bySide,unitBase(o.side,o.role).cost*TECH.science.kill);G.stats.kills[bySide]++;G.stats.lost[o.side]++;EV.fx('boom',o.x,o.y,C.units[o.role].type==='inf'?.5:1.2);}
-    else if(o.type){o.ruined=true;o.build=0;o.by=bySide;EV.fx('boom',o.x,o.y,2);EV.changed();}
+    else if(o.type){if(o.store)lootGoods(o,bySide);o.ruined=true;o.build=0;o.by=bySide;EV.fx('boom',o.x,o.y,2);EV.changed();}
     else{EV.fx('boom',o.x,o.y,2);if(o.base)o.by=bySide;}
   }
 }

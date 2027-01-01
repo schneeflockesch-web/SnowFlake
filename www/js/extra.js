@@ -84,7 +84,7 @@ const nearestBridge=u=>G.outposts.filter(o=>o.kind==='bridge').sort((a,b)=>Math.
 ACTIONS.dig=()=>{
   let n=0,why='';
   for(const u of selEngineers()){const w=canWork(u,'dig');if(!w){assignWork(u,'dig');n++;}else why=w;}
-  toast(n?`Копаем окоп (${WAR.time.dig} с)`:why||'Выделите сапёра');if(n)autosave();refresh();
+  toast(n?`Копаем окоп (${Math.round(WAR.time.dig/(chainBest(0,'sawmill','fort')||1))} с)`:why||'Выделите сапёра');if(n)autosave();refresh();
 };
 function sendEngineer(u,o){
   const k=o.down?'fix':'blow',w=canWork(u,k,o);
@@ -102,7 +102,7 @@ ACTIONS.sendeng=()=>{
 for(const k of Object.keys(SABO))ACTIONS[k]=()=>{
   let n=0,why='';
   for(const u of selEngineers()){const w=canWork(u,k);if(!w){assignWork(u,k);n++;if(k!=='wire'&&k!=='mine')break;}else why=w;}
-  toast(n?`${SABO[k]} (${WAR.time[k]} с)`:why||'Выделите сапёра');if(n)autosave();refresh();
+  toast(n?`${SABO[k]} (${Math.round(WAR.time[k]/(k==='wire'||k==='mine'?chainBest(0,'sawmill','fort')||1:1))} с)`:why||'Выделите сапёра');if(n)autosave();refresh();
 };
 /* ---------- десант: кнопка, потом нажатие по карте ---------- */
 let dropMode=false;
@@ -303,6 +303,7 @@ function reconHtml(){
   return `<div class="col"><small><b>Разведка</b></small><button data-act="intel" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
     +(G.reports||[]).slice(0,3).map(r=>`<small class="mute">${r.t/60|0}-я минута<br>${r.lines.map(esc).join('<br>')}</small>`).join('')+'</div>';
 }
+ACTIONS.haulnow=()=>{const b=sel.obj?.ref;if(b&&!sendCart(b,true))toast(`Все грузовики заняты (не больше ${C.haul.max})`);else{autosave();}refresh();};
 function staffHtml(){
   const I=C.intel,t=G.task;let h='<div class="col"><small><b>Задачи и контрразведка</b></small>';
   if(t){h+=`<small>${taskText(t)}${t.n?` (${taskProgress(t)}/${t.n})`:''}<br><span class="mute">ещё ${Math.ceil(t.until-G.time)} с · награда ${t.money} и ${t.sci} науки</span></small>`;

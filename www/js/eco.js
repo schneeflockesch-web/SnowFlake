@@ -5,7 +5,9 @@ const R_KEYS=Object.keys(RES);
 const unitRes=(s,role)=>{const u=C.units[role],c=unitStats(s,role).cost,E=C.res;
   if(role==='truck')return {};
   return u.type==='inf'?{food:Math.round(c*E.unitFood)}:{fuel:Math.round(c*(u.cat==='air'?E.airFuel:E.unitFuel))};};
-const bldRes=(s,type)=>{const d=C.buildings[type];return d.noWood?{}:{wood:Math.round(bldCost(s,type)*C.res.bldWood)};};
+/* скидка на дерево рядом с домостроительным комбинатом (tx, ty — место стройки) */
+const woodCheap=(s,tx,ty)=>tx===undefined?0:G.blds.reduce((m,b)=>{if(b.side!==s||b.type!=='sawmill'||b.ruined||b.build>0)return m;const st=chainStep(b);return st?.cheap&&Math.hypot(b.tx-tx,b.ty-ty)<st.cheapR?Math.max(m,st.cheap):m;},0);
+const bldRes=(s,type,tx,ty)=>{const d=C.buildings[type];return d.noWood?{}:{wood:Math.round(bldCost(s,type)*C.res.bldWood*(1-woodCheap(s,tx,ty)))};};
 const resOf=s=>G.sides[s].res||(G.sides[s].res={...C.res.start});
 const lacks=(s,need)=>R_KEYS.filter(k=>(need[k]||0)>resOf(s)[k]);
 const hasRes=(s,need)=>!lacks(s,need).length;
@@ -41,7 +43,7 @@ const chainBest=(s,type,key)=>G.blds.reduce((m,b)=>{if(b.side!==s||b.type!==type
 const buildRate=s=>1+chainBest(s,'sawmill','speed')+chainBest(s,'house','speed');
 /* деньги с рынков и налоги с жилья (в секунду) */
 const marketSum=s=>ready(s).filter(b=>b.type==='market').reduce((a,b)=>a+C.buildings.market.income*(chainStep(b)?.inc||1),0)*(s>0?diff().income:1);
-const taxSum=s=>ready(s).reduce((a,b)=>a+(b.type==='house'?(chainStep(b)?.tax||0)*growth(b.lv-1):0),0);
+const taxSum=s=>ready(s).reduce((a,b)=>a+(b.type==='house'?(chainStep(b)?.tax||0)*growth(b.lv-1):chainStep(b)?.money||0),0);
 /* обмен ресурсов: курс даёт лучший из своих торговых центров */
 const xchRate=s=>BALANCE_CONFIG.exchange.rates[chainBest(s,'market','xch')];
 function exchange(s,k,dir){
@@ -114,7 +116,7 @@ function chainAura(){
 /* выпуск одной постройки в секунду */
 function bldMake(b){
   const d=C.buildings[b.type];if(!d.make)return null;
-  const g=(chainStep(b)?.make||1)*growth(b.lv-1)*(1+bv(b,'eff'))*(b.type==='sawmill'&&(b.forest??=nearForest(b.tx,b.ty))?C.res.forestBonus:1),o={};
+  const g=(chainStep(b)?.make||1)*growth(b.lv-1)*(1+bv(b,'eff'))*(b.type==='sawmill'&&(b.forest??=nearForest(b.tx,b.ty))?C.res.forestBonus:1)*(placeSite(b)?C.haul.bonus:1),o={};
   for(const k in d.make)o[k]=d.make[k]*g;return o;
 }
 /* приход и расход в секунду */
@@ -134,8 +136,9 @@ function ecoStep(dt){
     const side=G.sides[s];
     if(tick){
       const r=resOf(s),{make,use}=resRates(s),mine=ready(s);
-      for(const k of R_KEYS)r[k]=Math.max(0,r[k]+(make[k]-use[k])*.5);
-      const hungry=r.food<=0&&use.food>make.food,dry=r.fuel<=0&&use.fuel>make.fuel;
+      const far=storeRaw(s,mine);
+      for(const k of R_KEYS)r[k]=Math.max(0,r[k]+(make[k]-far[k]-use[k])*.5);
+      const hungry=r.food<=0&&use.food>make.food-far.food,dry=r.fuel<=0&&use.fuel>make.fuel-far.fuel;
       if(s===0){if(hungry&&!side.hungry)EV.toast('Еда кончилась: пехота бьёт слабее. Стройте фермы');if(dry&&!side.noFuel)EV.toast('Топливо кончилось: техника еле ползёт. Стройте нефтебазы');}
       side.hungry=hungry;side.noFuel=dry;
       side.arms=armsBonus(mine);
@@ -148,11 +151,12 @@ function ecoStep(dt){
         for(const u of G.units)if(u.side===s&&C.units[u.role].type!=='inf'&&u.hp<u.max&&Math.hypot(u.x-b.x,u.y-b.y)<d.radius*st.reach)u.hp=Math.min(u.max,u.hp+u.max*d.fix*st.fixX*.5*growth(b.lv-1));}
     }
   }
+  if(tick)haulStep();
   /* горящая нефтебаза взрывается и задевает всех рядом */
   if(tick)for(const b of G.blds){
     if(b.type!=='oil'){continue;}
     if(!b.ruined){b.blown=false;continue;}
-    if(b.blown)continue;b.blown=true;
+    if(b.blown)continue;b.blown=true;if(chainStep(b)?.safe)continue;
     EV.fx('boom',b.x,b.y,4);
     for(const u of G.units)if(C.units[u.role].type!=='air'&&Math.hypot(u.x-b.x,u.y-b.y)<4.5){u.hp-=C.buildings.oil.blast;u.hit=G.time;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;}}
     if(b.side===0)EV.toast('Нефтебаза взорвалась!');
@@ -209,6 +213,7 @@ const crisisHits=s=>crisisNow()&&!G.crisis.fixed[s];
 function crisisMul(s,res){
   if(!G.crisis||!crisisHits(s))return 1;
   const k=crisisNow();if(k.res!==res)return 1;
+  if(res==='food'&&chainBest(s,'farm','noFail')||res==='fuel'&&chainBest(s,'oil','noShort'))return 1;
   return res==='inf'&&ready(s).some(b=>b.type==='hospital')?1-(1-k.mul)*C.crisis.hospital:k.mul;
 }
 const debtMul=s=>G.sides[s].loans?.some(l=>l.arrears>1)?C.bank.arrearsIncome:1;
@@ -241,4 +246,51 @@ function bankStep(dt){
       if(k&&!G.crisis.fixed[s]&&side.money>k.fix*2)fixCrisis(s);
     }
   }
+}
+
+/* ---------- сырьё 11.1: место постройки, местный запас и вывоз ---------- */
+const isRaw=b=>b.type==='farm'||b.type==='oil'||b.type==='sawmill';
+const rawKey=b=>Object.keys(C.buildings[b.type].make)[0];
+/* свой объект рядом, дающий прибавку: деревня или город ферме, рудник или завод нефтебазе */
+function placeSite(b){
+  const kinds=C.haul.by[b.type];
+  return kinds?G.outposts.find(o=>o.owner===b.side&&kinds.includes(o.kind)&&Math.hypot(o.x-b.x,o.y-b.y)<C.haul.bonusR):undefined;
+}
+const rawNear=b=>Math.hypot(G.bases[b.side].x-b.x,G.bases[b.side].y-b.y)<C.haul.near;
+const storeCap=b=>Math.round(C.haul.cap*(chainStep(b)?.make||1)*(chainStep(b)?.storeX||1)*growth(b.lv-1));
+const cartOf=b=>G.units.find(u=>u.id===b.cart&&u.hp>0&&u.goods);
+function rawState(b){
+  if(b.ruined)return 'разрушена';
+  if(b.build>0)return 'строится';
+  if(!rawNear(b)&&(b.store||0)>=storeCap(b))return 'склад полон, выпуск стоит';
+  return 'работает';
+}
+/* выпуск дальних построек за полсекунды уходит на их склад, а не в общий запас; возвращает долю в секунду */
+function storeRaw(s,mine){
+  const far={food:0,fuel:0,wood:0};
+  for(const b of mine){
+    if(!isRaw(b)||rawNear(b))continue;
+    const k=rawKey(b),v=bldMake(b)[k]*(s>0?diff().income:1)*crisisMul(s,k);
+    far[k]+=v;b.store=Math.min(storeCap(b),(b.store||0)+v*.5);
+  }
+  return far;
+}
+function sendCart(b,force){
+  if(b.ruined||b.build>0||rawNear(b)||cartOf(b)||(b.store||0)<(force?1:C.haul.lot))return false;
+  if(G.units.filter(u=>u.side===b.side&&u.goods&&u.hp>0).length>=C.haul.max)return false;
+  const p=snapRoad(b.x,b.y),u=spawnUnit(b.side,'truck',p.x,p.y);
+  u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;
+  u.goods={k:rawKey(b),n:Math.floor(b.store)};u.cargo$=0;u.dest=-1;u.born=G.time;
+  b.store-=u.goods.n;b.cart=u.id;
+  const h=G.bases[b.side];order([u],h.x,h.y);return true;
+}
+function haulStep(){for(const s of SIDES)if(!G.out[s])for(const b of ready(s))if(isRaw(b))sendCart(b);}
+/* перехваченный груз и разграбленный склад: половина достаётся напавшему */
+function lootGoods(o,by){
+  const g=o.goods||(o.store>=1&&{k:rawKey(o),n:o.store});
+  if(!g||by==null||by<0||by===o.side)return;
+  const got=Math.floor(g.n*C.haul.loot);resOf(by)[g.k]+=got;
+  if(o.store)o.store=0;
+  if(by===0&&got)EV.toast(`Захвачен груз: ${RES[g.k].name} +${got}`);
+  else if(o.side===0)EV.toast(`Потерян груз: ${RES[g.k].name} ${Math.floor(g.n)}`);
 }

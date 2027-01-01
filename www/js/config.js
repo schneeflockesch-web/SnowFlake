@@ -103,17 +103,23 @@ const BALANCE_CONFIG = {
     farm:[
       {name:'Ферма',make:1,hp:1,gives:'еда для пехоты'},
       {name:'Агрокомплекс',make:1.6,hp:1.25,cost:2,wood:90,time:25,tech:'eco1',cap:3,gives:'еды в 1,6 раза больше, лимит войск +3'},
-      {name:'Продовольственная база',make:2.4,hp:1.5,cost:4,wood:200,time:40,tech:'eco3',eng:true,cap:5,radius:10,gives:'еды в 2,4 раза больше, лимит +5, паёк пехоте рядом: урон +10% и мёрзнет вдвое медленнее (держится 40 с)'}
+      {name:'Продовольственная база',make:2.4,hp:1.5,cost:4,wood:200,time:40,tech:'eco3',eng:true,cap:5,radius:10,gives:'еды в 2,4 раза больше, лимит +5, паёк пехоте рядом: урон +10% и мёрзнет вдвое медленнее (держится 40 с)'},
+      {name:'Тепличный комбинат',make:3.2,hp:1.75,cost:6,wood:320,time:55,tech:'eco4',eng:true,cap:6,radius:11,noFail:1,gives:'еды в 3,2 раза больше, лимит +6, неурожай не действует, паёк пехоте рядом'},
+      {name:'Продовольственный холдинг',make:4,hp:2,cost:9,wood:480,time:75,tech:'log4',eng:true,cap:8,radius:12,noFail:1,endure:.5,gives:'еды в 4 раза больше, лимит +8, окружённые войска выдерживают котёл вдвое дольше'}
     ],
     oil:[
       {name:'Нефтебаза',make:1,hp:1,gives:'топливо для техники'},
       {name:'НПЗ',make:1.8,hp:1.25,cost:2,wood:110,time:30,tech:'eco2',gives:'переработка: топлива в 1,8 раза больше'},
-      {name:'Топливный хаб',make:2.5,hp:1.5,cost:3.5,wood:220,time:45,tech:'log3',eng:true,radius:10,gives:'топлива в 2,5 раза больше, заправка рядом: техника 45 с не остаётся без топлива и быстрее на 10%, авиация дозаправляется в воздухе'}
+      {name:'Топливный хаб',make:2.5,hp:1.5,cost:3.5,wood:220,time:45,tech:'log3',eng:true,radius:10,gives:'топлива в 2,5 раза больше, заправка рядом: техника 45 с не остаётся без топлива и быстрее на 10%, авиация дозаправляется в воздухе'},
+      {name:'Нефтехимический комбинат',make:3.2,hp:1.75,cost:5.5,wood:330,time:55,tech:'eco4',eng:true,radius:11,money:2,gives:'топлива в 3,2 раза больше, побочная химия приносит +2 припаса/с, заправка техники и авиации рядом'},
+      {name:'Стратегическое хранилище',make:4,hp:2.2,cost:8,wood:480,time:75,tech:'log4',eng:true,radius:12,money:3,safe:1,noShort:1,storeX:3,gives:'топлива в 4 раза больше, +3 припаса/с, не взрывается, топливный кризис не действует, склад на месте втрое больше'}
     ],
     sawmill:[
       {name:'Лесоповал',make:1,hp:1,gives:'дерево для стройки'},
       {name:'Лесокомбинат',make:1.6,hp:1.25,cost:2,wood:80,time:25,tech:'eco2b',speed:.15,gives:'дерева в 1,6 раза больше, стройка быстрее на 15%'},
-      {name:'Деревокомплекс',make:2.4,hp:1.5,cost:4,wood:180,time:40,tech:'eco3',eng:true,speed:.25,engCut:.4,gives:'дерева в 2,4 раза больше, стройка быстрее на 25%, понтоны и ремонт мостов дешевле на 40%'}
+      {name:'Деревокомплекс',make:2.4,hp:1.5,cost:4,wood:180,time:40,tech:'eco3',eng:true,speed:.25,engCut:.4,gives:'дерева в 2,4 раза больше, стройка быстрее на 25%, понтоны и ремонт мостов дешевле на 40%'},
+      {name:'Домостроительный комбинат',make:3.2,hp:1.75,cost:6,wood:300,time:55,tech:'eco4',eng:true,speed:.3,engCut:.4,cheap:.25,cheapR:16,gives:'дерева в 3,2 раза больше, стройка быстрее на 30%, постройки в 16 клетках требуют на 25% меньше дерева'},
+      {name:'Инженерный комбинат',make:4,hp:2,cost:9,wood:450,time:75,tech:'log4',eng:true,speed:.35,engCut:.4,cheap:.25,cheapR:16,fort:3,gives:'дерева в 4 раза больше, окопы, проволока и мины ставятся втрое быстрее, дешёвая стройка рядом'}
     ]
   },
   chain:{engRange:5,recover:40,fieldIdle:8,ration:40,fueled:45,fuelSpeed:1.1,rationDmg:1.1},
@@ -173,6 +179,8 @@ const BALANCE_CONFIG = {
     cost:{dig:60,blow:120,fix:180,mine:50,wire:40,pontoon:250,sab:120}, time:{dig:6,blow:7,fix:11,mine:4,wire:5,pontoon:14,sab:6}, bridgeReach:7.5, maxTrenches:40, bridgeHp:1500, dry:{dmg:0.75,speed:0.85},
     dipStart:150, dipPause:180, pactTime:200, trade:300},
   /* артиллерия: запас снарядов, вспышка для контрбатарейного огня, огневой налёт */
+  /* сырьё 11.1: дальние постройки копят на месте и вывозят грузовиками */
+  haul:{near:16,lot:40,cap:120,max:4,loot:.5,bonus:1.25,bonusR:14,by:{farm:['village','town'],oil:['mine','factory']}},
   arty:{shells:10,refill:5,depot:3,flash:6,barrage:4},
   trench:{mul:[.5,.38,.28],names:['окоп','укрепление','блиндаж']},
   seasons:{days:2,list:[{name:'Морозы',cold:1,ice:1,storm:1},{name:'Лютая зима',cold:1.5,ice:1.4,storm:.7},{name:'Оттепель',cold:.5,ice:.65,storm:1.4}]},
