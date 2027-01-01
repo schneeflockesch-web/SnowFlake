@@ -78,7 +78,7 @@ function catalog(){
     h+='<div class="col"><small class="mute">Исследования действуют на всю армию, уровни не ограничены</small>';
     for(const [k,r] of Object.entries(C.research)){const l=rlv(0,k),a=rmul(0,k);s.research[k]=l+1;const b=rmul(0,k);s.research[k]=l;
       h+=upBtn(`data-res="${k}"`,`${r.name} · ур. ${l}`,k==='income'?`+${num(r.per*Math.pow(l,C.upgrade.growthPower))} → +${num(r.per*Math.pow(l+1,C.upgrade.growthPower))} в секунду`:`+${Math.round((a-1)*100)}% → +${Math.round((b-1)*100)}%`,researchCost(0,k),m);}
-    h+=`</div>${frontHtml()}${reportHtml()}${convoyHtml()}<div class="col"><button data-act="army"><span>Выбрать всю армию</span></button><button data-act="guide"><span>Справочник: кто против кого</span></button></div>`;
+    h+=`</div>${doctrineHtml()}${frontHtml()}${reconHtml()}${convoyHtml()}<div class="col"><button data-act="army"><span>Выбрать всю армию</span></button><button data-act="guide"><span>Справочник: кто против кого</span></button></div>`;
   }
   return h;
 }
@@ -118,7 +118,7 @@ function details(){
     if(!r.side)btns+=sectorBtns(r);
     if(r.side)btns+=`<button data-act="opendip"><span>🤝 Переговоры</span></button>`;
   } else {
-    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${r.hero?`<b>★ ${heroOf(r)?.name}</b> · ${heroTrait(r).name}: ${heroTrait(r).desc}<br>`:''}${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
+    h+=`${r.side===0?art('unit',r.role):''}${unitTip(r.side,r.role)}<br><span class="mute">${r.side?fac(r.side).name:''} HP сейчас ${fmt(r.hp)}<br>${devInfo(r)}${r.hero?`<b>★ ${heroOf(r)?.name}</b> · ${heroTrait(r).name}: ${heroTrait(r).desc}<br>`:''}${r.role==='truck'?`Везёт припасов: ${r.cargo}`:`${RANKS[rankOf(r)]} · побед: ${r.xp||0}${C.units[r.role].type==='inf'&&coverOf(r).k?` · укрытие «${coverOf(r).name}» −${Math.round(coverOf(r).k*100)}%`:''}${pinned(r)?' · прижат огнём':''}${frozen(r)?' · замёрз: нужно тепло':r.fire?' · греется у костра':''}${r.pocket?' · В КОТЛЕ':''}${C.units[r.role].type==='tank'?' · борт и корма уязвимее':''}${unitStats(r.side,r.role).w==='art'&&C.units[r.role].type!=='air'?' · с разведкой бьёт в 1,5 раза дальше и точнее':''}`}</span>`;
   }
   return h+'</div>'+btns+'</div>'+extraDetails();
 }

@@ -211,7 +211,7 @@ function extraStats(actions){
   $('bBox').classList.toggle('on',boxMode);
   if(!sel.place&&!sel.rally&&!dropMode)cauldronActions(actions);
   warActions(actions);
-  echelonActions(actions);
+  echelonActions(actions);devActions(actions);
   const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&!['truck','engineer'].includes(u.role));
   if(army.length&&warOn()&&!sel.place&&!sel.rally)actions.push(`<button data-act="reserve" class="${army.every(u=>u.reserve)?'on':''}">${army.every(u=>u.reserve)?'Убрать из резерва':'В резерв'}</button>`);
   if(dropMode)actions.push('<span>Куда высаживать?</span>','<button data-act="nodrop">Отмена</button>');
@@ -258,7 +258,7 @@ function dipHtml(){
     else h+=`<button data-act="unfriend" data-n="${s}"><span>Разорвать дружбу<i>отношения сильно испортятся</i></span></button>`;
     const act=(a,name,hint,why,extra='')=>`<button data-act="${a}" data-n="${s}" ${extra} ${why?'disabled':''}><span>${name}<i>${why||hint}</i></span></button>`;
     h+=act('joint','Совместная операция',jointSite(s)?`удар на ${jointSite(s).name}`:'по объекту врага',jointLock(s));
-    h+=act('guard',`Гарантия · ${DIP().guard.money}`,'они не нападают 4 мин',guardLock(s));
+    h+=act('pledge',`Гарантия · ${DIP().guard.money}`,'они не нападают 4 мин',guardLock(s));
     h+=act('demand','Потребовать дань','припасы и передышка',demandLock(s));
     h+=act('gift',`Подарок · ${DIP().gift.food} еды`,'отношения лучше',giftLock(s));
     DIP().deals.forEach(([a,n,b],i)=>{h+=act('deal',`${n} ${resName(a)} → ${dealGet(s,i)} ${resName(b)}`,'обмен обозами',dealLock(s,i),`data-i="${i}"`);});
@@ -275,14 +275,14 @@ ACTIONS.propose=ds=>{propose(+ds.n,ds.kind);autosave();refresh();};
 ACTIONS.friend=ds=>{const s=+ds.n;if(decide(s,'friend'))makeFriend(s);autosave();refresh();};
 ACTIONS.unfriend=ds=>{endFriend(+ds.n,'вы её разорвали',true);autosave();refresh();};
 ACTIONS.joint=ds=>{jointOp(+ds.n);autosave();refresh();};
-ACTIONS.guard=ds=>{guarantee(+ds.n);autosave();refresh();};
+ACTIONS.pledge=ds=>{guarantee(+ds.n);autosave();refresh();};
 ACTIONS.demand=ds=>{demandTribute(+ds.n);autosave();refresh();};
 ACTIONS.gift=ds=>{giftAid(+ds.n);autosave();refresh();};
 ACTIONS.deal=ds=>{deal(+ds.n,+ds.i);autosave();refresh();};
-ACTIONS.report=()=>{if(reconReport())toast('Разведсводка получена');autosave();refresh();};
-function reportHtml(){
+ACTIONS.intel=()=>{if(reconReport())toast('Разведсводка получена');autosave();refresh();};
+function reconHtml(){
   const why=reportLock();
-  return `<div class="col"><small><b>Разведка</b></small><button data-act="report" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
+  return `<div class="col"><small><b>Разведка</b></small><button data-act="intel" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
     +(G.reports||[]).slice(0,3).map(r=>`<small class="mute">${r.t/60|0}-я минута<br>${r.lines.map(esc).join('<br>')}</small>`).join('')+'</div>';
 }
 ACTIONS.reserve=()=>{
@@ -327,6 +327,27 @@ ACTIONS.echelon=ds=>{
   const b=railPoint(ds.b),to=railPoint(ds.to);if(!b||!to)return;
   const n=echelon(G.units.filter(u=>sel.units.has(u.id)&&u.side===0),b,to);toast(n?`Эшелон отправлен: ${n}`:'Рядом со станцией нет войск');autosave();refresh();
 };
+function devInfo(u){
+  if(!trains(u))return '';
+  const gear=Object.keys(u.gear||{}).map(g=>C.dev.gear[g].name.toLowerCase()).join(', ');
+  return `${RANKS[rankOf(u)]} · опыт ${u.xp||0}<br>боевой дух ${Math.round(morOf(u))} · усталость ${Math.round(u.fat||0)}%${u.spec?`<br>${C.dev.specs[u.spec].name}`:''}${gear?`<br>снаряжение: ${gear}`:''}<br>`;
+}
+const selTrained=()=>G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&trains(u));
+function devActions(actions){
+  if(!sel.units.size||sel.place||sel.rally)return;const list=selTrained();if(!list.length)return;
+  for(const [g,d] of Object.entries(C.dev.gear)){const n=needGear(list,g).length;if(n)actions.push(`<button data-act="equip" data-k="${g}" title="${d.hint}">${d.name} · ${n*d.cost}</button>`);}
+  if(needSpec(list).length)for(const [k,d] of Object.entries(C.dev.specs))actions.push(`<button data-act="spec" data-k="${k}" title="${d.hint}">★ ${d.name}</button>`);
+  actions.push(`<span>дух ${Math.round(list.reduce((a,u)=>a+morOf(u),0)/list.length)} · усталость ${Math.round(list.reduce((a,u)=>a+(u.fat||0),0)/list.length)}%</span>`);
+}
+function doctrineHtml(){
+  return `<div class="col"><small><b>Доктрина армии</b><br><span class="mute">смена ${C.dev.docCost} припасов</span></small>`+Object.entries(C.dev.doctrines).map(([k,d])=>{
+    const why=doctrineLock(0,k),on=(G.sides[0].doctrine||'none')===k;
+    return `<button data-act="doct" data-k="${k}" ${why?'disabled':''} class="${on?'on':''}"><span>${on?'✓ ':''}${d.name}<i>${why&&!on?why:d.hint}</i></span></button>`;
+  }).join('')+'</div>';
+}
+ACTIONS.equip=ds=>{const n=equip(0,selTrained(),ds.k);toast(n?`${C.dev.gear[ds.k].name}: выдано ${n}`:'Не хватает припасов');autosave();refresh();};
+ACTIONS.spec=ds=>{const n=specialise(selTrained(),ds.k);toast(`${C.dev.specs[ds.k].name}: ${n}. Выбор навсегда`);autosave();refresh();};
+ACTIONS.doct=ds=>{if(setDoctrine(0,ds.k))toast(`Доктрина: ${C.dev.doctrines[ds.k].name}`);autosave();refresh();};
 ACTIONS.breakpact=()=>{breakPact();autosave();refresh();};
 
 /* ---------- конвои ---------- */

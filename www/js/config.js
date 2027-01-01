@@ -187,6 +187,17 @@ const BALANCE_CONFIG = {
   frontline:{min:150,edge:1.2,rise:2,riseMax:6,fall:4,after:30,breach:30,near:9,dmg:1.2,speed:1.15,slow:.8,push:1.1,pushTime:45,reserveAt:40},
   /* железная дорога 10.1: укладка, эшелоны, разрушение и ремонт */
   rail:{tile:3,wood:.25,speed:3,engBoost:2,engRange:6,near:5,board:10,train:7,cargo:45,cut:3,fix:2,crew:20,crewCost:5,shell:.25,aiMoney:1200},
+  /* развитие войск 10.2: снаряжение, специализации, доктрины, дух и усталость */
+  dev:{gear:{coat:{name:'Тулупы',cost:20,hint:'мёрзнут и устают меньше',fat:.6,cold:.4},ammo:{name:'Боекомплект',cost:40,hint:'урон +15%',dmg:1.15},plate:{name:'Бронещитки',cost:40,hint:'получаемый урон −15%',armor:.85}},
+    nearHq:15,nearBld:10,specRank:2,
+    specs:{assault:{name:'Штурмовики',hint:'скорость +15%, урон +10%',speed:1.15,dmg:1.1},guard:{name:'Гвардия',hint:'получаемый урон −18%',armor:.82},marksman:{name:'Меткие стрелки',hint:'дальность +20%',range:1.2}},
+    doctrines:{none:{name:'Без доктрины',hint:'обычные правила'},
+      defense:{name:'Оборона',hint:'урон по неподвижным −12%, скорость −5%',holdArmor:.88,speed:.95},
+      attack:{name:'Наступление',hint:'урон +10%, усталость растёт быстрее',dmg:1.1,fat:1.3},
+      maneuver:{name:'Манёвр',hint:'скорость +12%, урон −5%',speed:1.12,dmg:.95}},
+    docCost:200,docCool:120,
+    fat:{move:.6,veh:.3,fight:1,rest:3,shelter:6,from:50,slow:250,tired:80,tiredDmg:.85},
+    mor:{base:70,drift:1,home:80,pocket:30,tired:50,hungry:55,near:6,death:6,kill:5,low:30,lowDmg:.8,lowSpeed:.95,high:85,highDmg:1.1}},
   weather:{first:80,every:110,duration:30,radius:16,slow:0.75,range:0.75},
   terrain:{ /* цена прохода: чем больше, тем медленнее */
     speed:{road:1.25,snow:1,ice:0.7,drift:0.55,forest:0.65,bridge:1.2,swamp:0.45,rail:1.45,iceroad:0.95,track:1.1},

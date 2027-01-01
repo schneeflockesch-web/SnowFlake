@@ -480,6 +480,8 @@ function drawUnit(u,alpha){
   if(frozen(u)&&cam.z>=15){text('❄',x-.45,y+.3,.46,'#9fd8ff');}
   if(pinned(u)&&cam.z>=15){seg(x-.2,top-.34,x,top-.18,'#ff9a4d',.09);seg(x,top-.18,x+.2,top-.34,'#ff9a4d',.09);seg(x-.2,top-.52,x,top-.36,'#ff9a4d',.09);seg(x,top-.36,x+.2,top-.52,'#ff9a4d',.09);}
   const rank=rankOf(u);
+  if(u.spec&&cam.z>=18)text({assault:'»',guard:'■',marksman:'◎'}[u.spec],x+.52,top+.06,.34,'#ffd34d');
+  if(u.side===0&&u.mor<C.dev.mor.low&&cam.z>=15)text('▼',x-.5,y-.1,.4,'#ff6a55');
   for(let i=0;i<rank;i++){const cy=top-.12-i*.13;seg(x+.22,cy,x+.36,cy+.1,'#ffd34d',.07);seg(x+.36,cy+.1,x+.5,cy,'#ffd34d',.07);}
   if(u.sq&&u.side===0&&cam.z>=18){circle(x-.4,top-.14,.19,'#101c28');text(String(u.sq),x-.4,top-.03,.32,'#ffd978');}
   if(u.dry&&u.side===0&&cam.z>=18){circle(x+.45,y+.3,.19,'#7a2a24');text('!',x+.45,y+.41,.32,'#fff');}

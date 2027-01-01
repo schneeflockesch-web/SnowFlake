@@ -132,3 +132,70 @@ function frontlineStep(dt){
   if(!warOn())return;
   pressureStep();reserveStep();
 }
+
+/* ---------- развитие войск 10.2 ---------- */
+const DV=()=>C.dev;
+const trains=u=>u.hp>0&&!['truck','engineer'].includes(u.role)&&['inf','tank'].includes(C.units[u.role].type)&&C.units[u.role].cat!=='sea';
+const morOf=u=>u.mor??DV().mor.base;
+const doctrineOf=s=>DV().doctrines[G.sides[s].doctrine]||DV().doctrines.none;
+const gearMul=(u,k)=>{let m=1;for(const g in u.gear)m*=DV().gear[g][k]??1;return m;};
+const specMul=(u,k)=>DV().specs[u.spec]?.[k]??1;
+function devDmg(u){
+  const M=DV().mor,m=morOf(u);
+  return gearMul(u,'dmg')*specMul(u,'dmg')*(doctrineOf(u.side).dmg??1)*(m<M.low?M.lowDmg:m>=M.high?M.highDmg:1)*((u.fat||0)>=DV().fat.tired?DV().fat.tiredDmg:1);
+}
+function devSpeed(u){
+  const F=DV().fat;
+  return specMul(u,'speed')*(doctrineOf(u.side).speed??1)*(morOf(u)<DV().mor.low?DV().mor.lowSpeed:1)*(1-Math.max(0,(u.fat||0)-F.from)/F.slow);
+}
+const devRange=u=>specMul(u,'range');
+function devArmor(u){
+  const still=u.tx===null||u.tx===undefined;
+  return gearMul(u,'armor')*specMul(u,'armor')*(still?doctrineOf(u.side).holdArmor??1:1);
+}
+/* гибель товарища бьёт по духу, победа поднимает */
+function moraleHit(dead,by){
+  const M=DV().mor;
+  for(const u of G.units)if(u!==dead&&u.side===dead.side&&trains(u)&&Math.abs(u.x-dead.x)<M.near&&Math.abs(u.y-dead.y)<M.near)u.mor=Math.max(0,morOf(u)-M.death);
+  if(by?.role&&by.hp>0)by.mor=Math.min(100,morOf(by)+M.kill);
+}
+function devStep(dt){
+  if((G.devT=(G.devT||0)-dt)>0)return;G.devT=1;
+  const F=DV().fat,M=DV().mor,shelters=G.blds.filter(b=>!b.ruined&&b.build<=0&&['house','hospital','barracks'].includes(b.type));
+  const winter=season().cold||1;
+  for(const u of G.units){
+    if(!trains(u))continue;
+    const busy=G.time-(u.hit??-99)<3||G.time-(u.fired??-99)<3,moving=u.tx!==null&&!u.ech;
+    const home=G.bases[u.side],nearHome=Math.hypot(u.x-home.x,u.y-home.y)<20;
+    let f=u.fat||0;
+    if(busy||moving)f+=(busy?F.fight:C.units[u.role].type==='inf'?F.move:F.veh)*winter*gearMul(u,'fat')*(doctrineOf(u.side).fat??1);
+    else f-=nearHome||shelters.some(b=>b.side===u.side&&Math.hypot(b.x-u.x,b.y-u.y)<8)?F.shelter:F.rest;
+    u.fat=Math.max(0,Math.min(100,f));
+    const goal=u.pocket?M.pocket:u.fat>70?M.tired:G.sides[u.side].hungry?M.hungry:nearHome?M.home:M.base,m=morOf(u);
+    u.mor=m<goal?Math.min(goal,m+M.drift):Math.max(goal,m-M.drift);
+  }
+}
+/* снаряжение выдаётся у штаба или своих построек */
+const canEquip=u=>{const h=G.bases[u.side];return Math.hypot(u.x-h.x,u.y-h.y)<=DV().nearHq||G.blds.some(b=>b.side===u.side&&!b.ruined&&b.build<=0&&['barracks','factory','warehouse','repair'].includes(b.type)&&Math.hypot(b.x-u.x,b.y-u.y)<=DV().nearBld);};
+const needGear=(units,g)=>units.filter(u=>trains(u)&&!u.gear?.[g]&&canEquip(u));
+function equip(s,units,g){
+  const list=needGear(units,g);if(!list.length)return 0;
+  const cost=DV().gear[g].cost,n=Math.min(list.length,Math.floor(G.sides[s].money/cost));
+  for(const u of list.slice(0,n))(u.gear??={})[g]=1;
+  G.sides[s].money-=n*cost;return n;
+}
+const needSpec=units=>units.filter(u=>trains(u)&&!u.spec&&rankOf(u)>=DV().specRank);
+function specialise(units,k){const list=needSpec(units);for(const u of list)u.spec=k;return list.length;}
+function doctrineLock(s,k){
+  return (G.sides[s].doctrine||'none')===k?'действует сейчас':G.time<(G.sides[s].docT||0)?`сменить можно через ${Math.ceil(G.sides[s].docT-G.time)} с`:k!=='none'&&G.sides[s].money<DV().docCost?`нужно ${DV().docCost} припасов`:'';
+}
+function setDoctrine(s,k){
+  if(doctrineLock(s,k))return false;if(k!=='none')G.sides[s].money-=DV().docCost;
+  G.sides[s].doctrine=k;G.sides[s].docT=G.time+DV().docCool;return true;
+}
+function aiDev(s){
+  const side=G.sides[s],mine=G.units.filter(u=>u.side===s);
+  const vets=needSpec(mine);if(vets.length)specialise(vets,['assault','guard','marksman'][(G.uid+s)%3]);
+  if(side.money>1500)setDoctrine(s,{hot:'attack',calm:'defense',sly:'maneuver'}[cmdOf(s).type]||'attack');
+  if(side.money>1200)for(const g of ['ammo','plate','coat'])equip(s,mine.slice(0,40),g);
+}

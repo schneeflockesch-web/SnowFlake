@@ -367,6 +367,7 @@ function damage(o,amount,bySide,by){
     amount*=1-Math.min(.5,tv(o.side,C.units[o.role].cat+'Armor'));
     if(o.role==='truck'&&tv(o.side,'escort'))amount*=.65;
     if(o.hold)amount*=.85;
+    amount*=devArmor(o);
     if(o.hero)amount*=heroMul(o,'armor');
     amount*=(1-.08*rankOf(o))*(2-rmul(o.side,'armor'))*(1-upV(ulv(o.side,o.role,'armor'),.4));
   } else if(o.type)amount*=1-bv(o,'armor');
@@ -377,7 +378,8 @@ function damage(o,amount,bySide,by){
   o.hp-=amount; o.hit=G.time;
   if(o.hp<=0){
     o.hp=0;
-    if(by&&by.role)by.xp=(by.xp||0)+1;
+    if(by&&by.role){const r=rankOf(by);by.xp=(by.xp||0)+1;if(!by.side&&rankOf(by)>r)EV.toast(`${C.factions[G.sides[0].faction].units[by.role]}: теперь ${RANKS[rankOf(by)]}`);}
+    if(o.role)moraleHit(o,by);
     if(o.role==='truck'&&o.decoy){if(!bySide)EV.toast('Грузовик оказался ложным');else if(!o.side)EV.toast('Враг клюнул на ложный конвой');}
     else if(o.role==='truck'){G.sides[bySide].money+=o.cargo$||0;G.stats.convoyLost[o.side]++;if(!bySide)EV.toast(`Конвой перехвачен: +${o.cargo$} припасов`);else if(!o.side){EV.toast('Наш конвой перехвачен!');EV.alert(o.x,o.y,'Конвой перехвачен');}}
     if(!bySide){relate(o.side,-.6);if(o.role)playerKill(o.side);}
@@ -403,7 +405,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -444,7 +446,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed');
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed')*devSpeed(u);
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
@@ -452,7 +454,7 @@ function step(dt){
       const fix=cat==='veh'?(rmul(u.side,'special')-1)*.01+upV(ulv(u.side,u.role,'special'),.02)+tv(u.side,'vehRegen'):cat==='sea'?tv(u.side,'seaRegen'):cat==='sup'&&tv(u.side,'escort')?.02:0;
       u.hp=Math.min(u.max,u.hp+u.max*fix*dt);}
     if(st.type==='inf'&&transports.some(t=>t.side===u.side&&Math.hypot(t.x-u.x,t.y-u.y)<3))sm*=1.6;
-    const range=st.range*heroMul(u,'range')*(storm?C.weather.range:1)*(isNight()?.9:1);
+    const range=st.range*heroMul(u,'range')*devRange(u)*(storm?C.weather.range:1)*(isNight()?.9:1);
     if(u.chute){if(u.chute>G.time)continue;delete u.chute;}
     if(u.job)engineerStep(u,dt);
     if(u.board){boardStep(u,st,dt,sm);continue;}
@@ -481,7 +483,7 @@ function step(dt){
     if(u.plan)planStep(u);
     if(tg&&alive(tg)&&hostile(u.side,sideOf(tg))&&Math.hypot(tg.x-u.x,tg.y-u.y)<=range*(u.far?TAC.art.range:1)+.5){
       u.a=Math.atan2(tg.y-u.y,tg.x-u.x);
-      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*pocketMul(u,'dmg')*(u.ration>G.time?C.chain.rationDmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg'));}
+      if(u.cd<=0){u.cd=1/(st.rate*(pinned(u)?TAC.sup.rate:1));u.fired=G.time;u.ta=u.a;shoot(u,u.side,st,tg,(.5+.5*eco[u.side].factor)*(1+.1*rankOf(u))*(u.dry?C.war.dry.dmg:1)*pocketMul(u,'dmg')*(u.ration>G.time?C.chain.rationDmg:1)*(frozen(u)?WIN.cold.dmg:1)*(lead?1.2:1)*heroMul(u,'dmg')*devDmg(u));}
     } else if(focus&&Math.hypot(focus.x-u.x,focus.y-u.y)<9&&!naval(u.role)){u.off=true;moveToward(u,st,focus.x,focus.y,dt,sm);
     } else if(u.tx!==null){
       if(moveToward(u,st,u.tx,u.ty,dt,sm,u.gx??u.tx,u.gy??u.ty)||Math.hypot(u.tx-u.x,u.ty-u.y)<.4){u.ax=u.x;u.ay=u.y;u.tx=u.ty=null;}

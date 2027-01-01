@@ -39,7 +39,7 @@ let parleyT=0;
 function parleyStep(dt){
   if((parleyT-=dt)>0)return;parleyT=1;
   G.friend??=[false,false,false];
-  guardStep();jointStep();intelStep();
+  guarStep();jointStep();intelStep();
   for(const s of [1,2]){
     if(G.out[s]){G.friend[s]=false;continue;}
     const m=G.ai[s];
@@ -213,7 +213,7 @@ function guarantee(s){
   remember(s,'игрок выдал гарантию безопасности');note(s,'plan',`Гарантия безопасности: ${cmdName(s)} не нападает на вас ${g.time/60|0} мин.`);
   announce(s,'Гарантия принята. Пока вы держите слово, мои орудия на вас не смотрят.');return true;
 }
-function guardStep(){
+function guarStep(){
   const g=G.guar;if(!g)return;const t=third(g.s);
   if(G.out[g.s]){G.guar=null;return;}
   if(t&&!g.called&&G.outposts.some((o,i)=>g.owners[i]===g.s&&o.owner===t)){

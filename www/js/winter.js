@@ -56,7 +56,7 @@ function coldStep(){
     u.fire=false;
     let warm=cold&&warmSpot(u);
     if(cold&&!warm&&u.tx===null&&!u.chase&&res[u.side].wood>=WIN.cold.wood){res[u.side].wood-=WIN.cold.wood;warm=u.fire=true;}
-    if(cold&&!warm)u.cold=Math.min(1,(u.cold||0)+(u.role==='ski'||u.role==='partisan'?.5:1)*(u.ration>G.time?.5:1)*season().cold*eventMul('cold')/WIN.cold.freeze);
+    if(cold&&!warm)u.cold=Math.min(1,(u.cold||0)+(u.role==='ski'||u.role==='partisan'?.5:1)*(u.ration>G.time?.5:1)*(u.gear?.coat?C.dev.gear.coat.cold:1)*season().cold*eventMul('cold')/WIN.cold.freeze);
     else u.cold=Math.max(0,(u.cold||0)-1/WIN.cold.thaw);
     if(frozen(u)&&u.hp>u.max*WIN.cold.floor)u.hp=Math.max(u.max*WIN.cold.floor,u.hp-u.max*WIN.cold.hurt);
   }

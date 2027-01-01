@@ -153,7 +153,7 @@ function makeTrain(u,from,to){
 /* ---------- ИИ ---------- */
 function aiSabotage(s){
   const side=G.sides[s];
-  aiRail(s);
+  aiRail(s);aiDev(s);
   for(const u of G.units){
     if(u.side!==s||u.role!=='engineer'||u.job)continue;
     if(sabTarget(u)&&assignWork(u,'sab'))continue;
