@@ -183,6 +183,15 @@ const BALANCE_CONFIG = {
   /* население: забастовки и саботаж при низком доверии */
   unrest:{strikeAt:30,strike:45,cool:150,sabotageAt:15,damage:.25,steal:120},
   recon:{cost:100,cool:45,auto:150,press:6},
+  /* кредит 10.4: долг гасится равными платежами, просрочка режет доход */
+  bank:{loans:[{id:'s',name:'Малый кредит',sum:500,rate:.2,term:300},{id:'m',name:'Средний кредит',sum:1500,rate:.3,term:420},{id:'l',name:'Крупный кредит',sum:4000,rate:.45,term:600}],
+    max:2,exchange:.25,arrearsIncome:.75,defaultAt:.2,penalty:.1,ban:600,trust:15,earlyBack:.5,aiMin:150},
+  /* кризисы 10.4: удар по всем сторонам, каждая решает за свои деньги */
+  crisis:{first:420,every:360,warn:30,time:150,hospital:.5,list:{
+    fuel:{name:'Топливный кризис',hint:'добыча топлива вдвое меньше',res:'fuel',mul:.5,fix:400},
+    food:{name:'Неурожай',hint:'добыча еды вдвое меньше',res:'food',mul:.5,fix:400},
+    prices:{name:'Инфляция',hint:'доход припасов −25%',res:'money',mul:.75,fix:600},
+    flu:{name:'Эпидемия',hint:'пехота слабее и медленнее на 20%; госпиталь ослабляет вдвое',res:'inf',mul:.8,fix:500}}},
   /* линия фронта 10.0: давление на участках, прорывы, резерв и приказы участку */
   frontline:{min:150,edge:1.2,rise:2,riseMax:6,fall:4,after:30,breach:30,near:9,dmg:1.2,speed:1.15,slow:.8,push:1.1,pushTime:45,reserveAt:40},
   /* железная дорога 10.1: укладка, эшелоны, разрушение и ремонт */

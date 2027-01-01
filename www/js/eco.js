@@ -123,6 +123,7 @@ function resRates(s){
   for(const b of ready(s)){const m=bldMake(b);if(m)for(const k in m)make[k]+=m[k];}
   for(const o of G.outposts)if(o.owner===s&&!o.cut){const m=E.sites[o.kind];if(m)for(const k in m)make[k]+=m[k];}
   if(s>0)for(const k in make)make[k]*=diff().income;
+  for(const k in make)make[k]*=crisisMul(s,k);
   for(const u of units_of(s)){if(u.role==='truck')continue;C.units[u.role].type==='inf'?use.food+=E.eat:use.fuel+=E.burn;}
   return {make,use};
 }
@@ -158,3 +159,86 @@ function ecoStep(dt){
   }
 }
 const resChips=need=>R_KEYS.filter(k=>need[k]).map(k=>`${ico(RES[k].ico)}${need[k]}`).join('');
+
+/* ---------- кредит и кризисы 10.4 ---------- */
+const loansOf=s=>(G.sides[s].loans??=[]);
+const debtOf=s=>loansOf(s).reduce((a,l)=>a+l.left+l.arrears,0);
+const arrearsOf=s=>loansOf(s).reduce((a,l)=>a+l.arrears,0);
+const loanPay=s=>loansOf(s).reduce((a,l)=>a+(l.left>0?l.pay:0),0);
+const exchangeTop=s=>ready(s).some(b=>b.type==='market'&&tierOf(b)>=2);
+const loanRate=(s,k)=>k.rate*(exchangeTop(s)?1-C.bank.exchange:1);
+const loanDue=(s,k)=>Math.round(k.sum*(1+loanRate(s,k)));
+function loanLock(s,id){
+  const B=C.bank,side=G.sides[s];
+  if(!B.loans.some(k=>k.id===id))return 'нет такого кредита';
+  if(side.banUntil>G.time)return `банк не даёт ещё ${Math.ceil(side.banUntil-G.time)} с`;
+  if(loansOf(s).length>=B.max)return `не больше ${B.max} кредитов сразу`;
+  if(arrearsOf(s)>0)return 'сначала погасите просрочку';
+  return '';
+}
+function takeLoan(s,id){
+  const why=loanLock(s,id);if(why)return why;
+  const k=C.bank.loans.find(k=>k.id===id),due=loanDue(s,k);
+  loansOf(s).push({id,sum:k.sum,due,left:due,arrears:0,pay:due/k.term});
+  G.sides[s].money+=k.sum;return '';
+}
+/* досрочно: половину ещё не набежавших процентов банк прощает */
+function repayCost(l){const interest=(l.due-l.sum)*(l.left/l.due);return Math.ceil(l.left+l.arrears-interest*C.bank.earlyBack);}
+function repayLoan(s,i){
+  const l=loansOf(s)[i];if(!l)return 'кредит уже закрыт';
+  const cost=repayCost(l);if(G.sides[s].money<cost)return `нужно ${cost}`;
+  G.sides[s].money-=cost;loansOf(s).splice(i,1);return '';
+}
+function loanStep(s,dt){
+  const side=G.sides[s],B=C.bank,list=loansOf(s);
+  for(let i=0;i<list.length;i++){
+    const l=list[i],now=Math.min(l.left,l.pay*dt);l.left-=now;l.arrears+=now;
+    const paid=Math.max(0,Math.min(l.arrears,side.money));side.money-=paid;l.arrears-=paid;
+    if(l.arrears<.01)l.arrears=0;
+    if(l.arrears>l.sum*B.defaultAt&&!l.defaulted){
+      l.defaulted=true;l.left+=l.left*B.penalty;side.banUntil=G.time+B.ban;
+      for(const o of G.outposts)if(o.trust)o.trust[s]=Math.max(0,o.trust[s]-B.trust);
+      note(s,'eco','Просрочка по кредиту: долг вырос, доверие упало.');
+      if(s===0)EV.toast('Просрочка по кредиту: долг +10%, доверие населения упало, банк закрыт');
+    }
+    if(l.left<=0&&l.arrears<=0){list.splice(i--,1);if(s===0){EV.toast('Кредит выплачен');EV.changed(true);}}
+  }
+}
+const crisisNow=()=>G.crisis&&G.time>=G.crisis.at&&G.time<G.crisis.until?C.crisis.list[G.crisis.k]:null;
+const crisisHits=s=>crisisNow()&&!G.crisis.fixed[s];
+function crisisMul(s,res){
+  if(!G.crisis||!crisisHits(s))return 1;
+  const k=crisisNow();if(k.res!==res)return 1;
+  return res==='inf'&&ready(s).some(b=>b.type==='hospital')?1-(1-k.mul)*C.crisis.hospital:k.mul;
+}
+const debtMul=s=>G.sides[s].loans?.some(l=>l.arrears>1)?C.bank.arrearsIncome:1;
+function fixCrisis(s){
+  const c=G.crisis;if(!c||!crisisNow()||c.fixed[s])return 'кризиса нет';
+  const k=C.crisis.list[c.k];if(G.sides[s].money<k.fix)return `нужно ${k.fix}`;
+  G.sides[s].money-=k.fix;c.fixed[s]=true;return '';
+}
+function crisisStep(){
+  const K=C.crisis;
+  if(!warOn())return;
+  G.crisisNext??=G.time+K.first;
+  if(!G.crisis&&G.time>=G.crisisNext-K.warn){
+    const keys=Object.keys(K.list).filter(k=>k!==G.crisisLast),k=keys[Math.random()*keys.length|0];
+    G.crisis={k,at:G.time+K.warn,until:G.time+K.warn+K.time,fixed:{},on:false};
+    EV.toast(`Через ${K.warn} с: ${K.list[k].name.toLowerCase()}. Копите припасы`);
+  }
+  const c=G.crisis;if(!c)return;
+  if(!c.on&&G.time>=c.at){c.on=true;EV.toast(`${K.list[c.k].name}: ${K.list[c.k].hint}`);EV.changed(true);}
+  if(G.time>=c.until){G.crisisLast=c.k;G.crisis=null;G.crisisNext=G.time+K.every;EV.toast('Кризис закончился');EV.changed(true);}
+}
+function bankStep(dt){
+  crisisStep();
+  for(const s of SIDES){
+    if(G.out[s])continue;
+    loanStep(s,dt);
+    if(s>0){
+      const side=G.sides[s],k=crisisNow();
+      if(warOn()&&side.money<C.bank.aiMin&&!loansOf(s).length)takeLoan(s,'s');
+      if(k&&!G.crisis.fixed[s]&&side.money>k.fix*2)fixCrisis(s);
+    }
+  }
+}

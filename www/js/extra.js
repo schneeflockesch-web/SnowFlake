@@ -300,6 +300,20 @@ function reconHtml(){
   return `<div class="col"><small><b>Разведка</b></small><button data-act="intel" ${why?'disabled':''}><span>Разведсводка · ${C.recon.cost}<i>${why||'силы и замыслы противника'}</i></span></button>`
     +(G.reports||[]).slice(0,3).map(r=>`<small class="mute">${r.t/60|0}-я минута<br>${r.lines.map(esc).join('<br>')}</small>`).join('')+'</div>';
 }
+function bankHtml(){
+  const B=C.bank,k=crisisNow();let h='<div class="col"><small><b>Банк и кризисы</b></small>';
+  if(k){const done=G.crisis.fixed[0];
+    h+=`<button data-act="cfix" ${done?'disabled':''}><span>${k.name}: ${done?'у вас решён':'решить за '+k.fix}<i>${k.hint} · ещё ${Math.ceil(G.crisis.until-G.time)} с</i></span></button>`;}
+  else if(G.crisis)h+=`<small class="bad">Скоро: ${C.crisis.list[G.crisis.k].name.toLowerCase()}</small>`;
+  for(const l of B.loans){const why=loanLock(0,l.id);
+    h+=`<button data-act="loan" data-k="${l.id}" ${why?'disabled':''}><span>${l.name} · +${l.sum}<i>${why||`вернуть ${loanDue(0,l)} за ${l.term/60|0} мин`}</i></span></button>`;}
+  loansOf(0).forEach((l,i)=>{h+=`<button data-act="repay" data-i="${i}" ${G.sides[0].money<repayCost(l)?'disabled':''}><span>Погасить за ${repayCost(l)}<i>${B.loans.find(k=>k.id===l.id).name.toLowerCase()}: долг ${Math.ceil(l.left+l.arrears)}${l.arrears>1?' · просрочка '+Math.ceil(l.arrears):''}</i></span></button>`;});
+  return h+'</div>';
+}
+const bankDone=(why,ok)=>{toast(why?why[0].toUpperCase()+why.slice(1):ok);autosave();refresh();};
+ACTIONS.loan=ds=>bankDone(takeLoan(0,ds.k),'Деньги получены. Платежи списываются сами');
+ACTIONS.repay=ds=>bankDone(repayLoan(0,+ds.i),'Кредит закрыт');
+ACTIONS.cfix=()=>bankDone(fixCrisis(0),'Кризис у вас снят');
 ACTIONS.reserve=()=>{
   const army=G.units.filter(u=>sel.units.has(u.id)&&u.side===0&&!['truck','engineer'].includes(u.role)),on=!army.every(u=>u.reserve);
   for(const u of army){if(on)u.reserve=true;else{delete u.reserve;delete u.rh;}}

@@ -34,12 +34,15 @@ function incomeHtml(){
   const group=(list,key)=>list.reduce((m,x)=>((m[key(x)]??=[]).push(x),m),{});
   const own=group(G.outposts.filter(o=>o.owner===0),o=>o.kind),blds=group(mine,b=>b.type),named=group(mine,bldName);
   let money=row('Штаб',E.baseIncome),known=E.baseIncome;
+  for(const l of loansOf(0))money+=row('Платёж по кредиту',-l.pay);
   for(const [kind,a] of Object.entries(own)){const v=a.reduce((s,o)=>s+C.sites[kind].income*growth(o.lv-1),0);if(v){money+=row(`${C.sites[kind].name} ×${a.length}`,v);known+=v;}}
   for(const [type,inc] of [['port',E.portIncome],['plant',C.buildings.plant.income]])if(blds[type]){const v=blds[type].reduce((s,b)=>s+inc*growth(b.lv-1),0);money+=row(`${C.buildings[type].name} ×${blds[type].length}`,v);known+=v;}
   const tax=taxSum(0);if(tax){money+=row('Налоги с кварталов и городов',tax);known+=tax;}
+  const hit=crisisMul(0,'money')*debtMul(0),lost=e.inc*(1-1/hit);
+  if(Math.abs(lost)>.05){money+=row('Инфляция и просрочка по кредиту',lost);known+=lost;}
   const bonus=e.inc-known;if(Math.abs(bonus)>.05)money+=row('Бонусы: фракция, технологии, день, доверие',bonus);
   for(const [name,a] of Object.entries(group(blds.market||[],bldName)))money+=row(`${name} ×${a.length}`,a.reduce((s,b)=>s+C.buildings.market.income*(chainStep(b)?.inc||1),0));
-  let h=`<h2>Доходы</h2><h3>${RES_EMOJI.money} Припасы (деньги): ${signed(e.inc+marketIncome(0))}</h3><table>${money}</table><div class="mute">Блокпост в режиме «Досмотр» даёт ещё сбор, пока рядом ходят обозы.</div>`;
+  let h=`<h2>Доходы</h2><h3>${RES_EMOJI.money} Припасы (деньги): ${signed(e.inc+marketIncome(0)-loanPay(0))}</h3><table>${money}</table><div class="mute">Блокпост в режиме «Досмотр» даёт ещё сбор, пока рядом ходят обозы.</div>`;
   for(const k of R_KEYS){
     let t=row('Штаб',C.res.base[k]);
     for(const [name,a] of Object.entries(named)){const v=a.reduce((s,b)=>s+(bldMake(b)?.[k]||0),0);if(v)t+=row(`${name} ×${a.length}`,v);}

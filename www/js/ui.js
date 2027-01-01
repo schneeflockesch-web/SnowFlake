@@ -78,7 +78,7 @@ function catalog(){
     h+='<div class="col"><small class="mute">Исследования действуют на всю армию, уровни не ограничены</small>';
     for(const [k,r] of Object.entries(C.research)){const l=rlv(0,k),a=rmul(0,k);s.research[k]=l+1;const b=rmul(0,k);s.research[k]=l;
       h+=upBtn(`data-res="${k}"`,`${r.name} · ур. ${l}`,k==='income'?`+${num(r.per*Math.pow(l,C.upgrade.growthPower))} → +${num(r.per*Math.pow(l+1,C.upgrade.growthPower))} в секунду`:`+${Math.round((a-1)*100)}% → +${Math.round((b-1)*100)}%`,researchCost(0,k),m);}
-    h+=`</div>${doctrineHtml()}${frontHtml()}${reconHtml()}${convoyHtml()}<div class="col"><button data-act="army"><span>Выбрать всю армию</span></button><button data-act="guide"><span>Справочник: кто против кого</span></button></div>`;
+    h+=`</div>${doctrineHtml()}${frontHtml()}${bankHtml()}${reconHtml()}${convoyHtml()}<div class="col"><button data-act="army"><span>Выбрать всю армию</span></button><button data-act="guide"><span>Справочник: кто против кого</span></button></div>`;
   }
   return h;
 }
@@ -153,7 +153,7 @@ function renderStats(){
   const pop=G.units.filter(u=>u.side===0&&u.role!=='truck').length+G.sides[0].queue.length;
   const chip=(i,body,cls='',title='')=>`<button data-act="income" class="chip ${cls}" title="${title}">${ico(i)}${body}</button>`,night=nightLevel()>.5;
   const rates=resRates(0);
-  setHtml($('stats'),chip('coin',`<span class="nm">Припасы</span><b>${fmt(G.sides[0].money)}</b><small>+${num(e.inc+marketIncome(0))}/с</small>`,'gold','Припасы (деньги)')
+  setHtml($('stats'),chip('coin',`<span class="nm">Припасы</span><b>${fmt(G.sides[0].money)}</b><small>${signed(e.inc+marketIncome(0)-loanPay(0)).replace('/с','')}/с</small>`,'gold','Припасы (деньги)')
     +R_KEYS.map(k=>{const r=resOf(0)[k],low=r<40;const d=rates.make[k]-rates.use[k];return chip(RES[k].ico,`<span class="nm">${RES_LABEL[k]}</span><b>${fmt(r)}</b><small class="${d<0?'bad':''}">${signed(d)}</small>`,low?'warn':'',RES_LABEL[k])}).join('')
     +chip('supply',`<b>${Math.round(e.use)}/${Math.round(e.prod)}</b>`,e.use>e.prod?'warn':'','Снабжение: расход / выпуск')
     +chip('people',`<b>${pop}/${e.pop}</b>`,'','Войска')

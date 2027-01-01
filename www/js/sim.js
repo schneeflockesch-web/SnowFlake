@@ -32,10 +32,10 @@ function calcStats(s,role){
   const side=G.sides[s];
   return {
     hp: b.hp*growth(ulv(s,role,'hp'))*mod(s,'hp')*(role==='tank'?mod(s,'tankHp'):1)*(role==='heavy'?mod(s,'tankHp')*mod(s,'heavyHp'):1)*rmul(s,'hp')*aiHp(s)*t('Hp'),
-    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg')*(inf?(side.arms||1)*(side.hungry?.85:1):b.type!=='inf'&&cat==='veh'?side.vehArms||1:1),
+    dmg: b.dmg*growth(ulv(s,role,'dmg'))*(b.w==='art'?mod(s,'artDmg'):1)*(b.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*t('Dmg')*(inf?(side.arms||1)*(side.hungry?.85:1)*crisisMul(s,'inf'):b.type!=='inf'&&cat==='veh'?side.vehArms||1:1),
     rate: b.rate*(1+C.upgrade.rateMax*soft(ulv(s,role,'rate')))*mod(s,'rate')*rmul(s,'rate'),
     range: b.range*(1+C.upgrade.rangeMax*soft(ulv(s,role,'range')))*mod(s,'range')*rmul(s,'range')*t('Range'),
-    speed: b.speed*mod(s,'speed')*rmul(s,'speed')*t('Speed')*(!inf&&side.noFuel?.7:1),
+    speed: b.speed*mod(s,'speed')*rmul(s,'speed')*t('Speed')*(!inf&&side.noFuel?.7:1)*(inf?crisisMul(s,'inf'):1),
     sight: b.sight*(1+tv(s,'sight')+tv(s,cat+'Sight')+(role==='recon'?tv(s,'reconSight'):0)), splash:b.splash||0, w:b.w, type:b.type,
     cost: Math.round(b.cost*mod(s,'cost')*(inf?mod(s,'infCost'):1)*(1-Math.min(.4,tv(s,cat+'Cost')))), time:b.time, supply:b.supply
   };
@@ -72,6 +72,7 @@ function economy(s){
   inc*=Math.min(E.incomeCap,Math.pow(E.incomeGrowth,G.day-1));
   inc+=C.research.income.per*Math.pow(rlv(s,'income'),C.upgrade.growthPower);
   if(s>0)inc*=diff().income;
+  inc*=crisisMul(s,'money')*debtMul(s);
   return {inc,prod,use,pop:Math.min(C.pop.max+tv(s,'unitCap'),pop+chainCap(s)+tv(s,'popCap')),factor:use>prod?Math.max(sup.minFactor,prod/use):1};
 }
 
@@ -405,7 +406,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);bankStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
