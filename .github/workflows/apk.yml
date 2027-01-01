@@ -27,5 +27,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view tower-defense-apk >/dev/null 2>&1 || gh release create tower-defense-apk --target "$GITHUB_SHA" --title "SnowWar" --notes "Последняя сборка игры" --latest=false
-          gh release edit tower-defense-apk --title "SnowWar" --notes "snowwar-pc.html — актуальная версия для ПК и браузера. APK больше не обновляется." --latest=false
+          gh release edit tower-defense-apk --title "SnowWar" --notes "SnowWar-Setup.exe — установщик для Windows. snowwar-pc.html — версия для браузера. APK больше не обновляется." --latest=false
           gh release upload tower-defense-apk snowwar-pc.html --clobber
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run web
+      - run: cp dist/snowwar.html desktop/game.html
+      - run: npm install --no-audit --no-fund
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snowwar-setup
+          path: desktop/dist/SnowWar-Setup.exe
+      - name: Publish installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload tower-defense-apk desktop/dist/SnowWar-Setup.exe --clobber

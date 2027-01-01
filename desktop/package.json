@@ -1,0 +1,30 @@
+{
+  "name": "snowwar-desktop",
+  "productName": "SnowWar",
+  "version": "11.0.0",
+  "private": true,
+  "description": "SnowWar — зимняя стратегия",
+  "author": "SnowWar",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.snowwar.game",
+    "productName": "SnowWar",
+    "files": ["main.js", "game.html", "package.json"],
+    "win": { "icon": "build/icon.png" },
+    "nsis": {
+      "artifactName": "SnowWar-Setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "language": "1049"
+    }
+  }
+}

@@ -5,3 +5,6 @@ dist/
 *.jks
 keystore.properties
 .keys
+desktop/node_modules/
+desktop/dist/
+desktop/game.html
