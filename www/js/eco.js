@@ -43,7 +43,7 @@ const chainBest=(s,type,key)=>G.blds.reduce((m,b)=>{if(b.side!==s||b.type!==type
 const buildRate=s=>1+chainBest(s,'sawmill','speed')+chainBest(s,'house','speed');
 /* деньги с рынков и налоги с жилья (в секунду) */
 const marketSum=s=>ready(s).filter(b=>b.type==='market').reduce((a,b)=>a+C.buildings.market.income*(chainStep(b)?.inc||1),0)*(s>0?diff().income:1);
-const taxSum=s=>ready(s).reduce((a,b)=>a+(b.type==='house'?(chainStep(b)?.tax||0)*growth(b.lv-1):chainStep(b)?.money||0),0);
+const taxSum=s=>ready(s).reduce((a,b)=>a+(b.type==='house'?(chainStep(b)?.tax||0)*growth(b.lv-1):(chainStep(b)?.money||0)+(warOn()&&chainStep(b)?.bonds||0)),0);
 /* обмен ресурсов: курс даёт лучший из своих торговых центров */
 const xchRate=s=>BALANCE_CONFIG.exchange.rates[chainBest(s,'market','xch')];
 function exchange(s,k,dir){
@@ -91,6 +91,18 @@ function chainTick(dt,factor){
 }
 function chainAura(){
   woundedStep();
+  /* убежища, полевой ремонт у сборочных цехов и ополчение мегаполиса */
+  for(const b of G.blds){const st=chainStep(b);if(!(st?.shelter||st?.mend||st?.militia)||b.ruined||b.build>0)continue;
+    if(st.shelter||st.mend)for(const u of G.units){
+      if(u.side!==b.side||u.hp<=0||u.hp>=u.max||Math.hypot(u.x-b.x,u.y-b.y)>8)continue;
+      const inf=C.units[u.role].type==='inf';
+      if(st.shelter&&inf)u.hp=Math.min(u.max,u.hp+u.max*st.shelter*.5);
+      if(st.mend&&!inf&&C.units[u.role].cat==='veh')u.hp=Math.min(u.max,u.hp+u.max*st.mend*.5);}
+    if(st.militia&&warOn()&&G.time>(b.militiaT||0)&&G.units.some(u=>u.hp>0&&hostile(b.side,u.side)&&C.units[u.role].type!=='air'&&Math.hypot(u.x-b.x,u.y-b.y)<10)){
+      b.militiaT=G.time+180;const p=snapRoad(b.x,b.y);
+      for(let i=0;i<st.militia;i++)spawnUnit(b.side,'rifle',p.x,p.y);
+      if(b.side===0)EV.toast('Ополчение вышло на защиту города');EV.changed();}
+  }
   /* морская база чинит корабли */
   for(const b of G.blds){const st=chainStep(b);if(!st?.shipHeal||b.ruined||b.build>0)continue;
     for(const u of G.units)if(u.side===b.side&&u.hp>0&&u.hp<u.max&&C.units[u.role].cat==='sea'&&Math.hypot(u.x-b.x,u.y-b.y)<st.waterR)u.hp=Math.min(u.max,u.hp+u.max*st.shipHeal*.5);}
@@ -170,7 +182,7 @@ const debtOf=s=>loansOf(s).reduce((a,l)=>a+l.left+l.arrears,0);
 const arrearsOf=s=>loansOf(s).reduce((a,l)=>a+l.arrears,0);
 const loanPay=s=>loansOf(s).reduce((a,l)=>a+(l.left>0?l.pay:0),0);
 const exchangeTop=s=>ready(s).some(b=>b.type==='market'&&tierOf(b)>=2);
-const loanRate=(s,k)=>k.rate*(exchangeTop(s)?1-C.bank.exchange:1);
+const loanRate=(s,k)=>k.rate*(exchangeTop(s)?1-C.bank.exchange:1)*(1-chainBest(s,'market','credit'));
 const loanDue=(s,k)=>Math.round(k.sum*(1+loanRate(s,k)));
 function loanLock(s,id){
   const B=C.bank,side=G.sides[s];

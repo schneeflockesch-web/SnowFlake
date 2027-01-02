@@ -36,7 +36,7 @@ function incomeHtml(){
   let money=row('Штаб',E.baseIncome),known=E.baseIncome;
   for(const l of loansOf(0))money+=row('Платёж по кредиту',-l.pay);
   for(const [kind,a] of Object.entries(own)){const v=a.reduce((s,o)=>s+C.sites[kind].income*growth(o.lv-1),0);if(v){money+=row(`${C.sites[kind].name} ×${a.length}`,v);known+=v;}}
-  for(const [type,inc] of [['port',E.portIncome],['plant',C.buildings.plant.income]])if(blds[type]){const v=blds[type].reduce((s,b)=>s+inc*growth(b.lv-1),0);money+=row(`${C.buildings[type].name} ×${blds[type].length}`,v);known+=v;}
+  for(const [type,inc] of [['port',E.portIncome],['plant',C.buildings.plant.income]])if(blds[type]){const v=blds[type].reduce((s,b)=>s+inc*growth(b.lv-1)*(chainStep(b)?.plantX||1),0);money+=row(`${C.buildings[type].name} ×${blds[type].length}`,v);known+=v;}
   const tax=taxSum(0);if(tax){money+=row('Налоги и доходы комбинатов',tax);known+=tax;}
   const hit=crisisMul(0,'money')*debtMul(0),lost=e.inc*(1-1/hit);
   if(Math.abs(lost)>.05){money+=row('Инфляция и просрочка по кредиту',lost);known+=lost;}

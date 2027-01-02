@@ -162,7 +162,7 @@ function supplyTick(dt){
   for(const o of G.outposts)if(o.stock>0)o.stock=Math.max(0,o.stock-dt);
   if(G.time<(MAP.supT||0))return;
   MAP.supT=G.time+1;
-  for(const u of G.units)u.dry=warOn()&&u.role!=='truck'&&!naval(u.role)&&C.units[u.role].type!=='air'&&(u.pocket>0||!isSupplied(u))&&!(u.fueled>G.time)&&!(u.airlift>G.time);
+  for(const u of G.units)u.dry=warOn()&&u.role!=='truck'&&!naval(u.role)&&C.units[u.role].type!=='air'&&(u.pocket>0||!isSupplied(u))&&!(u.pocket>0&&chainBest(u.side,'warehouse','reserve'))&&!(u.fueled>G.time)&&!(u.airlift>G.time);
 }
 /* назначить охрану грузовику: эти юниты держатся рядом с ним */
 function guardTruck(truck,units){

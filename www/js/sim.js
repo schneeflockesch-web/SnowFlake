@@ -62,7 +62,7 @@ function economy(s){
   for(const b of mine){const g=growth(b.lv-1)*(1+bv(b,'eff'));
     if(b.type==='port'){inc+=E.portIncome*g;prod+=sup.port*g;}
     if(b.type==='warehouse')prod+=sup.warehouse*g*(chainStep(b)?.stock||1);
-    if(b.type==='plant'){prod+=C.buildings.plant.give*g*tm(s,'plantOut');inc+=C.buildings.plant.income*g*tm(s,'plantOut');}
+    if(b.type==='plant'){const x=g*tm(s,'plantOut')*(chainStep(b)?.plantX||1);prod+=C.buildings.plant.give*x;inc+=C.buildings.plant.income*x;}
     if(b.type==='house'){pop+=Math.round(C.pop.house*g*(1+bv(b,'cap'))*(chainStep(b)?.popx||1));inc+=(chainStep(b)?.tax||0)*growth(b.lv-1);}
   }
   for(const b of G.blds)if(b.side===s&&!b.ruined)use+=C.buildings[b.type].supply;
@@ -223,7 +223,7 @@ function produce(s,role,outpostIndex){
 }
 function spawnUnit(s,role,x,y){
   const st=unitStats(s,role);
-  const u={id:++G.uid,side:s,role,xp:(C.units[role].type==='inf'?tv(s,'infXp')+chainBest(s,'barracks','xp'):0)+(role==='truck'?0:chainBest(s,'school','xp')),x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
+  const u={id:++G.uid,side:s,role,xp:(C.units[role].type==='inf'?tv(s,'infXp')+chainBest(s,'barracks','xp'):0)+(role==='truck'?0:chainBest(s,'school','xp'))+(C.units[role].cat==='veh'&&role!=='truck'?chainBest(s,'factory','xp'):0),x:x+(Math.random()-.5)*1.5,y:y+(Math.random()-.5)*1.5,hp:st.hp,max:st.hp,tx:null,ty:null,cd:0,a:0,tg:0,think:Math.random()*.3};
   if(MAP&&!passable(u.x,u.y)){u.x=x;u.y=y;}
   if(C.units[role].cat==='sea'){const p=snapSea(x,y);u.x=p.x;u.y=p.y;}
   if(C.units[role].type==='air')u.fuel=C.air.fuel*tm(s,'airFuel')*(1+chainBest(s,'airfield','fuel'));
@@ -425,14 +425,14 @@ function step(dt){
     const plantsBonus=C.sites.factory.prod*owned(s,'factory');
     const houses=ready(s).filter(b=>b.type==='house').reduce((a,b)=>a+.08*growth(b.lv-1),0);
     const works=b=>1+bv(b,'prod');
-    const speed=(1+Math.min(1,houses)+Math.min(.6,plantsBonus))*mod(s,'prod')*e.factor*(s>0?diff().prod:1)*tm(s,'prodSpeed');
+    const speed=(1+Math.min(1,houses)+Math.min(.6,plantsBonus))*mod(s,'prod')*e.factor*(s>0?diff().prod:1)*tm(s,'prodSpeed')*(1+chainBest(s,'plant','prodX'));
     const busy={};
     for(let i=0;i<side.queue.length;i++){
       const q=side.queue[i], from=C.units[q.role].from;
-      const plants=ready(s).filter(b=>b.type===from);
+      const plants=ready(s).filter(b=>b.type===from).flatMap(b=>Array(chainStep(b)?.slots||1).fill(b));
       busy[from]=(busy[from]||0)+1;
       if(!plants.length||busy[from]>plants.length)continue;
-      q.left-=dt*speed*(from==='barracks'?1+chainBest(s,'barracks','train'):1)*growth((plants[busy[from]-1].lv-1)*.5)*works(plants[busy[from]-1]);
+      q.left-=dt*speed*(from==='barracks'||from==='factory'?1+chainBest(s,from,'train'):1)*growth((plants[busy[from]-1].lv-1)*.5)*works(plants[busy[from]-1]);
       if(q.left<=0){
         const p=plants[busy[from]-1], o=q.at>=0&&G.outposts[q.at]?.owner===s?G.outposts[q.at]:null;
         const u=spawnUnit(s,q.role,o?o.x:p.x,o?o.y+1:p.y+(C.units[q.role].type==='air'?0:1.5));

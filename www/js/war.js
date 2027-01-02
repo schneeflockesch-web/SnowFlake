@@ -55,7 +55,7 @@ const inTrench=o=>G.trenches.find(t=>Math.abs(t.x-o.x)<1.8&&Math.abs(t.y-o.y)<1.
 
 /* ---------- конвои: рудники и заводы снабжения отправляют грузовики ---------- */
 const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&!o.cut&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)})),
-  ...G.blds.filter(b=>b.type==='plant'&&!b.ruined&&b.build<=0).map(b=>({ref:b,s:b.side,cargo:WAR.cargo.plant*growth(b.lv-1)*(1+bv(b,'eff'))})),
+  ...G.blds.filter(b=>b.type==='plant'&&!b.ruined&&b.build<=0).map(b=>({ref:b,s:b.side,cargo:WAR.cargo.plant*growth(b.lv-1)*(1+bv(b,'eff'))*(chainStep(b)?.cargoX||1)})),
   ...G.blds.filter(b=>b.type==='station'&&!b.ruined&&b.build<=0&&railPath(b,G.bases[b.side])).map(b=>({ref:b,s:b.side,cargo:C.rail.cargo*growth(b.lv-1)}))];
 /* куда везти припасы на фронт: выбранный игроком объект или самый голодный передовой */
 function frontPoint(s){

@@ -21,6 +21,7 @@ const hasShells=u=>C.units[u.role].w==='art'&&C.units[u.role].type!=='air';
 function shellStep(u,dt){
   const A=BALANCE_CONFIG.arty;u.shells??=A.shells;
   if(u.shells>=A.shells||u.dry||G.time-(u.fired||-99)<3)return;
+  dt*=chainBest(u.side,'plant','shellX')||1;
   const depot=G.blds.some(b=>b.side===u.side&&(b.type==='ammo'||b.type==='warehouse')&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<10);
   u.shells=Math.min(A.shells,u.shells+dt/A.refill*(depot?A.depot:1));
 }
@@ -143,7 +144,7 @@ function pocketStep(){
     const P=WIN.pocket;
     if((owner===u.side||owner<0)&&isCut(u.side,u.x,u.y)){
       if(u.airlift>G.time){u.pocket=Math.max(1,u.pocket||1);u.dry=false;u.hp=Math.min(u.max,u.hp+u.max*P.bridge.heal*P.every);continue;}
-      u.pocket=(u.pocket||0)+P.every*(1-(chainBest(u.side,'farm','endure')||0));u.dry=true;
+      u.pocket=(u.pocket||0)+P.every*(1-(chainBest(u.side,'farm','endure')||0));u.dry=!chainBest(u.side,'warehouse','reserve');
       if(u.pocket>P.agony&&d.type==='inf'&&u.hp>u.max*P.floor)u.hp=Math.max(u.max*P.floor,u.hp-u.max*P.wear*P.every);
       if(u.pocket>P.surrender&&d.type==='inf'&&u.hp<u.max*P.hp)surrender(u);
     } else {if(u.pocket>P.tired)u.xp=(u.xp||0)+1;u.pocket=0;} /* кто вырвался из долгого окружения, набрался опыта */

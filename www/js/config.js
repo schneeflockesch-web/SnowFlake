@@ -88,17 +88,37 @@ const BALANCE_CONFIG = {
     warehouse:[
       {name:'Снежный склад',hp:1,gives:'снабжение и зона стройки'},
       {name:'Логистический центр',hp:1.25,cost:2,wood:100,time:25,tech:'log1',stock:1.5,reach:1.3,trucks:2,gives:'запас снабжения в 1,5 раза больше, радиус +30%, ещё 2 грузовика'},
-      {name:'Логистический хаб',hp:1.5,cost:3.5,wood:220,time:40,tech:'log4',eng:true,stock:2.2,reach:1.6,trucks:4,truckSpeed:.25,freq:.2,gives:'запас в 2,2 раза больше, радиус +60%, ещё 4 грузовика, конвои быстрее на 25% и выходят на 20% чаще'}
+      {name:'Логистический хаб',hp:1.5,cost:3.5,wood:220,time:40,tech:'log4',eng:true,stock:2.2,reach:1.6,trucks:4,truckSpeed:.25,freq:.2,gives:'запас в 2,2 раза больше, радиус +60%, ещё 4 грузовика, конвои быстрее на 25% и выходят на 20% чаще'},
+      {name:'Подземный склад',hp:3,cost:5.5,wood:320,time:55,tech:'eco4',eng:true,stock:2.8,reach:1.8,trucks:5,truckSpeed:.3,freq:.25,gives:'прочность втрое выше обычной: переживает обстрел; запас в 2,8 раза, ещё 5 грузовиков'},
+      {name:'Стратегический резерв',hp:3.5,cost:8,wood:460,time:75,tech:'log4',eng:true,stock:3.5,reach:2,trucks:6,truckSpeed:.35,freq:.3,reserve:1,gives:'запас в 3,5 раза, радиус вдвое шире; окружённые войска получают снабжение из резерва и не слабеют без боеприпасов'}
     ],
     market:[
       {name:'Рынок',hp:1,inc:1,gives:'припасы'},
       {name:'Торговый центр',hp:1.25,cost:2,wood:80,time:25,tech:'eco1',inc:1.7,xch:1,gives:'припасов в 1,7 раза больше, обмен ресурсов'},
-      {name:'Биржа',hp:1.5,cost:4,wood:180,time:40,tech:'eco4',eng:true,inc:2.5,xch:2,deal:.3,gives:'припасов в 2,5 раза больше, выгодный курс обмена, сделки с командирами дешевле на 30%'}
+      {name:'Биржа',hp:1.5,cost:4,wood:180,time:40,tech:'eco4',eng:true,inc:2.5,xch:2,deal:.3,gives:'припасов в 2,5 раза больше, выгодный курс обмена, сделки с командирами дешевле на 30%'},
+      {name:'Банк',hp:1.75,cost:6,wood:280,time:55,tech:'eco4',eng:true,inc:3.2,xch:2,deal:.35,credit:.4,gives:'припасов в 3,2 раза больше, проценты по кредитам ниже на 40%'},
+      {name:'Центробанк',hp:2,cost:9,wood:420,time:75,tech:'log4',eng:true,inc:4,xch:2,deal:.4,credit:.6,bonds:5,gives:'припасов в 4 раза больше, проценты ниже на 60%; во время войны военные облигации дают ещё +5 припаса/с'}
     ],
     house:[
       {name:'Тёплый дом',hp:1,popx:1,gives:'+5 к лимиту войск, производство быстрее'},
       {name:'Жилой квартал',hp:1.25,cost:2,wood:90,time:25,tech:'eco2b',popx:1.6,tax:1,gives:'+8 к лимиту войск, налоги +1 припас/с'},
-      {name:'Город',hp:1.5,cost:4,wood:200,time:45,tech:'eco3',eng:true,popx:2.4,tax:2.5,speed:.15,gives:'+12 к лимиту, налоги +2,5 припаса/с, строители: стройка быстрее на 15%'}
+      {name:'Город',hp:1.5,cost:4,wood:200,time:45,tech:'eco3',eng:true,popx:2.4,tax:2.5,speed:.15,gives:'+12 к лимиту, налоги +2,5 припаса/с, строители: стройка быстрее на 15%'},
+      {name:'Микрорайон с убежищами',hp:2.5,cost:6,wood:300,time:55,tech:'eco4',eng:true,popx:3,tax:4,speed:.2,shelter:.015,gives:'+15 к лимиту, налоги +4, убежища: пехота рядом восстанавливает здоровье'},
+      {name:'Мегаполис',hp:3,cost:9,wood:450,time:75,tech:'log4',eng:true,popx:3.6,tax:6,speed:.25,shelter:.02,militia:3,gives:'+18 к лимиту, налоги +6; при появлении врага рядом выходит ополчение: 3 стрелка (не чаще раза в 3 минуты)'}
+    ],
+    factory:[
+      {name:'Военный завод',hp:1,gives:'выпуск техники'},
+      {name:'Механический цех',hp:1.25,cost:1.5,wood:100,time:25,tech:'eco1',train:.2,gives:'техника собирается на 20% быстрее'},
+      {name:'Сборочная линия',hp:1.5,cost:2.5,wood:200,time:40,tech:'eco3',eng:true,train:.35,mend:.012,gives:'на 35% быстрее, чинит технику, стоящую рядом'},
+      {name:'Конвейер',hp:1.75,cost:4,wood:300,time:55,tech:'eco4',eng:true,train:.4,mend:.012,slots:2,gives:'собирает две машины одновременно'},
+      {name:'Танкоград',hp:2.2,cost:6,wood:450,time:75,tech:'log4',eng:true,train:.5,mend:.02,slots:2,xp:3,gives:'две машины сразу, в полтора раза быстрее, техника выходит ветеранами'}
+    ],
+    plant:[
+      {name:'Завод снабжения',hp:1,plantX:1,gives:'припасы, снабжение и грузовики'},
+      {name:'Производственный цех',hp:1.25,cost:1.8,wood:90,time:25,tech:'eco1',plantX:1.4,gives:'припасов и снабжения в 1,4 раза больше'},
+      {name:'Промышленный комплекс',hp:1.5,cost:3,wood:200,time:40,tech:'eco3',eng:true,plantX:1.8,cargoX:1.5,gives:'в 1,8 раза больше, грузовики везут в 1,5 раза больше'},
+      {name:'Боеприпасный цех',hp:1.75,cost:4.5,wood:300,time:55,tech:'eco4',eng:true,plantX:2.2,cargoX:1.8,shellX:2,gives:'в 2,2 раза больше, артиллерия пополняет снаряды вдвое быстрее'},
+      {name:'Промышленный гигант',hp:2.2,cost:7,wood:450,time:75,tech:'log4',eng:true,plantX:3,cargoX:2.5,shellX:2,prodX:.15,gives:'в 3 раза больше припасов и снабжения, всё производство войск на 15% быстрее'}
     ],
     farm:[
       {name:'Ферма',make:1,hp:1,gives:'еда для пехоты'},
