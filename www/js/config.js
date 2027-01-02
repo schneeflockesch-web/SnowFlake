@@ -145,6 +145,13 @@ const BALANCE_CONFIG = {
       {name:'Сортировочная',hp:2,cost:3,wood:320,time:60,tech:'log4',eng:true,railCargo:1.8,railHp:1.8,railFreq:.4,gives:'составы выходят на 40% чаще'},
       {name:'Стратегический узел',hp:2.6,cost:4.5,wood:480,time:80,tech:'log4',eng:true,railCargo:2.2,railHp:2.5,railFreq:.5,gun:{dmg:55,rate:.5,range:10,w:'gun'},gives:'поезда вдвое чаще и прочнее в 2,5 раза, на путях стоит бронепоезд с орудием'}
     ],
+    radar:[
+      {name:'Пост наблюдения',hp:1,rr:30,det:['air'],gives:'замечает самолёты в 30 клетках'},
+      {name:'Радиолокатор',hp:1.25,cost:1.5,wood:110,time:30,tech:'eco2',rr:38,det:['air','veh'],gives:'38 клеток: самолёты и колонны техники'},
+      {name:'Станция наведения',hp:1.5,cost:2.5,wood:220,time:45,tech:'eco3',eng:true,rr:42,det:['air','veh','sup'],aaB:.25,gives:'42 клетки, зенитки в зоне бьют на 25% сильнее'},
+      {name:'Дальнее обнаружение',hp:1.75,cost:4,wood:340,time:60,tech:'eco4',eng:true,rr:64,det:['air','veh','sup','sea'],aaB:.35,gives:'64 клетки: авиация, техника и корабли; зенитки +35%'},
+      {name:'Центр ПРО',hp:2.2,cost:6,wood:500,time:80,tech:'log4',eng:true,rr:90,det:['air','veh','sup','sea','inf'],aaB:.5,gives:'90 клеток, видит всё, включая пехоту; зенитки +50%; база противоракетной обороны (этапы 11.7–11.8)'}
+    ],
     farm:[
       {name:'Ферма',make:1,hp:1,gives:'еда для пехоты'},
       {name:'Агрокомплекс',make:1.6,hp:1.25,cost:2,wood:90,time:25,tech:'eco1',cap:3,gives:'еды в 1,6 раза больше, лимит войск +3'},
@@ -349,6 +356,7 @@ const BALANCE_CONFIG = {
     warehouse:{name:'Снежный склад',   desc:'+снабжение, расширяет зону строительства.', cost:160,build:8, hp:500, size:2,supply:0,radius:9},
     port:     {name:'Ледовый порт',    desc:'Только у открытой воды. Строит флот (ур. 2: подлодки), даёт припасы и снабжение.', cost:250,build:12,hp:600,size:2,supply:0},
     station:  {name:'Ж/д станция',     desc:'Тянет пути к штабу и другим станциям: эшелоны с войсками и поезда с припасами.', cost:320,build:10,hp:600,size:2,supply:1,group:'eco'},
+    radar:    {name:'Пост наблюдения', desc:'Замечает вражеские самолёты вдали. Выше ступень — колонны, корабли и точнее ПВО.', cost:180,build:8,hp:400,size:2,supply:1},
     checkpoint:{name:'Блокпост',        desc:'Ставится на дорогу. Тормозит и обстреливает врага, берёт сбор с обозов.', cost:110,build:5,hp:700,size:1,supply:1},
     farm:     {name:'Ферма',            desc:'Даёт еду для пехоты.', cost:120,build:8, hp:350, size:2,supply:0,group:'eco',noWood:true,make:{food:2}},
     sawmill:  {name:'Лесоповал',        desc:'Даёт дерево для стройки. У леса — в 1,7 раза больше.', cost:120,build:8, hp:400, size:2,supply:1,group:'eco',noWood:true,make:{wood:1.8}},

@@ -398,6 +398,7 @@ function shoot(src,side,st,tg,dmgMul){
   if(src.role)src.shotT=G.time;
   const sx=src.type&&!src.role?chainStep(src)?.supX||1:1;
   if(src.role&&C.units[src.role].type==='air'&&tg.id!==undefined)dmgMul*=1+chainBest(side,'airfield',typeOf(tg)==='air'?'airDmg':'bombX');
+  if(st.w==='aa')dmgMul*=1+radarAA(side,src.x,src.y);
   const hit=(o,k)=>{suppress(o,supOf(src,st.w)*k*sx,src);damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k*flankMul(o,src,st.w),side,src);};
   if(st.w==='art'){
     src.flash=G.time+C.arty.flash;if(src.role&&src.shells!==undefined)src.shells=Math.max(0,src.shells-1);

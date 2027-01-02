@@ -58,6 +58,15 @@ const TIER_ART={
     if(t<4)return;
     rect(x+.7,y-.75,.38,1.1,'#7f8d99');for(let r=0;r<5;r++)rect(x+.78,y-.62+r*.2,.22,.08,'#ffd34d');seg(x+.89,y-.75,x+.89,y-1.05,'#3b332b',.05);rect(x+.89,y-1.05,.22,.13,col);
   },
+  radar(x,y,col,t){
+    seg(x+.25,y+.9,x+.25,y+.15,'#3b332b',.05);circle(x+.25,y+.15,.08,'#d3453a');
+    if(t<2)return;
+    oval2(x+.75,y+.55,.26,.3,'#e6eef2');rect(x+.6,y+.78,.3,.14,'#5d6a72');
+    if(t<3)return;
+    rect(x+1.75,y+.7,.1,1,'#5d6a72');for(let i=0;i<4;i++)rect(x+1.62,y+.75+i*.18,.36,.05,'#c9d3da');
+    if(t<4)return;
+    circle(x+.72,y+.12,.34,'#eef5fa');circle(x+.64,y+.03,.1,'#ffffff');rect(x+.5,y+.42,.44,.08,col);
+  },
   factory(x,y,col,t){
     /* пристройки растут со ступенью: трубы, конвейер, танковый двор */
     rect(x+1.55,y-.1,.16,.75,'#7a3d30');rect(x+1.53,y-.14,.2,.08,'#f7fbff');
@@ -202,6 +211,14 @@ const PAINT={
     circle(x+.6,y+.9,.2,'#c4ced4');for(let i=0;i<8;i++){const a=i*.785+R.t*4;circle(x+.6+Math.cos(a)*.21,y+.9+Math.sin(a)*.21,.04,'#e6eef2');}circle(x+.6,y+.9,.05,'#5d6a72');
     for(const [lx,ly] of [[.2,1.5],[.48,1.5],[.76,1.5],[.34,1.3],[.62,1.3],[.48,1.1]].map(p=>[p[0]+.95,p[1]])){circle(x+lx,y+ly,.14,'#6e4f33');circle(x+lx,y+ly,.095,'#d2a870');circle(x+lx,y+ly,.035,'#8a6238');}
     snowCap(x+1.33,y+.92,.3,.08);rect(x+.15,y+1.4,.7,.14,'#d2a870');rect(x+.25,y+1.58,.7,.14,'#c29660');circle(x+1.5,y+.55,.09,col);
+  },
+  radar(x,y,col){
+    /* будка оператора, мачта и вращающаяся антенна */
+    oval2(x+1,y+1.5,.95,.35,SHADOW);
+    rect(x+.1,y+1.05,.85,.65,'#6d7a66');gable(x+.1,y+.82,.85,.26,'#4c5545','#68735c');rect(x+.32,y+1.3,.2,.4,'#2b231c');rect(x+.6,y+1.2,.22,.16,'#ffd34d');rect(x+.1,y+1.64,.85,.06,col);
+    seg(x+1.4,y+1.7,x+1.4,y+.4,'#5d6a72',.1);seg(x+1.15,y+1.7,x+1.4,y+.9,'#5d6a72',.05);seg(x+1.65,y+1.7,x+1.4,y+.9,'#5d6a72',.05);
+    const w=.15+.45*Math.abs(Math.cos(R.t*1.6));
+    oval2(x+1.4,y+.32,w,.3,'#c9d3da');oval2(x+1.4,y+.32,w*.6,.18,'#8d9aa3');circle(x+1.4,y+.32,.05,'#d3453a');
   },
   ammo(x,y,col){
     oval2(x+1,y+1.45,.95,.35,SHADOW);

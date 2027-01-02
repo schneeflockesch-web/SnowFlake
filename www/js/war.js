@@ -28,10 +28,26 @@ function updateVision(){
   for(const o of G.outposts)if(o.owner>=0)see(o.owner,o.x,o.y,(o.kind==='bridge'?12:11)*K[o.owner]*wide[o.owner]);
   for(const b of G.bases)if(!G.out[b.side])see(b.side,b.x,b.y,17*K[b.side]*wide[b.side]*tm(b.side,'baseSight'));
   for(const s of SIDES)if(!G.out[s]&&tv(s,'reveal'))for(const b of G.bases)if(b.side!==s&&!G.out[b.side])see(s,b.x,b.y,20);
+  radarSweep(see);
   if(G.pact){const a=MAP.vis[G.pact.a],b=MAP.vis[G.pact.b];for(let i=0;i<a.length;i++)a[i]=b[i]=a[i]|b[i];}
   for(const s of [1,2])if(G.friend?.[s]){const a=MAP.vis[0],b=MAP.vis[s];for(let i=0;i<a.length;i++)a[i]=b[i]=a[i]|b[i];}
   MAP.visT=G.time+.5;
 }
+/* радар подсвечивает замеченные цели: только тех родов войск, что умеет его ступень */
+const radars=s=>G.blds.filter(b=>b.side===s&&b.type==='radar'&&!b.ruined&&b.build<=0);
+function radarSweep(see){
+  for(const b of G.blds){
+    if(b.type!=='radar'||b.ruined||b.build>0)continue;
+    const st=chainStep(b);
+    for(const u of G.units){
+      if(u.hp<=0||u.side===b.side||!st.det.includes(C.units[u.role].cat==='sea'?'sea':C.units[u.role].type==='air'?'air':C.units[u.role].cat)||Math.hypot(u.x-b.x,u.y-b.y)>st.rr)continue;
+      see(b.side,u.x,u.y,3);
+      if(b.side===0&&C.units[u.role].type==='air'&&hostile(0,u.side))alertAt(u.x,u.y,'Радар: вражеская авиация');
+    }
+  }
+}
+/* прибавка зениткам от радара наведения рядом */
+const radarAA=(s,x,y)=>radars(s).reduce((m,b)=>{const st=chainStep(b);return st.aaB&&Math.hypot(b.x-x,b.y-y)<st.rr?Math.max(m,st.aaB):m;},0);
 const canSee=(s,x,y)=>!G.fog||!MAP.vis||!!MAP.vis[s][Math.min(VH-1,(y/VC)|0)*VW+Math.min(VW-1,(x/VC)|0)];
 
 /* ---------- тревоги игроку: не чаще раза на участок ---------- */
