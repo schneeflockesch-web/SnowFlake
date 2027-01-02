@@ -3,7 +3,7 @@
 const NADE={range:6.5,cool:25,dmg:42,splash:1.6};
 const inf=u=>C.units[u.role].type==='inf';
 function ordersStep(u){
-  if(u.queue&&u.tx===null&&!u.tgRef&&!u.chase&&!u.ech){const q=u.queue,p=q.shift();order([u],p.x,p.y);if(q.length)u.queue=q;return;}
+  if(u.task||u.queue){chainStepOrder(u);if(u.hold){u.chase=null;u.ax=u.x;u.ay=u.y;}return;}
   if(u.patrol){
     if(u.tx===null&&!u.tgRef&&!u.chase&&G.time>(u.patrol.wait||0)){
       const p=u.patrol;p.to^=1;const [x,y]=p.to?p.b:p.a,keep=p;order([u],x,y);u.patrol=keep;keep.wait=G.time+2;}
@@ -15,7 +15,7 @@ function ordersStep(u){
 }
 /* дважды в секунду: кто кому помогает */
 function auraStep(dt){
-  if((G.auraT=(G.auraT||0)-dt)>0)return;G.auraT=.5;
+  if((G.auraT=(G.auraT||0)-dt)>0)return;G.auraT=.5;chainWatch();
   const helpers=G.units.filter(u=>u.hp>0&&C.units[u.role].aura);
   if(!helpers.length)return;
   for(const h of helpers){
@@ -46,8 +46,13 @@ function throwNades(list){
 }
 if(typeof ACTIONS!=='undefined'){
   const picked=()=>G.units.filter(u=>sel.units.has(u.id));
-  ACTIONS.hold=()=>{const l=picked(),on=!l.every(u=>u.hold);for(const u of l){u.hold=on;if(on){u.tx=u.ty=null;u.chase=null;u.patrol=null;delete u.escort;u.ax=u.x;u.ay=u.y;}}toast(on?'Держим позицию: урон по ним −15%':'Позиция оставлена');autosave();refresh();};
+  ACTIONS.hold=()=>{const l=picked(),on=!l.every(u=>u.hold);for(const u of l){u.hold=on;if(on){u.tx=u.ty=null;u.chase=null;u.patrol=null;delete u.escort;u.ax=u.x;u.ay=u.y;}delete u.task;delete u.queue;delete u.loop;}toast(on?'Держим позицию: урон по ним −15%':'Позиция оставлена');autosave();refresh();};
   ACTIONS.umode=ds=>{sel.mode=sel.mode===ds.m?null:ds.m;if(sel.mode)toast(ds.m==='patrol'?'Нажмите, докуда патрулировать':'Нажмите на своего бойца или машину');refresh();};
+  ACTIONS.qadd=ds=>{const l=picked(),u=l.find(u=>u.task||u.queue);if(!u)return;const last=chainList(u).at(-1);
+    if(chainList(u).length>STEP_MAX){toast('Цепочка уже полная');return;}
+    queueStep(l,{a:ds.k==='wait'?'wait':'hold',t:ds.k==='hold60'?60:0,x:last.x,y:last.y});refresh();autosave();};
+  ACTIONS.qloop=()=>{const l=picked(),on=!l.some(u=>u.loop);for(const u of l)u.loop=on;toast(on?'Цепочка повторяется по кругу':'Цепочка выполнится один раз');refresh();autosave();};
+  ACTIONS.qclear=()=>{for(const u of picked()){endChain(u);u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;delete u.focus;}toast('Цепочка отменена');refresh();autosave();};
   ACTIONS.nade=()=>{const n=throwNades(picked());toast(n?`Гранаты: ${n}`:'Некому бросать: враг дальше 6 клеток или гранаты не готовы');refresh();};
   ACTIONS.spread=()=>{const l=picked();if(!l.length)return;const x=l.reduce((a,u)=>a+u.x,0)/l.length,y=l.reduce((a,u)=>a+u.y,0)/l.length;
     l.forEach((u,i)=>{const r=1.6+Math.sqrt(i)*1.1,a=i*2.4;order([u],x+Math.cos(a)*r,y+Math.sin(a)*r);});toast('Рассредоточиться!');refresh();};
@@ -73,6 +78,10 @@ function orderButtons(a){
     `<button data-act="umode" data-m="escort" class="${sel.mode==='escort'?'on':''}">${ico('heart')}Охранять</button>`,
     ...(list.some(inf)?[`<button data-act="nade" ${ready?'':'disabled'}>${ico('aim')}Гранаты${ready?' · '+ready:''}</button>`]:[]),
     `<button data-act="spread">${ico('box')}Врассыпную</button>`);
+  const lead=list.find(u=>u.task||u.queue);
+  if(lead)a.splice(2,0,`<span class="chainrow">Цепочка: ${chainList(lead).map((p,i)=>`${i+1}. ${stepName(p)}`).join(' → ')}${lead.loop?' ↻':''}</span>`,
+    `<button data-act="qadd" data-k="hold">Потом держать</button>`,`<button data-act="qadd" data-k="hold60">Держать 60 с</button>`,
+    `<button data-act="qadd" data-k="wait">Ждать пополнения</button>`,`<button data-act="qloop" class="${lead.loop?'on':''}">По кругу</button>`,`<button data-act="qclear">Отменить цепочку</button>`);
 }
 
 /* мирное время: кто оказался на чужой земле (границы сменились после захвата), уходит домой */
@@ -85,14 +94,81 @@ function peaceStep(dt){
 }
 
 /* ---------- отряды 10.3: очередь приказов, задачи и пополнение ---------- */
-/* Shift: следующая точка после текущей */
-function queueOrder(units,x,y){
-  units.forEach((u,i)=>{
-    const p={x:x+(i%3-1)*.8,y:y+((i/3|0)%3-1)*.8};
-    if(u.tx===null&&!u.queue){order([u],p.x,p.y);return;}
-    if((u.queue??=[]).length<8)u.queue.push(p);
-  });
+/* Shift: цепочка приказов. Шаги: go — идти, cap — захватить, atk — атаковать постройку, hold — держать (t секунд, 0 — до отмены),
+   wait — ждать пополнения. u.task — текущий шаг, u.queue — следующие, u.loop — повторять по кругу, u.gid — общий номер цепочки */
+const STEP_MAX=8, STEP_WAIT=90, STEP_STUCK=45;
+const STEP_ICON={go:'→',cap:'⚑',atk:'✕',hold:'■',wait:'+'};
+const stepName=p=>p.a==='cap'?'захватить: '+siteTitle(G.outposts[p.oi]):p.a==='atk'?'атаковать постройку':p.a==='hold'?(p.t?`держать ${p.t} с`:'держать'):p.a==='wait'?'ждать пополнения':'идти';
+const canTake=u=>C.units[u.role].type!=='air'&&!naval(u.role)&&u.role!=='truck'&&(C.units[u.role].capture??1)>0;
+/* что делать в точке, по которой нажали */
+function stepFor(x,y,hit){
+  if(hit?.kind==='outpost'&&hit.ref.owner!==0&&!(hit.ref.owner>0&&allied(0,hit.ref.owner)))return {a:'cap',oi:G.outposts.indexOf(hit.ref),x:hit.ref.x,y:hit.ref.y};
+  if(hit?.kind==='bld'&&hostile(0,hit.ref.side)&&!hit.ref.ruined)return {a:'atk',b:hit.ref.id,x:hit.ref.x,y:hit.ref.y};
+  return {a:'go',x,y};
 }
+/* начать шаг: приказ на движение, цепочка сохраняется */
+function startStep(u,p){
+  const {queue,loop,gid,qn}=u;
+  if(p.a!=='hold'&&p.a!=='wait')order([u],p.x+(u.ox||0),p.y+(u.oy||0));else{u.tx=u.ty=null;u.chase=null;}
+  Object.assign(u,{queue,loop,gid,qn,task:{...p}});
+  if(p.a==='hold'){u.hold=true;u.ax=u.x;u.ay=u.y;if(p.t)u.task.until=G.time+p.t;}
+  if(p.a==='wait')u.task.until=G.time+STEP_WAIT;
+  if(p.a==='atk')u.focus=p.b;
+  u.task.seen=G.time;u.task.px=u.x;u.task.py=u.y;
+}
+function stepDone(u,p){
+  if(p.a==='hold')return !!p.until&&G.time>=p.until;
+  if(p.a==='wait')return G.time>=p.until||G.units.filter(o=>o.side===u.side&&o.hp>0&&o.role!=='truck'&&Math.hypot(o.x-u.x,o.y-u.y)<6).length>=(u.qn||1);
+  if(p.a==='cap'&&canTake(u)){const o=G.outposts[p.oi];return !o||o.owner===u.side||o.owner>=0&&allied(u.side,o.owner);}
+  if(p.a==='atk'&&C.units[u.role].dmg){const b=G.blds.find(b=>b.id===p.b);return !b||b.ruined;}
+  return u.tx===null;
+}
+function endChain(u){delete u.task;delete u.queue;delete u.loop;u.hold=false;}
+function chainStepOrder(u){
+  const p=u.task;
+  if(p&&!stepDone(u,p)){
+    if(u.tx===null&&!u.tgRef&&!u.chase&&(p.a==='cap'||p.a==='atk')&&Math.hypot(p.x-u.x,p.y-u.y)>C.capture.radius-.8&&G.time>(p.again||0)){
+      const keep={...p,again:G.time+3};startStep(u,keep);u.task.seen=p.seen;u.task.px=p.px;u.task.py=p.py;
+    }
+    /* отряд не может пройти: долго стоит на месте и не воюет */
+    const q=u.task;
+    if(q.a!=='hold'&&q.a!=='wait'){
+      if(u.tgRef||Math.hypot(u.x-q.px,u.y-q.py)>1||Math.hypot(q.x-u.x,q.y-u.y)<C.capture.radius+1){q.seen=G.time;q.px=u.x;q.py=u.y;}
+      else if(G.time-q.seen>STEP_STUCK){endChain(u);if(u.side===0)EV.toast('Цепочка приказов прервана: путь закрыт');}
+    }
+    return;
+  }
+  if(p){u.hold=false;delete u.focus;if(u.loop)(u.queue??=[]).push({a:p.a,x:p.x,y:p.y,oi:p.oi,b:p.b,t:p.t});}
+  const next=u.queue?.shift();if(u.queue&&!u.queue.length)delete u.queue;
+  if(!next){delete u.task;delete u.loop;return;}
+  startStep(u,next);
+}
+function queueStep(units,p){
+  const gid=units.find(u=>u.task&&u.gid)?.gid??(G.gidN=(G.gidN||0)+1);
+  units.forEach((u,i)=>{
+    u.gid=gid;u.qn=units.length;u.ox=(i%3-1)*.8;u.oy=((i/3|0)%3-1)*.8;
+    const step={...p};
+    if(!u.task&&!u.queue){
+      /* уже идёт по обычному приказу: он становится первым шагом, чужая точка на пути — захватом */
+      if(u.tx!==null){
+        const gx=u.gx??u.tx,gy=u.gy??u.ty,oi=G.outposts.findIndex(o=>o.owner!==u.side&&Math.hypot(o.x-gx,o.y-gy)<C.capture.radius);
+        u.task=oi>=0?{a:'cap',oi,x:G.outposts[oi].x,y:G.outposts[oi].y}:{a:'go',x:gx,y:gy};Object.assign(u.task,{seen:G.time,px:u.x,py:u.y});
+      } else {startStep(u,step);return;}
+    }
+    if((u.queue??=[]).length<STEP_MAX)u.queue.push(step);
+  });
+  if(G.sides[0]&&units.some(u=>u.side===0))(G.chainWatch??={})[gid]=1;
+}
+const queueOrder=(units,x,y,hit)=>queueStep(units,stepFor(x,y,hit));
+/* сообщить, если весь отряд с цепочкой погиб */
+function chainWatch(){
+  for(const gid in G.chainWatch||{}){
+    const l=G.units.filter(u=>u.gid===+gid&&u.hp>0);
+    if(!l.length){EV.toast('Отряд с цепочкой приказов разбит');delete G.chainWatch[gid];}
+    else if(!l.some(u=>u.task||u.queue))delete G.chainWatch[gid];
+  }
+}
+const chainList=u=>[u.task,...(u.queue||[])].filter(Boolean);
 const sqMembers=n=>G.units.filter(u=>u.side===0&&u.sq===n&&u.hp>0);
 const sqCentre=l=>({x:l.reduce((a,u)=>a+u.x,0)/l.length,y:l.reduce((a,u)=>a+u.y,0)/l.length});
 function setSquadAuto(n,on){
@@ -124,7 +200,7 @@ function squadStep(dt){
   G.squadAuto??={};G.squadTask??={};
   for(const n in G.squadAuto)replenish(+n);
   for(const n in G.squadTask){
-    const idle=sqMembers(+n).filter(u=>u.tx===null&&!u.tgRef&&!u.chase&&!u.hold&&!u.ech&&!u.queue);if(!idle.length)continue;
+    const idle=sqMembers(+n).filter(u=>u.tx===null&&!u.tgRef&&!u.chase&&!u.hold&&!u.ech&&!u.queue&&!u.task);if(!idle.length)continue;
     const t=squadTarget(+n,idle);if(!t)continue;
     const go=idle.filter(u=>Math.hypot(u.x-t.x,u.y-t.y)>(G.squadTask[n]==='capture'?4:C.squads.defendRange));
     if(go.length)order(go,t.x,t.y);

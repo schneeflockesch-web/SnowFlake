@@ -160,7 +160,7 @@ let actionsOpen=false;
 const SECONDARY='[data-act="equip"],[data-act="spec"],[data-act="sellunits"]';
 function compactActions(){
   const box=$('actions');
-  const extra=[...box.querySelectorAll(SECONDARY)],spans=[...box.querySelectorAll(':scope>span')].slice(1);
+  const extra=[...box.querySelectorAll(SECONDARY)],spans=[...box.querySelectorAll(':scope>span:not(.chainrow)')].slice(1);
   let more=box.querySelector('[data-act="more"]');
   if(box.querySelectorAll('button').length-(more?1:0)<=9||!extra.length){more?.remove();return;}
   for(const b of [...extra,...spans]){b.classList.add('extra');b.hidden=!actionsOpen;}

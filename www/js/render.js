@@ -912,7 +912,16 @@ function drawSelection(){
   for(const s of sel.objects()){const r=Math.max(s.r||1.2,10/cam.z);ctx.strokeStyle='#ffd978';ctx.lineWidth=thin*1.6;ctx.strokeRect(s.x-r,s.y-r,2*r,2*r);
     if(s.range){ctx.strokeStyle='#ffffff99';ctx.lineWidth=thin;ctx.beginPath();ctx.arc(s.x,s.y,s.range,0,7);ctx.stroke();}}
   if(sel.units.size){ctx.strokeStyle='#ffd978cc';ctx.lineWidth=thin;for(const u of G.units)if(sel.units.has(u.id)&&u.tx!==null){ctx.beginPath();ctx.arc(u.tx,u.ty,Math.max(.18,2/cam.z),0,7);ctx.stroke();}}
-  for(const u of G.units)if(u.queue&&sel.units.has(u.id)){ctx.strokeStyle='#ffd97888';ctx.lineWidth=thin;ctx.setLineDash([.5,.4]);ctx.beginPath();ctx.moveTo(u.tx??u.x,u.ty??u.y);for(const p of u.queue)ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);for(const p of u.queue){ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.14,1.6/cam.z),0,7);ctx.stroke();}}
+  /* цепочка приказов: пронумерованный маршрут, один на отряд */
+  const shown=new Set();
+  for(const u of G.units){
+    if(!(u.task||u.queue)||!sel.units.has(u.id)||shown.has(u.gid))continue;shown.add(u.gid);
+    const l=chainList(u);
+    ctx.strokeStyle='#ffd978cc';ctx.lineWidth=Math.max(thin,2/cam.z);ctx.setLineDash([.5,.4]);ctx.beginPath();ctx.moveTo(u.x,u.y);for(const p of l)ctx.lineTo(p.x,p.y);if(u.loop&&l.length>1)ctx.lineTo(l[0].x,l[0].y);ctx.stroke();ctx.setLineDash([]);
+    l.forEach((p,i)=>{if(l.findIndex(q=>Math.hypot(q.x-p.x,q.y-p.y)<.5)<i)return;
+      const label=l.map((q,k)=>Math.hypot(q.x-p.x,q.y-p.y)<.5?(k+1)+STEP_ICON[q.a]:'').filter(Boolean).join(' '),r=Math.max(.5,11/cam.z),w=Math.max(r,label.length*r*.28);
+      rect(p.x-w,p.y-r*2.1,w*2,r*1.3,'#08182ae0');text(label,p.x,p.y-r*1.15,r*.95,'#ffd978');circle(p.x,p.y,Math.max(.14,2.5/cam.z),'#ffd978');});
+  }
   if(sel.place&&sel.place.tx!=null){const n=C.buildings[sel.place.type].size,bad=canPlace(0,sel.place.type,sel.place.tx,sel.place.ty);
     rect(sel.place.tx,sel.place.ty,n,n,bad?'#e0605566':'#7fd89366');ctx.strokeStyle=bad?'#e06055':'#7fd893';ctx.lineWidth=.12;ctx.strokeRect(sel.place.tx,sel.place.ty,n,n);
     const def=C.buildings[sel.place.type];if(def.tower){ctx.beginPath();ctx.lineWidth=.06;ctx.arc(sel.place.tx+.5,sel.place.ty+.5,def.range*mod(0,'range'),0,7);ctx.stroke();}}

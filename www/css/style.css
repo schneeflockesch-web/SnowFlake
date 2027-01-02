@@ -55,6 +55,7 @@ textarea{min-height:90px;font-size:11px;user-select:text;-webkit-user-select:tex
 #actions{position:absolute;left:8px;right:64px;bottom:62px;display:flex;gap:6px;align-items:center;overflow-x:auto;padding:2px 0}
 #actions>*{flex:none;white-space:nowrap}
 #actions span{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
+#actions span.chainrow{max-width:420px;overflow:hidden;text-overflow:ellipsis}
 #actions button{min-height:40px}
 #squads{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
 #squads button{min-width:52px;font-weight:800;position:relative;opacity:.72;flex-direction:column;gap:0;line-height:1.05}

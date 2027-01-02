@@ -60,7 +60,7 @@ function orderTo(sx,sy,queue){
   const [x,y]=toWorld(sx,sy),hit=pickAt(x,y);
   const own=hit?.kind==='unit'&&sel.units.has(hit.ref.id);
   if(!sel.units.size||own){if(typeof ctxMenu==='function')ctxMenu(sx,sy);return;}
-  if(queue){queueOrder(selList(),x,y);EV.fx('hit',x,y,.5);Snd.play('click');toast('Точка добавлена в очередь приказов');refresh();return;}
+  if(queue){queueOrder(selList(),x,y,hit);const u=selList()[0];EV.fx('hit',x,y,.5);Snd.play('click');toast(u?`Шаг ${chainList(u).length}: ${stepName(chainList(u).at(-1))}`:'');refresh();autosave();return;}
   giveOrder(x,y,hit&&hit.kind!=='unit'&&hit.kind!=='bld'?hit:null,hit?.kind==='unit'?hit:null);
   refresh();
 }
@@ -525,7 +525,7 @@ ACTIONS.sqadd=()=>{
 ACTIONS.sqdel=()=>{for(const u of G.units)if(u.sq===activeSquad)delete u.sq;delete G.squadNames[activeSquad];delete G.squadAuto?.[activeSquad];delete G.squadTask?.[activeSquad];toast('Отряд распущен');activeSquad=0;autosave();refresh();};
 ACTIONS.sqtask=ds=>{
   G.squadTask??={};const on=G.squadTask[activeSquad]!==ds.k;
-  if(on){G.squadTask[activeSquad]=ds.k;for(const u of sqMembers(activeSquad)){u.hold=false;u.patrol=null;delete u.queue;}G.sqT=0;}else delete G.squadTask[activeSquad];
+  if(on){G.squadTask[activeSquad]=ds.k;for(const u of sqMembers(activeSquad)){u.hold=false;u.patrol=null;delete u.queue;delete u.task;delete u.loop;}G.sqT=0;}else delete G.squadTask[activeSquad];
   toast(on?(ds.k==='capture'?'Отряд сам захватывает объекты':'Отряд сам держит самый тяжёлый участок фронта'):'Задача снята');autosave();refresh();
 };
 ACTIONS.sqauto=()=>{const on=!G.squadAuto?.[activeSquad];setSquadAuto(activeSquad,on);toast(on?'Потери будут пополняться: свободные бойцы или новый набор':'Пополнение выключено');autosave();refresh();};

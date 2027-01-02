@@ -232,7 +232,7 @@ function spawnUnit(s,role,x,y){
 }
 function order(units,x,y){
   x=Math.max(0,Math.min(MW-1,x));y=Math.max(0,Math.min(MH-1,y));
-  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.barrage;delete u.plan;delete u.focus;delete u.ech;delete u.queue;u.unloadAt=false;}
+  for(const u of units){u.off=false;u.hold=false;u.patrol=null;delete u.escort;delete u.board;delete u.guard;delete u.hunt;delete u.barrage;delete u.plan;delete u.focus;delete u.ech;delete u.queue;delete u.task;delete u.loop;u.unloadAt=false;}
   const n=units.length,road=roadSlots(x,y,units.filter(u=>roadbound(u.role)).length||1);let k=0;
   units.forEach((u,i)=>{
     if(naval(u.role)){const g=snapSea(x,y),p=snapSea(g.x+(i%3-1)*1.4,g.y+((i/3|0)%3)*1.4);u.tx=p.x;u.ty=p.y;u.gx=g.x;u.gy=g.y;u.chase=null;return;}
@@ -448,7 +448,7 @@ function step(dt){
     if(u.hp<=0)continue;
     u.px=u.x;u.py=u.y;
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
-    if(u.patrol||u.escort||u.hold||u.queue)ordersStep(u);
+    if(u.patrol||u.escort||u.hold||u.queue||u.task)ordersStep(u);
     const lead=u.aura>G.time?1:0;
     let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed')*devSpeed(u);
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
@@ -566,7 +566,7 @@ function step(dt){
 
 /* ---------- летопись боя ---------- */
 function note(s,k,text){G.log.push({t:G.time|0,s,k,text});if(G.log.length>700)G.log.splice(G.log.findIndex(e=>e.k!=='out'),1);}
-const siteTitle=o=>`${o.capital?'Столица':C.sites[o.kind].name} «${o.name}»`;
+const siteTitle=o=>`${o.capital?'Столица':C.sites[o.kind].name} ${o.name[0]==='«'?o.name:`«${o.name}»`}`;
 function capture(o,s){
   const was=o.owner,i=G.outposts.indexOf(o),k=C.sites[o.kind];
   o.owner=s;o.cap=0;o.stock=0;o.hp=fortHp(o);takeBuildings(o,s);sciCapture(o,s);

@@ -228,7 +228,7 @@ const ACTIONS={
   norotate(){settings.norotate=true;saveSettings();refresh();},
   nohint(){settings.hints=false;saveSettings();for(const e of document.querySelectorAll('.pulse'))e.classList.remove('pulse');refresh();},
   desel(){sel.clear();trainAt=-1;refresh();},
-  stop(){for(const u of G.units)if(sel.units.has(u.id)){u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;u.chase=null;u.job=null;}refresh();},
+  stop(){for(const u of G.units)if(sel.units.has(u.id)){u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;u.chase=null;u.job=null;endChain(u);}refresh();},
   sellunits(){for(const u of G.units.filter(u=>sel.units.has(u.id)))sellUnit(u);sel.clear();autosave();refresh();},
   confirm(){const p=sel.place;if(p&&build(0,p.type,p.tx,p.ty)){sel.clear();autosave();}refresh();},
   upclose(){upRole=null;refresh();},
