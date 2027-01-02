@@ -135,7 +135,7 @@ function paintGround(g,x0,y0){
     if(h%5===1){g.fillStyle='#2b262666';g.beginPath();g.arc(px+16,py+16,7+h%6,0,7);g.fill();}
     g.fillStyle='#f4f9fc';if(tileAt(x,y-1)!==T.RUIN)g.fillRect(px,py,CPX+1,5);if(h%4===2)g.fillRect(px+(h>>8)%18,py+(h>>12)%18,12,7);
   }
-  roads(g,x0,y0);
+  roads(g,x0,y0);drawHighways(g,x0,y0);
   /* колея к постройкам: утоптанная полоса и две борозды по сглаженной линии пути */
   g.lineCap=g.lineJoin='round';
   for(const track of G?.tracks||[]){
@@ -145,7 +145,7 @@ function paintGround(g,x0,y0){
     for(const [w,c,off] of [[CPX*.7,'#b7a58c70',0],[3.4,'#8a765f',-5.5],[3.4,'#8a765f',5.5]]){
       g.strokeStyle=c;g.lineWidth=w;g.beginPath();
       p.forEach(([x,y],i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,
-        px=(x-x0)*CPX-(b[1]-a[1])/l*off,py=(y-y0)*CPX+(b[0]-a[0])/l*off;i?g.lineTo(px,py):g.moveTo(px,py);});
+        px=(x-x0)*CPX-(b[1]-a[1])/l*off,py=(y-y0)*CPX+(b[0]-a[0])/l*off;const bare=tileAt(track[Math.min(i,track.length-1)][0]|0,track[Math.min(i,track.length-1)][1]|0)===T.ROAD;i&&!bare?g.lineTo(px,py):g.moveTo(px,py);});
       g.stroke();
     }
   }
@@ -884,7 +884,7 @@ function drawWorld(dt,alpha){
     ctx.globalAlpha=1;
     for(const u of G.units)if(C.units[u.role].type!=='air'&&(u.x!==u.px||u.y!==u.py)&&Math.random()<dt*(C.units[u.role].type==='tank'?9:3)&&onScreen(u.x,u.y)&&!hidden(u)){const p=R.feet.get(),veh=C.units[u.role].type==='tank';p.k=veh?'tread':'';p.r=u.a;p.x=u.x+(veh?0:(Math.random()-.5)*.3);p.y=u.y+(veh?0:.2);p.t=veh?10:6;}
   }
-  drawTraces();G.outposts.forEach(drawSite);(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();drawPressure();drawCauldrons();drawWrecks();
+  drawTraces();drawWalls();G.outposts.forEach(drawSite);drawSpecs();(G.posts||[]).forEach(drawPost);G.outposts.forEach(drawMood);drawCivs();drawPressure();drawCauldrons();drawWrecks();
   for(const o of G.outposts)if(o.owner>=0&&o.kind==='post'&&onScreen(o.x,o.y,4)){circle(o.x+1.5,o.y+1.1,.22,'#4a3a2e');flames(o.x+1.5,o.y+1.15,.28);}G.bases.forEach(drawBase);G.blds.forEach(drawBuilding);
   for(const u of G.units){
     ctx.globalAlpha=u.camo&&u.side===0?.55:1;

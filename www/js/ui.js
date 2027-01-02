@@ -113,7 +113,7 @@ function details(){
     }
   } else if(o.kind==='outpost'){
     const k=C.sites[r.kind],who=ownerText(r.owner),inf=r.kind==='post'||r.kind==='town'||r.kind==='village';
-    h+=`<h3>${r.capital?'Столица':k.name} «${r.name}»</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr>${r.owner===0?siteRows(r):''}</table>
+    h+=`<h3>${siteTitle(r)}</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr>${r.owner===0?siteRows(r):''}</table>
     ${settled(r)&&r.owner===0?`<div>Жителей: ${r.pop||0} · доверие <b>${Math.round(trustOf(r,0))}</b> — ${moodWord(trustOf(r,0))}</div>`:''}<div class="mute">Захват: войска в круге без врагов, ${C.capture.time} с.${r.owner===0&&inf?' Пока объект выбран, новая пехота выходит здесь.':''}${r.owner===0&&r.kind==='factory'?' Пока завод выбран, новая техника выходит здесь.':''}${r.down?'<br><b class="bad">Мост взорван: переправы нет.</b>':''}</div>`;
     if(r.kind==='bridge')btns+=`<button data-act="sendeng"><span>${r.down?'🔧 Починить':'💥 Взорвать'}<i>послать сапёра</i></span><em>${engCost(r.down?'fix':'blow')}</em></button>`;
     if(r.owner===0)btns+=sectorBtns(r);
@@ -163,7 +163,7 @@ function renderStats(){
   setHtml($('stats'),chip('coin',`<span class="nm">Припасы</span><b>${fmt(G.sides[0].money)}</b><small>${signed(e.inc+marketIncome(0)-loanPay(0)).replace('/с','')}/с</small>`,'gold','Припасы (деньги)')
     +R_KEYS.map(k=>{const r=resOf(0)[k],low=r<40;const d=rates.make[k]-rates.use[k];return chip(RES[k].ico,`<span class="nm">${RES_LABEL[k]}</span><b>${fmt(r)}</b><small class="${d<0?'bad':''}">${signed(d)}</small>`,low?'warn':'',RES_LABEL[k])}).join('')
     +chip('supply',`<b>${Math.round(e.use)}/${Math.round(e.prod)}</b>`,e.use>e.prod?'warn':'','Снабжение: расход / выпуск')
-    +chip('people',`<b>${pop}/${e.pop}</b>`,'','Войска')
+    +chip('people',`<b>${armyCount(0).main}/${e.pop}</b>${parkCap(0)?` <small>⚙${Math.min(armyCount(0).veh,parkCap(0))}/${parkCap(0)}</small>`:''}`,'','Войска · ⚙ техника на плацдармах')
     +chip('hq',`<b>${fmt(G.bases[0].hp)}</b>`,'','Прочность штаба')
     +chip('flag',`<b style="color:${LIGHT[0]}">${n[0]}</b>·<b style="color:${LIGHT[1]}">${n[1]}</b>·<b style="color:${LIGHT[2]}">${n[2]}</b><span class="mute">/${need}</span>`,'','Объекты: вы и противники')
     +[1,2].filter(friends).map(s=>chip('dip',`друг: ${fac(s).name}`)).join('')
@@ -172,7 +172,7 @@ function renderStats(){
     +chip(night?'moon':'sun',`<b>${G.day}</b>`,'','День'));
   setHtml($('bPause'),ico(paused?'play':'pause'));$('bPause').classList.toggle('primary',paused);$('bSpeed').textContent=speed+'×';
   setHtml($('bPause2'),ico(paused?'play':'pause'));
-  setHtml($('fullinfo'),`${ico(night?'moon':'sun')} ${ico('coin')} <b>${fmt(G.sides[0].money)}</b> ${ico('people')} <b>${pop}/${e.pop}</b> ${ico('hq')} <b>${fmt(G.bases[0].hp)}</b>`);
+  setHtml($('fullinfo'),`${ico(night?'moon':'sun')} ${ico('coin')} <b>${fmt(G.sides[0].money)}</b> ${ico('people')} <b>${armyCount(0).main}/${e.pop}</b> ${ico('hq')} <b>${fmt(G.bases[0].hp)}</b>`);
   $('bMap').classList.toggle('on',isOverview());
   const a=[];
   if(sel.place){const why=sel.place.tx==null?'Нажмите на свою территорию':canPlace(0,sel.place.type,sel.place.tx,sel.place.ty);
@@ -228,7 +228,7 @@ const ACTIONS={
   map(){toggleMap();refresh();},
   norotate(){settings.norotate=true;saveSettings();refresh();},
   nohint(){settings.hints=false;saveSettings();for(const e of document.querySelectorAll('.pulse'))e.classList.remove('pulse');refresh();},
-  desel(){sel.clear();trainAt=-1;refresh();},
+  desel(){frontierMode=null;sel.clear();trainAt=-1;refresh();},
   stop(){for(const u of G.units)if(sel.units.has(u.id)){u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;u.chase=null;u.job=null;endChain(u);}refresh();},
   sellunits(){for(const u of G.units.filter(u=>sel.units.has(u.id)))sellUnit(u);sel.clear();autosave();refresh();},
   confirm(){const p=sel.place;if(p&&build(0,p.type,p.tx,p.ty)){sel.clear();autosave();}refresh();},
@@ -300,6 +300,7 @@ function tap(sx,sy){
   const [x,y]=toWorld(sx,sy),hit=pickAt(x,y);
   /* на обзорной карте тап без выбранных войск приближает это место */
   if(isOverview()&&!sel.units.size&&!sel.rally){cam.z=startZoom();cam.x=hit?hit.ref.x:x;cam.y=hit?hit.ref.y:y;clampCam();if(hit){sel.clear();sel.obj=hit;}refresh();return;}
+  if(frontierMode){frontierTap(x,y);refresh();return;}
   if(dropMode){dropTap(x,y);refresh();return;}
   if(routeMode){routeTap(x,y);refresh();return;}
   if(barrageMode){barrageTap(x,y);refresh();return;}
@@ -403,7 +404,7 @@ function newGameMenu(){
   <p class="mute">Против вас два ИИ из других стран (на «Трёх островах» — один).</p>
   <label>Сложность<select id="f_difficulty">${Object.entries(C.difficulty).map(([k,d])=>opt(k,d.name,form.difficulty)).join('')}</select></label>
   <label>Карта<select id="f_template">${opt('','Случайная',form.template)}${Object.entries(TEMPLATES).map(([k,t])=>opt(k,t.name,form.template)).join('')}</select></label>
-  <label>Подготовка к войне<select id="f_prep">${opt('full','5 минут захват + 15 минут оборона',form.prep)}${opt('short','Быстрая: 2 + 3 минуты',form.prep)}${opt('none','Сразу война',form.prep)}</select></label>
+  <label>Подготовка к войне<select id="f_prep">${opt('full','5 минут захват + 50 минут оборона',form.prep)}${opt('short','Быстрая: 2 + 3 минуты',form.prep)}${opt('none','Сразу война',form.prep)}</select></label>
   <label>Темп<select id="f_pace">${opt('long','Долгая кампания (стадии войны)',form.pace)}${opt('normal','Обычная партия',form.pace)}</select></label>
   <label>Туман войны<select id="f_fog">${opt('1','Включён',form.fog)}${opt('','Выключен',form.fog)}</select></label>
   <label>Сид карты (пусто — случайный)<input id="f_seed" inputmode="numeric" value="${esc(form.seed)}"></label>
@@ -519,7 +520,7 @@ window.Capacitor?.Plugins?.App?.addListener('backButton',()=>{
   if(!G)return window.Capacitor.Plugins.App.exitApp();
   if(tree.open)return closeTech();
   if(menuOpen()){if(!G.over)closeMenu();}
-  else if(sel.units.size||sel.obj||sel.place||sel.rally)ACTIONS.desel();
+  else if(frontierMode||sel.units.size||sel.obj||sel.place||sel.rally)ACTIONS.desel();
   else pauseMenu();
 });
 new ResizeObserver(()=>resize()).observe($('view'));

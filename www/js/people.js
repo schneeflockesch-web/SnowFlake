@@ -6,7 +6,7 @@ const settled=o=>o.kind==='village'||o.kind==='town';
 const trustOf=(o,s)=>(o.trust||(o.trust=[50,50,50]))[s];
 const addTrust=(o,s,v)=>{trustOf(o,s);o.trust[s]=Math.max(0,Math.min(100,o.trust[s]+v));};
 const moodWord=t=>t>=75?'ваши друзья':t>=55?'доброжелательны':t>=35?'насторожены':'озлоблены';
-const cpCost=s=>Math.round(C.buildings.checkpoint.cost*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,posts().filter(p=>p.side===s).length*.5));
+const cpCost=s=>Math.round(C.buildings.checkpoint.cost*mod(s,'cost')*Math.min(C.priceCap,Math.pow(C.upgrade.costGrowth,posts().filter(p=>p.side===s).length*.5)));
 
 /* ---------- установка ---------- */
 function canPlacePost(s,tx,ty){
@@ -169,7 +169,7 @@ const TALK=['«Ночами у дороги слышно моторы».','«Д�
 if(typeof ACTIONS!=='undefined'){
 ACTIONS.civaid=()=>{const o=sel.obj.ref;if(resOf(0).food<CP().aid)return;takeRes(0,{food:CP().aid});addTrust(o,0,15);toast(`«${o.name}»: спасибо за хлеб!`);autosave();refresh();};
 ACTIONS.civcall=()=>{
-  const o=sel.obj.ref,room=economy(0).pop-G.units.filter(u=>u.side===0&&u.role!=='truck').length-G.sides[0].queue.length;
+  const o=sel.obj.ref,room=economy(0).pop-armyCount(0).main;
   if(room<1){toast('Достигнут лимит войск');return;}
   for(let i=0;i<Math.min(3,room);i++){const u=spawnUnit(0,i?'rifle':'partisan',o.x,o.y+1.5);u.ax=u.x;u.ay=u.y;}
   addTrust(o,0,-20);o.called=G.time+180;toast(`«${o.name}»: ополчение собрано`);autosave();refresh();

@@ -48,7 +48,7 @@ function bldStats(b){
     rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1)*(st?.rateX||1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1)*(st?.rangeX||1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0))*(st?.splashX||1),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
 }
 const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:chainStep(b)?.name||C.buildings[b.type].name;
-const bldCost=(s,type)=>type==='checkpoint'?cpCost(s):Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
+const bldCost=(s,type)=>type==='checkpoint'?cpCost(s):Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.min(C.priceCap,Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length)));
 const bldUpCost=b=>Math.round(C.buildings[b.type].cost*mod(b.side,'cost')*.7*Math.pow(C.upgrade.costGrowth,b.lv));
 const unitUpCost=(s,role,k)=>Math.round(unitBase(s,role).cost*.9*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,ulv(s,role,k)));
 const researchCost=(s,k)=>Math.round(C.research[k].base*Math.pow(C.upgrade.costGrowth,rlv(s,k)));
@@ -131,6 +131,7 @@ function canPlace(s,type,tx,ty){
   const n=C.buildings[type].size;
   const lk=locked(s,'bld:'+type);if(lk)return lockText(lk);
   if(G.phases&&phaseNo()<2&&(C.buildings[type].tower||C.buildings[type].group==='tower'||type==='airfield'||type==='port'))return 'откроется в фазе «Оборона и логистика»';
+  if(type==='bridgehead'&&G.blds.filter(b=>b.side===s&&b.type===type).length>=C.front2.park.max)return `не больше ${C.front2.park.max} плацдармов`;
   if(!inMap(tx,ty)||!inMap(tx+n-1,ty+n-1))return 'за краем карты';
   for(let y=ty;y<ty+n;y++)for(let x=tx;x<tx+n;x++){
     const t=MAP.tiles[idx(x,y)];
@@ -213,8 +214,7 @@ function canProduce(s,role){
   const port=ready(s).some(b=>b.type==='port');
   if(!lv)return 'нужна постройка: '+C.buildings[u.from].name;
   if(lv<u.need&&!(u.from==='port'&&chainBest(s,'port','ships'))&&!(role==='heavy'&&(port||chainBest(s,'ammo','heavy'))&&lv>=2))return `нужна постройка «${C.buildings[u.from].name}» ур. ${u.need}`;
-  const q=G.sides[s].queue, count=units_of(s).filter(x=>x.role!=='truck').length+q.length;
-  if(count>=Math.min(economy(s).pop,C.limits.unitsPerSide+tv(s,'unitCap')))return 'достигнут лимит войск';
+  if(!hasRoom(s,role))return 'достигнут лимит войск';
   const no=lacks(s,unitRes(s,role));if(no.length)return 'не хватает: '+no.map(k=>RES[k].name).join(', ');
   return '';
 }
@@ -265,6 +265,7 @@ function grounded(u){if(u.side===undefined)return false;if(!u.role)return true;c
 /* можно ли шагнуть из текущей точки в (x,y): чужая земля в мирное время и закрытый блокпост не пускают */
 function barred(u,x,y){
   if(!grounded(u))return false;const s=u.side;
+  if(wallStops(u,x,y))return true;
   if(!warOn()){const o=sectorOwner(x,y);if(o>=0&&o!==s&&!allied(s,o)&&sectorOwner(u.x,u.y)!==o)return true;}
   for(const p of G.posts||[]){
     if(p.mode!=='closed'&&p.lv<3||p.hp<=0||p.build>0||p.side===s||allied(s,p.side))continue;
@@ -299,7 +300,7 @@ function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
     } else return false;
   }
   const d=Math.hypot(gx-u.x,gy-u.y); if(d<.05)return true;
-  const ground=flying?1:TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1;
+  const ground=flying?1:(TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1)*roadBoost(u.x,u.y);
   const v=Math.min(d,st.speed*C.terrain.marchSpeed*ground*speedMul*dt), nx=u.x+(gx-u.x)/d*v, ny=u.y+(gy-u.y)/d*v;
   u.a=Math.atan2(gy-u.y,gx-u.x);
   if(!flying&&barred(u,nx,ny)){u.stopped=G.time;return false;}
@@ -311,7 +312,7 @@ function moveToward(u,st,x,y,dt,speedMul,gx0,gy0){
 /* один шаг к точке; onRoad — нельзя сходить с дороги. false, если упёрлись */
 function stepTo(u,st,gx,gy,dt,speedMul,onRoad,sea){
   const d=Math.hypot(gx-u.x,gy-u.y);if(d<.02)return true;
-  const ground=sea?1:TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1, v=Math.min(d,st.speed*C.terrain.marchSpeed*ground*speedMul*dt);
+  const ground=sea?1:(TSPEED[MAP.tiles[idx(u.x|0,u.y|0)]]||1)*roadBoost(u.x,u.y), v=Math.min(d,st.speed*C.terrain.marchSpeed*ground*speedMul*dt);
   const nx=u.x+(gx-u.x)/d*v, ny=u.y+(gy-u.y)/d*v, ok=(a,b)=>sea?inMap(a|0,b|0)&&isSea(idx(a|0,b|0)):passable(a,b)&&(!onRoad||isRoad(idx(a|0,b|0)));
   u.a=Math.atan2(gy-u.y,gx-u.x);
   if(!sea&&barred(u,nx,ny)){u.stopped=G.time;return true;} // упёрлись в границу или шлагбаум: ждём
@@ -369,7 +370,7 @@ function findTarget(src,side,w,range,sure=range){
 function damage(o,amount,bySide,by){
   if(!alive(o))return;
   if(o.role){
-    if(C.units[o.role].type==='inf'){amount*=1-coverOf(o).k;if(pinned(o))amount*=1-TAC.sup.armor;const t=inTrench(o);if(t)amount*=Math.max(.1,trenchMul(t)-(rmul(o.side,'trench')-1)-tv(o.side,'trenchDef'));}
+    if(C.units[o.role].type==='inf'){amount*=1-coverOf(o).k;if(pinned(o))amount*=1-TAC.sup.armor;amount*=1-wallCover(o);const t=inTrench(o);if(t)amount*=Math.max(.1,trenchMul(t)-(rmul(o.side,'trench')-1)-tv(o.side,'trenchDef'));}
     amount*=1-Math.min(.5,tv(o.side,C.units[o.role].cat+'Armor'));
     if(o.role==='truck'&&tv(o.side,'escort'))amount*=.65;
     if(o.hold)amount*=.85;
@@ -399,6 +400,7 @@ function shoot(src,side,st,tg,dmgMul){
   const sx=src.type&&!src.role?chainStep(src)?.supX||1:1;
   if(src.role&&C.units[src.role].type==='air'&&tg.id!==undefined)dmgMul*=1+chainBest(side,'airfield',typeOf(tg)==='air'?'airDmg':'bombX');
   if(st.w==='aa')dmgMul*=1+radarAA(side,src.x,src.y);
+  if(src.staffT>G.time)dmgMul*=1+src.staffD;
   const hit=(o,k)=>{suppress(o,supOf(src,st.w)*k*sx,src);damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k*flankMul(o,src,st.w),side,src);};
   if(st.w==='art'){
     src.flash=G.time+C.arty.flash;if(src.role&&src.shells!==undefined)src.shells=Math.max(0,src.shells-1);
@@ -415,7 +417,7 @@ function shoot(src,side,st,tg,dmgMul){
 function step(dt){
   statsMemo=null;
   G.time+=dt; fieldBudget=C.limits.fieldsPerStep;
-  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);bankStep(dt);staffStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);
+  warStep(dt);phaseTick();supplyTick(dt);stageTick();techStep(dt);ecoStep(dt);winterStep();eventStep();frontlineStep(dt);railStep(dt);devStep(dt);squadStep(dt);bankStep(dt);staffStep(dt);sabotageStep();peopleStep(dt);peaceStep(dt);auraStep(dt);if(typeof commandersStep==='function')commandersStep(dt);heroStep();parleyStep(dt);frontierStep(dt);
   const day=1+Math.floor(G.time/C.sim.dayLength);
   if(day!==G.day){G.day=day;EV.toast(`День ${day}: мороз крепчает`);rescale(1);EV.changed(true);}
   const w=G.weather;
@@ -445,7 +447,8 @@ function step(dt){
         const u=spawnUnit(s,q.role,o?o.x:p.x,o?o.y+1:p.y+(C.units[q.role].type==='air'?0:1.5));
         if(q.sq)u.sq=q.sq;
         const guard=C.units[q.role].type==='inf'?chainBest(s,'barracks','guard'):0;if(guard){u.mod=1+guard;u.max*=u.mod;u.hp=u.max;}
-        if(!o&&p.rally)order([u],p.rally.x,p.rally.y);else if(C.units[q.role].cat==='sea'){u.ax=u.x;u.ay=u.y;}
+        const home=!o&&!p.rally&&isVeh(q.role)?nearestHead(s,u.x,u.y):null;
+        if(home)order([u],home.x,home.y+2.5);else if(!o&&p.rally)order([u],p.rally.x,p.rally.y);else if(C.units[q.role].cat==='sea'){u.ax=u.x;u.ay=u.y;}
         side.queue.splice(i--,1);busy[from]--;EV.changed();
       }
     }
@@ -458,7 +461,7 @@ function step(dt){
     const st=unitStats(u.side,u.role), storm=inBlizzard(u.x,u.y);
     if(u.patrol||u.escort||u.hold||u.queue||u.task)ordersStep(u);
     const lead=u.aura>G.time?1:0;
-    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed')*devSpeed(u);
+    let sm=(1+.12*lead)*eco[u.side].factor*(storm?C.weather.slow:1)*(u.dry?C.war.dry.speed:1)*(u.fueled>G.time?C.chain.fuelSpeed:1)*pocketMul(u,'speed')*eventMul('speed')*frontSpeed(u)*(u.role==='truck'?1+chainBest(u.side,'warehouse','truckSpeed'):1)*(u.slow>G.time?.55:1)*(1+.05*rankOf(u))*(1+upV(ulv(u.side,u.role,'speed'),.35))*(pinned(u)?TAC.sup.speed:1)*(frozen(u)?WIN.cold.speed:1)*wireSlow(u)*(u.train?SAB.train.speed:1)*heroMul(u,'speed')*devSpeed(u)*(u.staffT>G.time?1+u.staffV:1);
     if(u.sup)u.sup=Math.max(0,u.sup-TAC.sup.decay*dt);
     if(u.burn>G.time&&warOn()){u.hp-=u.burnDps*dt;if(u.hp<=0){u.hp=0;G.stats.lost[u.side]++;G.stats.kills[u.burnBy]++;continue;}}
     if(st.type!=='inf'&&u.hp<u.max&&G.time-(u.hit||-99)>6){
@@ -572,7 +575,7 @@ function step(dt){
     const list=[];near(sh.x,sh.y,Math.max(.6,sh.st.splash),o=>{if(hostile(sh.side,sideOf(o))&&typeOf(o)!=='air')list.push(o);});
     const by=sh.by?G.units.find(u=>u.id===sh.by):null;
     if(inMap(sh.x|0,sh.y|0)&&MAP.tiles[idx(sh.x|0,sh.y|0)]===T.ICEROAD&&sh.st.splash>=1){const i=idx(sh.x|0,sh.y|0);let w=(G.ice??=[]).find(w=>w.i===i);if(!w)G.ice.push(w={i,v:0});if((w.v+=WIN.ice.tank*2)>=WIN.ice.wear)breakIce(sh.x,sh.y);}
-    hitPontoons(sh);
+    hitPontoons(sh);wallSplash(sh);
     for(const o of list){suppress(o,TAC.sup.art,{x:sh.x,y:sh.y});damage(o,sh.st.dmg*C.matrix.art[typeOf(o)],sh.side,by);}
     for(const o of G.outposts)if(o.kind==='bridge'&&!o.down&&Math.hypot(o.x-sh.x,o.y-sh.y)<4&&inMap(sh.x|0,sh.y|0)&&o.deck.includes(idx(sh.x|0,sh.y|0))){
       o.dhp=(o.dhp??bridgeMax(o))-sh.st.dmg*(1-sv(o,'walls'));if(o.dhp<=0)setBridge(o,true,sh.side);}
@@ -589,7 +592,7 @@ function note(s,k,text){G.log.push({t:G.time|0,s,k,text});if(G.log.length>700)G.
 const siteTitle=o=>`${o.capital?'Столица':C.sites[o.kind].name} ${o.name[0]==='«'?o.name:`«${o.name}»`}`;
 function capture(o,s){
   const was=o.owner,i=G.outposts.indexOf(o),k=C.sites[o.kind];
-  o.owner=s;o.cap=0;o.stock=0;o.hp=fortHp(o);takeBuildings(o,s);sciCapture(o,s);
+  o.owner=s;o.cap=0;o.stock=0;o.hp=fortHp(o);siteCaptured(o,s);takeBuildings(o,s);sciCapture(o,s);
   G.stats.cap[s][o.kind]=(G.stats.cap[s][o.kind]||0)+1; if(was>=0)G.stats.taken[was]++;
   const why=s===0?k.why:(G.ai[s].why[i]||k.why);
   if(!s&&was>0)relate(was,-7);
