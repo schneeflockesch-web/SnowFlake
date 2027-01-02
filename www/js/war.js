@@ -54,7 +54,7 @@ const trenchMul=t=>BALANCE_CONFIG.trench.mul[(t.lv||1)-1];
 const inTrench=o=>G.trenches.find(t=>Math.abs(t.x-o.x)<1.8&&Math.abs(t.y-o.y)<1.8);
 
 /* ---------- конвои: рудники и заводы снабжения отправляют грузовики ---------- */
-const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&!o.cut&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)})),
+const sources=()=>[...G.outposts.filter(o=>o.owner>=0&&!o.cut&&WAR.cargo[o.kind]).map(o=>({ref:o,s:o.owner,cargo:WAR.cargo[o.kind]*growth(o.lv-1)*(siteStep(o).cargoX||1)})),
   ...G.blds.filter(b=>b.type==='plant'&&!b.ruined&&b.build<=0).map(b=>({ref:b,s:b.side,cargo:WAR.cargo.plant*growth(b.lv-1)*(1+bv(b,'eff'))*(chainStep(b)?.cargoX||1)})),
   ...G.blds.filter(b=>b.type==='station'&&!b.ruined&&b.build<=0&&railPath(b,G.bases[b.side])).map(b=>({ref:b,s:b.side,cargo:C.rail.cargo*growth(b.lv-1)}))];
 /* куда везти припасы на фронт: выбранный игроком объект или самый голодный передовой */
@@ -159,7 +159,7 @@ function setBridge(o,down,by){
 }
 const engCost=(k,s=0)=>Math.round(WAR.cost[k]*(1-Math.min(.5,tv(s,'engCut')))*(k==='pontoon'||k==='fix'?1-chainBest(s,'sawmill','engCut'):1));
 const workTime=(u,k)=>WAR.time[k]/(rmul(u.side,'works')*tm(u.side,'engSpeed')*(k==='dig'||k==='wire'||k==='mine'?chainBest(u.side,'sawmill','fort')||1:1));
-const bridgeMax=o=>C.war.bridgeHp*tm(o.owner,'bridgeHp');
+const bridgeMax=o=>C.war.bridgeHp*tm(o.owner,'bridgeHp')*(o.owner>=0?siteStep(o).bridgeX||1:1);
 /* что мешает дать сапёру работу: пустая строка — можно */
 function canWork(u,k,o){
   if(u.role!=='engineer')return 'нужен сапёр';

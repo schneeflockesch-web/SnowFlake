@@ -52,7 +52,9 @@ const bldCost=(s,type)=>type==='checkpoint'?cpCost(s):Math.round(C.buildings[typ
 const bldUpCost=b=>Math.round(C.buildings[b.type].cost*mod(b.side,'cost')*.7*Math.pow(C.upgrade.costGrowth,b.lv));
 const unitUpCost=(s,role,k)=>Math.round(unitBase(s,role).cost*.9*mod(s,'cost')*Math.pow(C.upgrade.costGrowth,ulv(s,role,k)));
 const researchCost=(s,k)=>Math.round(C.research[k].base*Math.pow(C.upgrade.costGrowth,rlv(s,k)));
-const fortCost=o=>Math.round(C.outpost.upgradeCost*Math.pow(C.upgrade.costGrowth,o.lv-1));
+const siteStep=o=>C.siteTiers[o.kind][Math.max(1,Math.min(5,o.lv||1))-1];
+const SITE_MAX=5;
+const fortCost=o=>Math.round(C.outpost.upgradeCost*Math.pow(C.upgrade.costGrowth,o.lv-1)*(C.siteTiers[o.kind][o.lv]?.cost||1));
 const ready=s=>G.blds.filter(b=>b.side===s&&b.build<=0&&!b.ruined);
 const units_of=s=>{const a=[];for(const u of G.units)if(u.side===s){a.push(u);if(u.cargo)a.push(...u.cargo);}return a;};
 
@@ -60,7 +62,7 @@ const units_of=s=>{const a=[];for(const u of G.units)if(u.side===s){a.push(u);if
 function economy(s){
   const E=C.economy, sup=C.supply, mine=ready(s);
   let inc=E.baseIncome, prod=sup.base, use=0, pop=C.pop.base;
-  for(const o of G.outposts)if(o.owner===s&&!o.cut&&!(o.strike>G.time)){const k=C.sites[o.kind],g=growth(o.lv-1);inc+=k.income*g*tm(s,'siteIncome')*(k.pop&&o.trust?.7+o.trust[s]*.006:1);prod+=k.supply*g*tm(s,'siteSupply');pop+=k.pop||0;}
+  for(const o of G.outposts)if(o.owner===s&&!o.cut&&!(o.strike>G.time)){const k=C.sites[o.kind],g=growth(o.lv-1);const st=siteStep(o);inc+=k.income*g*tm(s,'siteIncome')*(k.pop&&o.trust?.7+o.trust[s]*.006:1)*(st.incX||1);prod+=(k.supply*g+(st.supply||0))*tm(s,'siteSupply');pop+=k.pop||0;}
   for(const b of mine){const g=growth(b.lv-1)*(1+bv(b,'eff'));
     if(b.type==='port'){inc+=E.portIncome*g;prod+=sup.port*g;}
     if(b.type==='warehouse')prod+=sup.warehouse*g*(chainStep(b)?.stock||1);
@@ -197,8 +199,8 @@ function upgradeUnit(s,role,k){
   const l=G.sides[s].levels[role]||(G.sides[s].levels[role]={}); l[k]=(l[k]||0)+1; rescale(s); EV.changed(); return true;
 }
 function upgradeResearch(s,k){if(!pay(s,researchCost(s,k)))return false;G.sides[s].research[k]=rlv(s,k)+1;rescale(s);EV.changed();return true;}
-function upgradeFort(o,s){if(o.owner!==s||!pay(s,fortCost(o)))return false;o.lv++;o.hp=fortHp(o);EV.changed();return true;}
-const fortHp=o=>C.outpost.hp*C.sites[o.kind].hp*growth(o.lv-1)*tm(o.owner,'siteHp')*(o.up?.garrison?1+sv(o,'garrison'):1);
+function upgradeFort(o,s){if(o.owner!==s||o.lv>=SITE_MAX||!pay(s,fortCost(o)))return false;o.lv++;o.hp=fortHp(o);EV.changed();return true;}
+const fortHp=o=>C.outpost.hp*C.sites[o.kind].hp*growth(o.lv-1)*tm(o.owner,'siteHp')*(o.up?.garrison?1+sv(o,'garrison'):1)*(siteStep(o).hpX||1);
 const owned=(s,kind)=>G.outposts.reduce((a,o)=>a+(o.owner===s&&o.kind===kind?1:0),0);
 /* где выходят новые войска: пехота — аванпост или город, техника — захваченный завод */
 const canRally=(o,role)=>C.units[role].type==='inf'?o.kind==='post'||o.kind==='town'||o.kind==='village':C.units[role].cat==='veh'&&o.kind==='factory';
@@ -426,7 +428,7 @@ function step(dt){
     const side=G.sides[s], e=eco[s];
     side.money+=e.inc*dt;addStat(s,'earned',e.inc*dt);
     /* очередь производства: каждый тип здания работает над своим заказом */
-    const plantsBonus=C.sites.factory.prod*owned(s,'factory');
+    const plantsBonus=C.sites.factory.prod*owned(s,'factory')+G.outposts.reduce((a,o)=>a+(o.owner===s?siteStep(o).prodAdd||0:0),0);
     const houses=ready(s).filter(b=>b.type==='house').reduce((a,b)=>a+.08*growth(b.lv-1),0);
     const works=b=>1+bv(b,'prod');
     const speed=(1+Math.min(1,houses)+Math.min(.6,plantsBonus))*mod(s,'prod')*e.factor*(s>0?diff().prod:1)*tm(s,'prodSpeed')*(1+chainBest(s,'plant','prodX'));
@@ -519,10 +521,16 @@ function step(dt){
   /* родники лечат: сильно рядом и слабо всю пехоту владельца */
   const regen=SIDES.map(sd=>Math.min(.012,C.sites.spring.regen*owned(sd,'spring')));
   for(const u of G.units)if(u.hp>0&&u.hp<u.max&&regen[u.side]&&C.units[u.role].type==='inf')u.hp=Math.min(u.max,u.hp+u.max*regen[u.side]*dt);
-  for(const o of G.outposts)if(o.kind==='spring'&&o.owner>=0)near(o.x,o.y,6,u=>{if(u.role&&u.hp>0&&u.side===o.owner&&C.units[u.role].type!=='air')u.hp=Math.min(u.max,u.hp+C.sites.spring.heal*growth(o.lv-1)*tm(o.owner,'springMul')*dt);});
+  for(const o of G.outposts)if(o.kind==='spring'&&o.owner>=0){const st=siteStep(o);near(o.x,o.y,st.healR||6,u=>{if(u.role&&u.hp>0&&u.side===o.owner&&C.units[u.role].type!=='air'&&(st.healAll||C.units[u.role].type==='inf'||!st.healR))u.hp=Math.min(u.max,u.hp+C.sites.spring.heal*growth(o.lv-1)*(st.healX||1)*tm(o.owner,'springMul')*dt);});}
   /* аванпосты: гарнизон и захват */
   G.outposts.forEach(o=>{
     if(o.owner>=0){
+      const st5=siteStep(o);
+      if(st5.aa&&warOn()&&!o.down&&(o.aaT=(o.aaT||0)-dt)<=0){o.aaT=.5;const air=G.units.find(u=>u.hp>0&&C.units[u.role].type==='air'&&hostile(o.owner,u.side)&&Math.hypot(u.x-o.x,u.y-o.y)<9);
+        if(air){EV.fx('shot',o.x,o.y-.4,1,air.x,air.y);damage(air,st5.aa*.5,o.owner,null);}}
+      if(st5.militia&&warOn()&&G.time>(o.militiaT||0)&&G.units.some(u=>u.hp>0&&hostile(o.owner,u.side)&&C.units[u.role].type!=='air'&&Math.hypot(u.x-o.x,u.y-o.y)<10)){
+        o.militiaT=G.time+180;const p=snapRoad(o.x,o.y);for(let i=0;i<st5.militia;i++)spawnUnit(o.owner,'rifle',p.x,p.y);
+        if(o.owner===0)EV.toast('Ополчение вышло на защиту: '+siteTitle(o));EV.changed();}
       if(G.time-(o.hit||0)>8)o.hp=Math.min(fortHp(o),o.hp+fortHp(o)*.02*dt);
       if(o.hp>0&&!o.down&&C.sites[o.kind].gun&&(o.cd-=dt)<=0){
         const g=C.outpost, st={dmg:g.gunDmg*growth(o.lv-1)*(1+sv(o,'garrison'))*tm(o.owner,'siteDmg'),w:'mg',splash:0};

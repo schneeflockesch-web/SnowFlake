@@ -429,3 +429,21 @@ const BALANCE_CONFIG = {
     BALANCE_CONFIG.chains[type]=[a,b,d,e,f];
   }
 }
+
+/* пять ступеней захватываемых объектов 11.5 (o.lv 1–5): первые три общие, 4 и 5 — свои у каждого вида. cost — надбавка к цене укрепления */
+{
+  const base=[{name:'Объект',gives:'как есть'},{name:'Укреплённый',gives:'гарнизон и доход растут'},{name:'Опорный пункт',hpX:1.3,gives:'гарнизон прочнее на 30%'}];
+  const settle=[{name:'Узел связи и ополчение',hpX:1.6,cost:2,militia:3,gives:'при враге рядом выходит ополчение: 3 стрелка'},
+    {name:'Опорный узел',hpX:2.2,cost:3,militia:4,supply:10,aa:14,gives:'ополчение из 4 бойцов, +10 снабжения и своя зенитка'}];
+  const works=extra=>[{name:'Двойная смена',hpX:1.6,cost:2,incX:2,cargoX:1.5,gives:'припасов вдвое больше, грузовики везут в 1,5 раза больше'},
+    {name:'Оборонный комбинат',hpX:2.2,cost:3,incX:2.2,cargoX:2,...extra}];
+  BALANCE_CONFIG.siteTiers={
+    village:[...base,...settle],town:[...base,...settle],post:[...base,...settle],
+    factory:[...base,...works({prodAdd:.1,gives:'грузы вдвое больше и ещё +10% к производству войск'})],
+    mine:[...base,...works({res:{fuel:1.5},gives:'грузы вдвое больше и ещё +1,5 топлива/с'})],
+    spring:[...base,{name:'Водолечебница',hpX:1.6,cost:2,healR:10,healX:1.5,gives:'лечит в 10 клетках и в 1,5 раза сильнее'},
+      {name:'Санаторий',hpX:2.2,cost:3,healR:14,healX:2.5,healAll:1,gives:'лечит в 14 клетках, в 2,5 раза сильнее, и технику тоже'}],
+    bridge:[...base,{name:'Мост с ПВО',hpX:1.6,cost:2,aa:14,gives:'мост прикрывает зенитка'},
+      {name:'Бронированный мост',hpX:2.2,cost:3,aa:22,bridgeX:2.5,gives:'сильная зенитка, мост в 2,5 раза прочнее'}]
+  };
+}

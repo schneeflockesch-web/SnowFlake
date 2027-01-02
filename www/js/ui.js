@@ -15,6 +15,7 @@ const siteR=o=>({post:1.8,village:2.8,town:4.2,factory:3.8,mine:3.2,spring:2.2,b
 const ownerText=s=>s<0?'нейтральный объект':s===0?'ваш объект':'объект: '+fac(s).name;
 function siteBonus(o){const k=C.sites[o.kind],g=growth(o.lv-1),r=[`+${num(k.income*g)} припасов/с`,`+${num(k.supply*g)} снабжения`];
   if(k.pop)r.push(`+${k.pop} к лимиту войск`);if(k.prod)r.push(`+${Math.round(k.prod*100)}% к производству`);const res=C.res.sites[o.kind];if(res)for(const x in res)r.push(`+${res[x]} ${RES_GEN[x]}/с`);if(k.regen)r.push('лечит пехоту');return r;}
+const siteRows=o=>C.siteTiers[o.kind].map((st,i)=>`<tr><td colspan="2"><b class="${i===o.lv-1?'good':''}">${i<o.lv-1?'✓':i===o.lv-1?'●':'○'} ${i+1}. ${st.name}</b><br>${st.gives}</td></tr>`).join('');
 let tab='inf', paused=true, speed=1, upRole=null, dirty=true, toastT=0, tipT=0;
 let settings={quality:'auto',hints:true,full:false,norotate:false,hintStep:0};
 try{Object.assign(settings,JSON.parse(Save.read('snowwar.settings')||'{}'));}catch(e){}
@@ -112,12 +113,12 @@ function details(){
     }
   } else if(o.kind==='outpost'){
     const k=C.sites[r.kind],who=ownerText(r.owner),inf=r.kind==='post'||r.kind==='town'||r.kind==='village';
-    h+=`<h3>${r.capital?'Столица':k.name} «${r.name}»</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr></table>
+    h+=`<h3>${r.capital?'Столица':k.name} «${r.name}»</h3><div class="mute">${who}${r.lv>1?' · укрепление '+r.lv:''}<br>${k.desc}</div><table>${r.owner>=0&&k.gun?`<tr><td>Гарнизон</td><td>${fmt(r.hp)} из ${fmt(fortHp(r))}</td></tr>`:''}<tr><td>Даёт</td><td>${siteBonus(r).join('<br>')}</td></tr>${r.owner===0?siteRows(r):''}</table>
     ${settled(r)&&r.owner===0?`<div>Жителей: ${r.pop||0} · доверие <b>${Math.round(trustOf(r,0))}</b> — ${moodWord(trustOf(r,0))}</div>`:''}<div class="mute">Захват: войска в круге без врагов, ${C.capture.time} с.${r.owner===0&&inf?' Пока объект выбран, новая пехота выходит здесь.':''}${r.owner===0&&r.kind==='factory'?' Пока завод выбран, новая техника выходит здесь.':''}${r.down?'<br><b class="bad">Мост взорван: переправы нет.</b>':''}</div>`;
     if(r.kind==='bridge')btns+=`<button data-act="sendeng"><span>${r.down?'🔧 Починить':'💥 Взорвать'}<i>послать сапёра</i></span><em>${engCost(r.down?'fix':'blow')}</em></button>`;
     if(r.owner===0)btns+=sectorBtns(r);
     if(r.owner===0&&settled(r))btns+=villageBtns(r);
-    if(r.owner===0){btns+=upBtn('data-act="fort"','Улучшить',k.gun?'доход и гарнизон':'доход и лечение',fortCost(r),m);
+    if(r.owner===0){if(r.lv<SITE_MAX)btns+=upBtn('data-act="fort"','Улучшить: '+C.siteTiers[r.kind][r.lv].name,C.siteTiers[r.kind][r.lv].gives,fortCost(r),m);
       if(r.kind!=='spring'&&r.kind!=='bridge')btns+=`<button data-act="trainhere"><span>${inf?'Нанять пехоту здесь':'Выпускать технику здесь'}</span></button>`;}
   } else if(o.kind==='base'){
     h+=`<h3>${r.side?'Штаб: '+fac(r.side).name:'Ваш штаб'}</h3><table><tr><td>HP</td><td>${fmt(r.hp)} из ${fmt(r.max)}</td></tr>${hqShield()<1?`<tr><td>Прикрытие</td><td>урон ×${hqShield()} до решающей стадии</td></tr>`:''}</table><div class="mute">${r.side?C.styles[G.sides[r.side].style].name+' характер: '+C.styles[G.sides[r.side].style].plan+'.':'Потеря штаба — поражение.'}</div>`;
