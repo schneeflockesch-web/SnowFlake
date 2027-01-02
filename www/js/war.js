@@ -71,7 +71,7 @@ function convoys(dt){
     const o=src.ref;
     if((o.ship=(o.ship??WAR.convoyEvery*.6)-dt)>0)continue;
     const s=src.s;
-    o.ship=WAR.convoyEvery*(1-Math.min(.5,tv(s,'truckFreq')))*(1-chainBest(s,'warehouse','freq'));
+    o.ship=WAR.convoyEvery*(1-(o.type==='station'?chainBest(s,'station','railFreq'):0))*(1-Math.min(.5,tv(s,'truckFreq')))*(1-chainBest(s,'warehouse','freq'));
     if(G.units.filter(u=>u.side===s&&u.role==='truck'&&!u.goods).length>=WAR.maxTrucks+tv(s,'truckMax')+chainBest(s,'warehouse','trucks'))continue;
     const p=snapRoad(o.x,o.y),u=spawnUnit(s,'truck',p.x,p.y);
     u.x=u.px=u.ax=p.x;u.y=u.py=u.ay=p.y;

@@ -49,7 +49,7 @@ if(typeof ACTIONS!=='undefined'){
   ACTIONS.hold=()=>{const l=picked(),on=!l.every(u=>u.hold);for(const u of l){u.hold=on;if(on){u.tx=u.ty=null;u.chase=null;u.patrol=null;delete u.escort;u.ax=u.x;u.ay=u.y;}delete u.task;delete u.queue;delete u.loop;}toast(on?'Держим позицию: урон по ним −15%':'Позиция оставлена');autosave();refresh();};
   ACTIONS.umode=ds=>{sel.mode=sel.mode===ds.m?null:ds.m;if(sel.mode)toast(ds.m==='patrol'?'Нажмите, докуда патрулировать':'Нажмите на своего бойца или машину');refresh();};
   ACTIONS.qadd=ds=>{const l=picked(),u=l.find(u=>u.task||u.queue);if(!u)return;const last=chainList(u).at(-1);
-    if(chainList(u).length>STEP_MAX){toast('Цепочка уже полная');return;}
+    if(chainList(u).length>stepMax(0)){toast('Цепочка уже полная');return;}
     queueStep(l,{a:ds.k==='wait'?'wait':'hold',t:ds.k==='hold60'?60:0,x:last.x,y:last.y});refresh();autosave();};
   ACTIONS.qloop=()=>{const l=picked(),on=!l.some(u=>u.loop);for(const u of l)u.loop=on;toast(on?'Цепочка повторяется по кругу':'Цепочка выполнится один раз');refresh();autosave();};
   ACTIONS.qclear=()=>{for(const u of picked()){endChain(u);u.tx=u.ty=null;u.ax=u.x;u.ay=u.y;delete u.focus;}toast('Цепочка отменена');refresh();autosave();};
@@ -97,6 +97,7 @@ function peaceStep(dt){
 /* Shift: цепочка приказов. Шаги: go — идти, cap — захватить, atk — атаковать постройку, hold — держать (t секунд, 0 — до отмены),
    wait — ждать пополнения. u.task — текущий шаг, u.queue — следующие, u.loop — повторять по кругу, u.gid — общий номер цепочки */
 const STEP_MAX=8, STEP_WAIT=90, STEP_STUCK=45;
+const stepMax=s=>STEP_MAX+chainBest(s,'school','steps');
 const STEP_ICON={go:'→',cap:'⚑',atk:'✕',hold:'■',wait:'+'};
 const stepName=p=>p.a==='cap'?'захватить: '+siteTitle(G.outposts[p.oi]):p.a==='atk'?'атаковать постройку':p.a==='hold'?(p.t?`держать ${p.t} с`:'держать'):p.a==='wait'?'ждать пополнения':'идти';
 const canTake=u=>C.units[u.role].type!=='air'&&!naval(u.role)&&u.role!=='truck'&&(C.units[u.role].capture??1)>0;
@@ -155,7 +156,7 @@ function queueStep(units,p){
         u.task=oi>=0?{a:'cap',oi,x:G.outposts[oi].x,y:G.outposts[oi].y}:{a:'go',x:gx,y:gy};Object.assign(u.task,{seen:G.time,px:u.x,py:u.y});
       } else {startStep(u,step);return;}
     }
-    if((u.queue??=[]).length<STEP_MAX)u.queue.push(step);
+    if((u.queue??=[]).length<stepMax(u.side))u.queue.push(step);
   });
   if(G.sides[0]&&units.some(u=>u.side===0))(G.chainWatch??={})[gid]=1;
 }
@@ -231,7 +232,7 @@ function camoStep(u){
 /* обломки техники: чужие — трофей, свои — эвакуация */
 const leavesWreck=u=>C.units[u.role].type==='tank'&&u.role!=='truck'&&!u.hero;
 function addWreck(u){if(leavesWreck(u))(G.wrecks??=[]).push({x:u.x,y:u.y,s:u.side,role:u.role,t:G.time,work:{}});}
-function wreckWorth(w,s){return unitStats(w.s,w.role).cost*(s===w.s?C.wreck.evacCost:C.wreck.trophyShare);}
+function wreckWorth(w,s){return unitStats(w.s,w.role).cost*(s===w.s?C.wreck.evacCost:C.wreck.trophyShare*(chainBest(s,'repair','trophyX')||1));}
 function wreckStep(dt){
   const W=C.wreck,list=G.wrecks??=[];
   const eng=G.units.filter(u=>u.role==='engineer'&&u.hp>0&&!u.job);

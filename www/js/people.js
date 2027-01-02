@@ -67,6 +67,9 @@ function postTick(p,dt){
     if(target&&(p.cd-=dt)<=0){p.cd=1/CP().rate;
       const foes=st.guns>1?near.filter(([u,d])=>hostile(p.side,u.side)&&d<postRange(p)&&u!==target).sort((a,b)=>a[1]-b[1]).slice(0,st.guns-1).map(a=>a[0]):[];
       for(const t of [target,...foes]){EV.fx('shot',p.x,p.y-.4,1,t.x,t.y);damage(t,CP().dmg*(1+.4*(p.lv-1))*(p.mode==='closed'?1.3:1),p.side,null);}}
+    if(st.aa&&warOn()&&(p.aaT=(p.aaT||0)-dt)<=0){p.aaT=.5;const air=G.units.find(u=>u.hp>0&&C.units[u.role].type==='air'&&hostile(p.side,u.side)&&Math.hypot(u.x-p.x,u.y-p.y)<9);
+      if(air){EV.fx('shot',p.x,p.y-.4,1,air.x,air.y);damage(air,st.aa*.5,p.side,null);}}
+    if(st.hold)for(const [u,d] of near)if(d<6&&u.side===p.side&&u.pocket>0){u.pocket=0;u.dry=false;}
     if(st.repair)for(const [u,d] of near)if(d<6&&u.side===p.side&&u.hp<u.max)u.hp=Math.min(u.max,u.hp+u.max*st.repair*dt);
     if(p.hp<=0){p.hp=0;p.cap=0;EV.fx('boom',p.x,p.y,1.6);if(p.side===0)EV.alert(p.x,p.y,'Блокпост разбит');}
     else if(G.time-(p.hit??-99)>5)p.hp=Math.min(postMax(p),p.hp+postMax(p)*.01*dt);

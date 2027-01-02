@@ -148,7 +148,7 @@ function nearRail(p){
 }
 function makeTrain(u,from,to){
   if(!nearRail(from)||!nearRail(to)||!railPath(from,to)&&from.type==='station')return;
-  u.train=true;u.hp=u.max=u.max*SAB.train.hp;u.cargo$=Math.round(u.cargo$*SAB.train.cargo);
+  u.train=true;u.hp=u.max=u.max*SAB.train.hp*(chainBest(u.side,'station','railHp')||1);u.cargo$=Math.round(u.cargo$*SAB.train.cargo*(chainBest(u.side,'station','railCargo')||1));
 }
 /* ---------- ИИ ---------- */
 function aiSabotage(s){

@@ -20,10 +20,11 @@ function eventStep(){
 const hasShells=u=>C.units[u.role].w==='art'&&C.units[u.role].type!=='air';
 function shellStep(u,dt){
   const A=BALANCE_CONFIG.arty;u.shells??=A.shells;
-  if(u.shells>=A.shells||u.dry||G.time-(u.fired||-99)<3)return;
+  const cap=A.shells+chainBest(u.side,'ammo','shellCap');
+  if(u.shells>=cap||u.dry||G.time-(u.fired||-99)<3)return;
   dt*=chainBest(u.side,'plant','shellX')||1;
   const depot=G.blds.some(b=>b.side===u.side&&(b.type==='ammo'||b.type==='warehouse')&&!b.ruined&&b.build<=0&&Math.hypot(b.x-u.x,b.y-u.y)<10);
-  u.shells=Math.min(A.shells,u.shells+dt/A.refill*(depot?A.depot:1));
+  u.shells=Math.min(cap,u.shells+dt/A.refill*(depot?A.depot:1));
 }
 function barrage(units,x,y){
   let n=0;

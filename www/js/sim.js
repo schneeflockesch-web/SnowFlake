@@ -40,10 +40,12 @@ function calcStats(s,role){
     cost: Math.round(b.cost*mod(s,'cost')*(inf?mod(s,'infCost'):1)*(1-Math.min(.4,tv(s,cat+'Cost')))), time:b.time, supply:b.supply
   };
 }
+/* опорный комплекс 5-й ступени усиливает соседние свои башни */
+const clusterMul=b=>1+G.blds.reduce((m,o)=>o!==b&&o.side===b.side&&!o.ruined&&o.build<=0&&o.tier===4&&C.buildings[o.type].tower&&Math.hypot(o.x-b.x,o.y-b.y)<6?Math.max(m,chainStep(o)?.cluster||0):m,0);
 function bldStats(b){
-  const d=C.buildings[b.type], s=b.side, g=growth(b.lv-1), tw=d.tower;
-  return {hp:(chainStep(b)?.hp||1)*d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg')*(G.sides[s].arms||1):1),
-    rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0)),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
+  const d=C.buildings[b.type], s=b.side, g=growth(b.lv-1), tw=d.tower, st=tw?chainStep(b):null;
+  return {hp:(chainStep(b)?.hp||1)*d.hp*g*mod(s,'bldHp')*tm(s,'bldHp')*(tw?tm(s,'twHp'):1),dmg:(d.dmg||0)*(1+(tw?bv(b,'dmg'):0))*g*mod(s,'towerDmg')*(d.w==='art'?mod(s,'artDmg'):1)*(d.w==='at'?mod(s,'atDmg'):1)*rmul(s,'dmg')*aiDmg(s)*(tw?tm(s,'twDmg')*(G.sides[s].arms||1):1)*(st?.dmgX||1)*(tw?clusterMul(b):1),
+    rate:(d.rate||0)*(1+(tw?bv(b,'rate'):0))*(1+.5*soft(b.lv-1))*rmul(s,'rate')*(tw?tm(s,'twRate'):1)*(st?.rateX||1),range:(d.range||0)*(1+.3*soft(b.lv-1))*mod(s,'range')*rmul(s,'range')*(1+(tw?bv(b,'range'):0))*(tw?tm(s,'twRange'):1)*(st?.rangeX||1),splash:(d.splash||0)*(1+(d.w==='art'?bv(b,'fx'):0))*(st?.splashX||1),w:d.w,eff:g*(1+(tw?0:bv(b,'eff')))};
 }
 const bldName=b=>C.buildings[b.type].tower?fac(b.side).towers[b.type]:chainStep(b)?.name||C.buildings[b.type].name;
 const bldCost=(s,type)=>type==='checkpoint'?cpCost(s):Math.round(C.buildings[type].cost*mod(s,'cost')*(1-Math.min(.45,tv(s,'bldCost')+(C.buildings[type].tower?tv(s,'twCost'):0)))*Math.pow(C.upgrade.costGrowth,G.blds.filter(b=>b.side===s&&b.type===type).length));
@@ -392,7 +394,9 @@ function damage(o,amount,bySide,by){
 }
 function shoot(src,side,st,tg,dmgMul){
   if(src.role)src.shotT=G.time;
-  const hit=(o,k)=>{suppress(o,supOf(src,st.w)*k,src);damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k*flankMul(o,src,st.w),side,src);};
+  const sx=src.type&&!src.role?chainStep(src)?.supX||1:1;
+  if(src.role&&C.units[src.role].type==='air'&&tg.id!==undefined)dmgMul*=1+chainBest(side,'airfield',typeOf(tg)==='air'?'airDmg':'bombX');
+  const hit=(o,k)=>{suppress(o,supOf(src,st.w)*k*sx,src);damage(o,st.dmg*dmgMul*C.matrix[st.w][typeOf(o)]*k*flankMul(o,src,st.w),side,src);};
   if(st.w==='art'){
     src.flash=G.time+C.arty.flash;if(src.role&&src.shells!==undefined)src.shells=Math.max(0,src.shells-1);
     const blind=isGunner(src)&&!spotted(side,tg),miss=()=>blind?(Math.random()-.5)*2*TAC.art.scatter:0,x=tg.x+miss(),y=tg.y+miss();
@@ -437,6 +441,7 @@ function step(dt){
         const p=plants[busy[from]-1], o=q.at>=0&&G.outposts[q.at]?.owner===s?G.outposts[q.at]:null;
         const u=spawnUnit(s,q.role,o?o.x:p.x,o?o.y+1:p.y+(C.units[q.role].type==='air'?0:1.5));
         if(q.sq)u.sq=q.sq;
+        const guard=C.units[q.role].type==='inf'?chainBest(s,'barracks','guard'):0;if(guard){u.mod=1+guard;u.max*=u.mod;u.hp=u.max;}
         if(!o&&p.rally)order([u],p.rally.x,p.rally.y);else if(C.units[q.role].cat==='sea'){u.ax=u.x;u.ay=u.y;}
         side.queue.splice(i--,1);busy[from]--;EV.changed();
       }
@@ -536,6 +541,12 @@ function step(dt){
       }
     } else if(!here.length) o.cap=Math.max(0,o.cap-dt);
   });
+  /* батареи порта и бронепоезд узловой станции */
+  for(const b of G.blds){
+    const g=chainStep(b)?.gun;if(!g||b.ruined||b.build>0||!warOn()||(b.cd-=dt)>0)continue;
+    const tg=findTarget(b,b.side,g.w,g.range);
+    if(tg){b.cd=1/g.rate;shoot(b,b.side,{dmg:g.dmg,w:g.w,splash:0},tg,1);}else b.cd=.5;
+  }
   /* орудия баз */
   for(const b of G.bases)if(b.hp>0){
     const regen=tv(b.side,'baseRegen');if(regen&&G.time-(b.hit||0)>8)b.hp=Math.min(b.max,b.hp+b.max*regen*dt);

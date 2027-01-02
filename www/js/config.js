@@ -42,48 +42,66 @@ const BALANCE_CONFIG = {
   posts:[
     {name:'Блокпост',range:0,gives:'тормозит и обстреливает врага, берёт сбор'},
     {name:'Укрепрайон',cost:130,wood:90,time:25,tech:'bld2',range:1.5,supply:11,gives:'сильнее и дальше бьёт, склад: снабжает войска вокруг'},
-    {name:'Крепость',cost:270,wood:200,time:40,tech:'bld5',eng:true,range:3,supply:14,guns:2,repair:.015,gives:'два ствола, чинит своих рядом, не пропускает врага даже в режиме досмотра'}
+    {name:'Крепость',cost:270,wood:200,time:40,tech:'bld5',eng:true,range:3,supply:14,guns:2,repair:.015,gives:'два ствола, чинит своих рядом, не пропускает врага даже в режиме досмотра'},
+    {name:'Форт',cost:400,wood:280,time:55,tech:'bld5',eng:true,range:4,supply:18,guns:3,repair:.02,aa:18,gives:'три ствола и своя зенитка против самолётов'},
+    {name:'Цитадель',cost:580,wood:400,time:75,tech:'bld5',eng:true,range:5,supply:26,guns:4,repair:.03,aa:30,hold:1,gives:'четыре ствола, сильная зенитка; гарнизон рядом не слабеет в окружении'}
   ],
   chains:{
     airfield:[
       {name:'Аэродром',hp:1,gives:'самолёты и дозаправка'},
       {name:'Авиабаза',hp:1.25,cost:1.2,wood:150,time:35,tech:'air2',fuel:.25,pump:1,airHeal:.03,gives:'баки самолётов +25%, заправка вдвое быстрее, ремонт на стоянке'},
-      {name:'Авиацентр',hp:1.5,cost:2,wood:280,time:50,tech:'air4',eng:true,fuel:.4,pump:1.5,airHeal:.05,airSight:.3,dropPlus:['rifle','mg','at'],dropCool:.3,gives:'баки +40%, обзор самолётов +30%, большой десант: +3 бойца и перезарядка на 30% быстрее'}
+      {name:'Авиацентр',hp:1.5,cost:2,wood:280,time:50,tech:'air4',eng:true,fuel:.4,pump:1.5,airHeal:.05,airSight:.3,dropPlus:['rifle','mg','at'],dropCool:.3,gives:'баки +40%, обзор самолётов +30%, большой десант: +3 бойца и перезарядка на 30% быстрее'},
+      {name:'Реактивная база',hp:1.75,cost:3,wood:380,time:60,tech:'air4',eng:true,fuel:.6,pump:2,airHeal:.07,airSight:.4,dropPlus:['rifle','mg','at'],dropCool:.35,airDmg:.25,gives:'перехватчики: урон по самолётам +25%, баки +60%, заправка втрое быстрее'},
+      {name:'Стратегическая база',hp:2.2,cost:4.5,wood:520,time:80,tech:'air4',eng:true,fuel:1,pump:2.5,airHeal:.08,airSight:.5,dropPlus:['rifle','mg','at'],dropCool:.4,airDmg:.25,bombX:.35,gives:'дальние бомбардировки: урон авиации по наземным целям +35%, баки вдвое больше'}
     ],
     port:[
       {name:'Ледовый порт',hp:1,gives:'флот, припасы и снабжение'},
       {name:'Морская база',hp:1.25,cost:2,wood:150,time:35,tech:'sea2',shipHeal:.02,waterR:16,gives:'чинит корабли рядом, снабжает войска по воде вокруг'},
-      {name:'Адмиралтейство',hp:1.5,cost:3.5,wood:300,time:50,tech:'sea4',eng:true,shipHeal:.035,waterR:24,upShip:.2,ships:true,navy:6,gives:'тяжёлые корабли без уровня порта, новые корабли +20% прочности, морской десант вмещает больше'}
+      {name:'Адмиралтейство',hp:1.5,cost:3.5,wood:300,time:50,tech:'sea4',eng:true,shipHeal:.035,waterR:24,upShip:.2,ships:true,navy:6,gives:'тяжёлые корабли без уровня порта, новые корабли +20% прочности, морской десант вмещает больше'},
+      {name:'Военный порт',hp:1.75,cost:5,wood:420,time:60,tech:'sea4',eng:true,shipHeal:.04,waterR:26,upShip:.25,ships:true,navy:8,gun:{dmg:45,rate:.5,range:11,w:'gun'},gives:'береговая батарея бьёт врага на 11 клеток, флот больше, корабли +25% прочности'},
+      {name:'Верфь',hp:2.2,cost:7,wood:600,time:80,tech:'sea4',eng:true,shipHeal:.06,waterR:30,upShip:.4,ships:true,navy:12,gun:{dmg:70,rate:.6,range:13,w:'gun'},gives:'новые корабли +40% прочности, быстрый ремонт, тяжёлая батарея на 13 клеток'}
     ],
     school:[
       {name:'Школа',hp:1,sciX:1,gives:'немного науки'},
       {name:'Училище',hp:1.25,cost:2,wood:90,time:30,tech:'inf1',sciX:1.7,xp:1,gives:'науки в 1,7 раза больше, новые бойцы и техника получают +1 опыта'},
-      {name:'Университет',hp:1.5,cost:3.5,wood:200,time:45,tech:'eco3',eng:true,sciX:2.5,xp:2,lead:.5,gives:'науки в 2,5 раза больше, +2 опыта новичкам, командиры: радиус офицеров +50%'}
+      {name:'Университет',hp:1.5,cost:3.5,wood:200,time:45,tech:'eco3',eng:true,sciX:2.5,xp:2,lead:.5,gives:'науки в 2,5 раза больше, +2 опыта новичкам, командиры: радиус офицеров +50%'},
+      {name:'Институт',hp:1.75,cost:5,wood:300,time:55,tech:'eco4',eng:true,sciX:3.2,xp:3,lead:.75,gives:'науки в 3,2 раза больше, новички +3 опыта, радиус офицеров +75%'},
+      {name:'Академия штаба',hp:2,cost:7,wood:420,time:75,tech:'eco4',eng:true,sciX:4,xp:4,lead:1,steps:8,gives:'науки в 4 раза больше, радиус офицеров вдвое, цепочка приказов длиннее: 16 шагов'}
     ],
     lab:[
       {name:'НИИ',hp:1,sciX:1,gives:'наука'},
       {name:'Научный центр',hp:1.25,cost:2,wood:120,time:35,tech:'eco2',sciX:1.5,gives:'науки в 1,5 раза больше'},
-      {name:'Академия наук',hp:1.5,cost:4,wood:260,time:50,tech:'eco4',eng:true,sciX:2.2,gives:'науки в 2,2 раза больше, открывает ветку «Академия» в дереве технологий'}
+      {name:'Академия наук',hp:1.5,cost:4,wood:260,time:50,tech:'eco4',eng:true,sciX:2.2,gives:'науки в 2,2 раза больше, открывает ветку «Академия» в дереве технологий'},
+      {name:'Ракетный институт',hp:1.75,cost:6,wood:360,time:60,tech:'eco4',eng:true,sciX:3,money:1.5,gives:'науки в 3 раза больше, патенты +1,5 припаса/с; база для ракетной программы (этап 11.8)'},
+      {name:'Наукоград',hp:2,cost:9,wood:520,time:80,tech:'log4',eng:true,sciX:4,money:3,gives:'науки в 4 раза больше, патенты +3 припаса/с'}
     ],
     barracks:[
       {name:'Ледяные казармы',hp:1,gives:'набор пехоты'},
       {name:'Военный городок',hp:1.25,cost:2,wood:100,time:30,tech:'inf1',train:.2,cap:4,gives:'пехота набирается на 20% быстрее, лимит войск +4'},
-      {name:'Военная академия',hp:1.5,cost:4,wood:220,time:45,tech:'inf4',eng:true,train:.4,cap:8,xp:2,gives:'набор быстрее на 40%, лимит +8, новая пехота выходит опытной'}
+      {name:'Военная академия',hp:1.5,cost:4,wood:220,time:45,tech:'inf4',eng:true,train:.4,cap:8,xp:2,gives:'набор быстрее на 40%, лимит +8, новая пехота выходит опытной'},
+      {name:'Гвардейская школа',hp:1.75,cost:5,wood:320,time:55,tech:'inf4',eng:true,train:.5,cap:10,xp:3,slots:2,gives:'два бойца набираются одновременно, набор быстрее на 50%, лимит +10'},
+      {name:'Центр элиты',hp:2.2,cost:7,wood:460,time:75,tech:'inf4',eng:true,train:.6,cap:12,xp:5,slots:2,guard:.2,gives:'элитная пехота: +20% прочности и +5 опыта, два набора сразу, лимит +12'}
     ],
     ammo:[
       {name:'Оружейный склад',hp:1,armsX:1,gives:'урон пехоты и башен'},
       {name:'Арсенал',hp:1.25,cost:1.8,wood:110,time:30,tech:'eco2',armsX:1.5,armsCap:.06,gives:'боеприпасы: прибавка к урону в 1,5 раза больше, предел выше'},
-      {name:'Военный комбинат',hp:1.5,cost:3,wood:220,time:45,tech:'eco3',eng:true,armsX:2,armsCap:.12,vehArms:.08,heavy:true,gives:'прибавка вдвое больше, урон техники +8%, тяжёлые танки с завода ур. 2'}
+      {name:'Военный комбинат',hp:1.5,cost:3,wood:220,time:45,tech:'eco3',eng:true,armsX:2,armsCap:.12,vehArms:.08,heavy:true,gives:'прибавка вдвое больше, урон техники +8%, тяжёлые танки с завода ур. 2'},
+      {name:'Пороховой завод',hp:1.75,cost:4.5,wood:320,time:55,tech:'eco4',eng:true,armsX:2.4,armsCap:.16,vehArms:.1,heavy:true,shellCap:6,gives:'артиллерия берёт на 6 снарядов больше, прибавка к урону и предел выше'},
+      {name:'Ракетный арсенал',hp:2.2,cost:6.5,wood:460,time:75,tech:'log4',eng:true,armsX:3,armsCap:.22,vehArms:.14,heavy:true,shellCap:10,gives:'+10 снарядов артиллерии, урон техники +14%; склад боеголовок для ракет (этап 11.8)'}
     ],
     repair:[
       {name:'Ремонтная мастерская',hp:1,fixX:1,reach:1,gives:'чинит технику рядом'},
       {name:'Ремонтный завод',hp:1.25,cost:1.8,wood:100,time:30,tech:'veh2b',fixX:1.7,reach:1.3,field:.004,gives:'ремонт быстрее в 1,7 раза и дальше; полевой ремонт: техника вне боя чинится везде'},
-      {name:'Ремонтный комплекс',hp:1.5,cost:3,wood:200,time:45,tech:'eco3',eng:true,fixX:2.5,reach:1.6,field:.006,upHp:.12,gives:'ремонт в 2,5 раза быстрее; модернизация: техника, заехавшая в зону, навсегда получает +12% прочности'}
+      {name:'Ремонтный комплекс',hp:1.5,cost:3,wood:200,time:45,tech:'eco3',eng:true,fixX:2.5,reach:1.6,field:.006,upHp:.12,gives:'ремонт в 2,5 раза быстрее; модернизация: техника, заехавшая в зону, навсегда получает +12% прочности'},
+      {name:'Танковый центр',hp:1.75,cost:4.5,wood:300,time:55,tech:'eco4',eng:true,fixX:3.2,reach:1.9,field:.008,upHp:.16,trophyX:2,gives:'техника из обломков приносит вдвое больше, ремонт в 3,2 раза быстрее, модернизация +16%'},
+      {name:'Опытное производство',hp:2.2,cost:6.5,wood:440,time:75,tech:'log4',eng:true,fixX:4,reach:2.2,field:.01,upHp:.25,trophyX:2.5,gives:'особая модификация: техника в зоне получает +25% прочности, трофеи в 2,5 раза дороже'}
     ],
     hospital:[
       {name:'Полевой госпиталь',hp:1,healX:1,reach:1,gives:'лечит раненых рядом'},
       {name:'Лазарет',hp:1.25,cost:2,wood:90,time:25,tech:'inf2',healX:1.6,reach:1.3,save:.25,saveR:18,gives:'лечит быстрее и дальше; 25% павших поблизости бойцов возвращаются из лазарета'},
-      {name:'Медицинский центр',hp:1.5,cost:3.5,wood:200,time:40,tech:'inf3',eng:true,healX:2.4,reach:1.6,save:.45,saveR:36,vet:1,gives:'лечит в 2,4 раза быстрее; возвращаются 45% павших и набираются опыта'}
+      {name:'Медицинский центр',hp:1.5,cost:3.5,wood:200,time:40,tech:'inf3',eng:true,healX:2.4,reach:1.6,save:.45,saveR:36,vet:1,gives:'лечит в 2,4 раза быстрее; возвращаются 45% павших и набираются опыта'},
+      {name:'Эвакоцентр',hp:1.75,cost:5,wood:300,time:55,tech:'inf3',eng:true,healX:3.2,reach:1.9,save:.6,saveR:80,vet:1,gives:'санитарные поезда: возвращаются 60% павших в 80 клетках'},
+      {name:'Военно-медицинская академия',hp:2.2,cost:7,wood:440,time:75,tech:'log4',eng:true,healX:4,reach:2.2,save:.7,saveR:9999,vet:2,noFlu:1,gives:'возвращаются 70% павших по всей карте, эпидемия не действует'}
     ],
     warehouse:[
       {name:'Снежный склад',hp:1,gives:'снабжение и зона стройки'},
@@ -119,6 +137,13 @@ const BALANCE_CONFIG = {
       {name:'Промышленный комплекс',hp:1.5,cost:3,wood:200,time:40,tech:'eco3',eng:true,plantX:1.8,cargoX:1.5,gives:'в 1,8 раза больше, грузовики везут в 1,5 раза больше'},
       {name:'Боеприпасный цех',hp:1.75,cost:4.5,wood:300,time:55,tech:'eco4',eng:true,plantX:2.2,cargoX:1.8,shellX:2,gives:'в 2,2 раза больше, артиллерия пополняет снаряды вдвое быстрее'},
       {name:'Промышленный гигант',hp:2.2,cost:7,wood:450,time:75,tech:'log4',eng:true,plantX:3,cargoX:2.5,shellX:2,prodX:.15,gives:'в 3 раза больше припасов и снабжения, всё производство войск на 15% быстрее'}
+    ],
+    station:[
+      {name:'Ж/д станция',hp:1,gives:'пути, эшелоны и поезда с припасами'},
+      {name:'Грузовой двор',hp:1.3,cost:1.2,wood:120,time:30,tech:'log1',railCargo:1.3,gives:'поезда везут на 30% больше'},
+      {name:'Депо',hp:1.6,cost:2,wood:220,time:45,tech:'log3',eng:true,railCargo:1.5,railHp:1.5,gives:'поезда везут в 1,5 раза больше и в 1,5 раза прочнее'},
+      {name:'Сортировочная',hp:2,cost:3,wood:320,time:60,tech:'log4',eng:true,railCargo:1.8,railHp:1.8,railFreq:.4,gives:'составы выходят на 40% чаще'},
+      {name:'Стратегический узел',hp:2.6,cost:4.5,wood:480,time:80,tech:'log4',eng:true,railCargo:2.2,railHp:2.5,railFreq:.5,gun:{dmg:55,rate:.5,range:10,w:'gun'},gives:'поезда вдвое чаще и прочнее в 2,5 раза, на путях стоит бронепоезд с орудием'}
     ],
     farm:[
       {name:'Ферма',make:1,hp:1,gives:'еда для пехоты'},
@@ -380,3 +405,27 @@ const BALANCE_CONFIG = {
     works: {name:'Сапёры: быстрее стройка и мосты', base:200,max:.8}
   }
 };
+
+/* пять ступеней башен 11.4: общая лестница, четвёртая ступень своя у каждого вида */
+{
+  const SPEC={
+    tmg:['Кинжальный огонь',{supX:2.5},'пулемёт прижимает врага в 2,5 раза сильнее'],
+    tat:['Бронебойный ствол',{dmgX:2.2},'пробивает броню: урон в 2,2 раза выше начального'],
+    tart:['Контрбатарея',{rangeX:1.4,rateX:1.25},'дальность +40%, стреляет чаще'],
+    tfl:['Напалм',{splashX:2,rangeX:1.25},'огонь накрывает вдвое большую площадь'],
+    taa:['Зенитный автомат',{rateX:1.8},'стреляет почти вдвое чаще'],
+    tmor:['Тяжёлые мины',{splashX:1.7},'взрыв накрывает намного большую площадь'],
+    ttank:['Наращённая броня',{hp:3.2},'прочность втрое выше начальной'],
+    tbag:['Бетонные блоки',{hp:2.6,coverX:1.4},'укрытие для пехоты сильнее на 40%']
+  };
+  for(const type in SPEC){
+    const [name,spec,text]=SPEC[type],gun=type!=='tbag';
+    const a={name:'Позиция',hp:1,gives:'обычная'};
+    const b={name:'Укреплённая позиция',hp:1.3,cost:.8,wood:40,time:15,tech:'eco1',dmgX:1.2,gives:gun?'прочность +30%, урон +20%':'прочность +30%'};
+    const d={name:'Долговременная точка',hp:1.7,cost:1.5,wood:90,time:25,tech:'eco3',eng:true,dmgX:1.4,rangeX:1.12,gives:gun?'прочность +70%, урон +40%, дальность +12%':'прочность +70%'};
+    const e={name,hp:2,dmgX:1.55,rangeX:1.15,cost:2.4,wood:150,time:40,tech:'eco4',eng:true,gives:text,...spec};
+    const f={...e,name:'Опорный комплекс',hp:Math.max(2.6,e.hp*1.25),dmgX:e.dmgX*1.15,cost:3.5,wood:240,time:55,tech:'log4',cluster:.15,
+      gives:'всё от прошлой ступени, прочнее и сильнее; свои башни в 6 клетках бьют на 15% сильнее'};
+    BALANCE_CONFIG.chains[type]=[a,b,d,e,f];
+  }
+}

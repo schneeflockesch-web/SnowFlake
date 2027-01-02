@@ -226,6 +226,7 @@ function crisisMul(s,res){
   if(!G.crisis||!crisisHits(s))return 1;
   const k=crisisNow();if(k.res!==res)return 1;
   if(res==='food'&&chainBest(s,'farm','noFail')||res==='fuel'&&chainBest(s,'oil','noShort'))return 1;
+  if(res==='inf'&&chainBest(s,'hospital','noFlu'))return 1;
   return res==='inf'&&ready(s).some(b=>b.type==='hospital')?1-(1-k.mul)*C.crisis.hospital:k.mul;
 }
 const debtMul=s=>G.sides[s].loans?.some(l=>l.arrears>1)?C.bank.arrearsIncome:1;
